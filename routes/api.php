@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 // Public authentication routes
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/demo/start', [AuthController::class, 'startDemo'])->middleware('throttle:5,1');
 
 // Authenticated student API routes
 Route::middleware('auth:sanctum')->group(function (): void {
@@ -27,6 +28,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
     Route::put('/password', [AuthController::class, 'updatePassword']);
+    Route::get('/account/export', [AuthController::class, 'exportData'])->middleware('throttle:10,1');
+    Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:5,1');
 
     // Command center & smart analysis
     Route::get('/dashboard', [DashboardController::class, 'index']);

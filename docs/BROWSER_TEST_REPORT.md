@@ -98,3 +98,9 @@
 ### Phase 6C QA Fixes Applied
 - `WeeklyReviewPage.vue`: added space between `"ahead."` and `"flashcard(s)"`.
 - `BehaviorAnalyticsService.php`: fetched dedicated 28-day slice for heatmap so switching to `Last 14 days` never truncates the 28-cell grid count.
+
+## 9. Phase 7 Security, Isolated Demo & Privacy Smoke QA (`http://127.0.0.1:8000`)
+- **`/login`:** Demo button reads `"Try isolated interactive demo"` (`"Private temporary workspace · expires in 24h"`); hardcoded `demo@studypilot.test` credentials removed from UI — **PASS**
+- **Ephemeral Demo Workspace (`/dashboard`):** Signed in as `"Guest Demo"` (`demo-<uuid>@studypilot.local`) with isolated sample subjects/tasks/flashcards — **PASS**
+- **`/settings` Privacy & data:** `Export JSON` (`GET /api/account/export`) returned `200`; `Delete my account` (`DELETE /api/account`) deleted the ephemeral workspace (`200`) and redirected to `/` — **PASS**
+- **Console / Network:** `0` console errors, `0` HTTP `>= 400` responses across all steps.

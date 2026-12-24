@@ -36,6 +36,7 @@ Students juggle assignments, quizzes, exams, projects, reviewers, and study hour
 - **Distraction-Free Focus Mode** — Pomodoro countdown & stopwatch tied to any task, reviewer, or scheduled study block with live subtask checklist and refresh recovery.
 - **Flashcards, Active Recall & Spaced Repetition (Phase 6B)** — Subject-scoped decks, reviewer-linked cards, calm active recall practice (`scheduled`, `free`, and `exam` modes), deterministic `interval-v1` scheduling with idempotency & optimistic concurrency, and self-rated retention analytics.
 - **Exam Preparation Workspace (Phase 6B)** — Topic coverage checklists linked 1:1 to authoritative `Exam` tasks, linked reviewers/decks, due backlog tracking, and remaining available prep time before the deadline.
+- **Security, Privacy & Isolated Demo (Phase 7)** — Per-visitor ephemeral 24-hour demo workspaces (`POST /api/demo/start` + `demo:prune`), global security headers (`SecurityHeaders`), self-service JSON export (`GET /api/account/export`), password-confirmed account deletion (`DELETE /api/account`), and GitHub Actions CI (`.github/workflows/ci.yml`).
 - **What-If Scenario Simulator, Behavioral Analytics & Weekly Review (Phase 6C)** — Stateless non-mutating workload simulations comparing baseline vs hypothetical tasks/deadlines/capacity, observable study consistency & 28-day heatmap, strictly linked planned-vs-actual time, median effort-estimation insights (`min 5` comparable tasks), Monday–Sunday weekly reviews with optional private reflections, and centralized evidence-based recommendations.
 
 ---

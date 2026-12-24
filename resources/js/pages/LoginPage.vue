@@ -6,7 +6,7 @@ import BrandLogo from '@/components/BrandLogo.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
-import { extractErrorMessage } from '@/lib/api';
+import api, { extractErrorMessage } from '@/lib/api';
 
 const router = useRouter();
 const route = useRoute();
@@ -41,9 +41,18 @@ async function submit() {
 }
 
 async function loginDemo() {
-    email.value = 'demo@studypilot.test';
-    password.value = 'password123';
-    await submit();
+    error.value = '';
+    loading.value = true;
+    try {
+        const { data } = await api.post('/demo/start');
+        auth.setSession(data.user, data.token);
+        app.toast('Started an isolated 24-hour demo workspace.');
+        router.push('/dashboard');
+    } catch (e) {
+        error.value = extractErrorMessage(e, 'Unable to start demo workspace right now.');
+    } finally {
+        loading.value = false;
+    }
 }
 </script>
 
@@ -122,8 +131,8 @@ async function loginDemo() {
                             class="w-full flex items-center justify-between gap-3 rounded-lg bg-subtle hover:bg-muted/80 px-3.5 py-2.5 text-left transition"
                         >
                             <div class="min-w-0">
-                                <div class="text-xs font-semibold text-fg">Continue with sample demo account</div>
-                                <div class="text-[11px] font-mono text-fg-muted truncate">demo@studypilot.test</div>
+                                <div class="text-xs font-semibold text-fg">Try isolated interactive demo</div>
+                                <div class="text-[11px] text-fg-muted truncate">Private temporary workspace · expires in 24h</div>
                             </div>
                             <ArrowRight class="w-4 h-4 text-fg-muted shrink-0" aria-hidden="true" />
                         </button>

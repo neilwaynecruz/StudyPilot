@@ -81,4 +81,17 @@ router.beforeEach(async (to) => {
     return true;
 });
 
+router.onError((err, to) => {
+    const msg = String(err?.message || '');
+    const isStaleChunk = msg.includes('Failed to fetch dynamically imported module') || msg.includes('Importing a module script failed');
+    if (isStaleChunk && !sessionStorage.getItem('sp_chunk_reload')) {
+        sessionStorage.setItem('sp_chunk_reload', '1');
+        window.location.assign(to.fullPath);
+    }
+});
+
+router.afterEach(() => {
+    sessionStorage.removeItem('sp_chunk_reload');
+});
+
 export default router;

@@ -8,12 +8,12 @@
   - **SQLite `:memory:`** (default `phpunit.xml` configuration)
 - **Timezone:** `Asia/Manila` (`config/app.php`)
 
-## 2. Automated Test Suite Results (Phase 6C)
+## 2. Automated Test Suite Results (Phase 7 — Final Release Candidate)
 Command executed against real **MySQL 8.4** (`studypilot_test`):
 ```powershell
 $env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --no-ansi
 ```
-Result: **`passed — 30 tests, 233 assertions, 9.24s`**
+Result: **`passed — 33 tests, 264 assertions, 9.73s`**
 
 ### Unit Tests (`tests/Unit/SmartServicesTest.php` & `tests/Unit/SpacedRepetitionServiceTest.php`)
 - `SpacedRepetitionService` (`interval-v1`): `new/learning/review/relearning` × `again/hard/good/easy`, graduation at midnight, lapse increment, `1–90d` caps, late-review anchoring to `today` — **PASS**
@@ -48,12 +48,19 @@ Result: **`passed — 30 tests, 233 assertions, 9.24s`**
   - Scheduler SHA-256 fingerprint detects due-card `[id, version]` changes even with unchanged total due count — **PASS**
   - Behavioral analytics: `min 5` comparable tasks median effort ratio (`1.25×` without overwriting `estimated_hours`), on-time completion, planned-vs-actual strictly linked cohort — **PASS**
   - Weekly review reflection upsert uniqueness, cross-user privacy isolation, empty-user recommendations — **PASS**
+- **Phase 7 (`SecurityHardeningPhase7Test`):**
+  - Security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Content-Security-Policy-Report-Only`) — **PASS**
+  - Ephemeral `@studypilot.local` demo isolation (Demo A cannot access Demo B) & `demo:prune` preserving real/active accounts — **PASS**
+  - Account export excludes password hashes/secrets & other users' reflections; delete requires `current_password` and cascades safely — **PASS**
 
 ## 3. Additional Verification Commands
-- `php artisan migrate --no-ansi` (MySQL `studypilot`): `weekly_reflections` applied cleanly (`118.83ms`, `17` total migrations)
+- `composer audit --no-interaction`: `No security vulnerability advisories found.` (**PASS**)
+- `npm audit --omit=dev`: `0` vulnerabilities (**PASS**)
+- `php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan optimize:clear`: **PASS**
+- MySQL backup-and-restore rehearsal (`mysqldump` → `studypilot_restore_test`): `1/5/12/9 === 1/5/12/9` (**PASS**)
 - `php vendor/bin/pint --test --no-ansi`: **`passed`**
-- `npm run build`: succeeded in `1.96s`, zero Vite chunk warnings (`app-Bkwbd40m.js` `190.57 kB` / `71.08 kB` gzip; `ScenarioSimulatorPage` `15.88 kB`; `WeeklyReviewPage` `10.29 kB`; `AnalyticsPage` `16.84 kB`; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
-- Route count: `94` API routes (`php artisan route:list --path=api`).
+- `npm run build`: succeeded in `1.92s`, zero Vite chunk warnings (`app-CPKnwjwY.js` `190.95 kB` / `71.26 kB` gzip; `SettingsPage` `19.29 kB`; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
+- Route count: `97` API routes (`php artisan route:list --path=api`).
 
 ## 4. Browser Verification Summary
 See [BROWSER_TEST_REPORT.md](BROWSER_TEST_REPORT.md) for live Chromium QA results across Phase 5 and Phase 6A (including light/dark modes and `390×844` mobile layout).

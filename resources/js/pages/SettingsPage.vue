@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
-import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2 } from 'lucide-vue-next';
+import { useRouter } from 'vue-router';
+import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2, Download } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
@@ -9,7 +10,47 @@ import { formatMinutes, todayIso } from '@/lib/format';
 
 const auth = useAuthStore();
 const app = useAppStore();
+const router = useRouter();
 const { preference, setTheme } = useTheme();
+
+const exporting = ref(false);
+const deletePassword = ref('');
+const deletingAccount = ref(false);
+const deleteError = ref('');
+
+async function exportAccountData() {
+    exporting.value = true;
+    try {
+        const { data } = await api.get('/account/export');
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'studypilot-export.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        app.toast('Data export downloaded.');
+    } catch {
+        app.toast('Could not export account data.', 'error');
+    } finally {
+        exporting.value = false;
+    }
+}
+
+async function deleteAccount() {
+    deleteError.value = '';
+    deletingAccount.value = true;
+    try {
+        await api.delete('/account', { data: { current_password: deletePassword.value } });
+        auth.clearSession();
+        app.toast('Account deleted.');
+        router.push('/');
+    } catch (e) {
+        deleteError.value = extractErrorMessage(e, 'Could not delete account.');
+    } finally {
+        deletingAccount.value = false;
+    }
+}
 
 const profile = ref({
     name: '',
@@ -375,6 +416,47 @@ onMounted(() => {
                 <button type="submit" :disabled="pwdSaving" class="btn-secondary">
                     <KeyRound class="w-4 h-4" aria-hidden="true" />
                     {{ pwdSaving ? 'Updating...' : 'Update password' }}
+                </button>
+            </form>
+        </section>
+
+        <!-- Privacy & Data -->
+        <section class="panel p-6 space-y-5">
+            <div>
+                <h2 class="font-display text-base font-semibold text-fg">Privacy & data</h2>
+                <p class="text-xs text-fg-muted mt-0.5">All academic records and weekly reflections belong strictly to your account. Password hashes and tokens are never included in exports.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
+                <div>
+                    <div class="text-sm font-medium text-fg">Export my data</div>
+                    <div class="text-xs text-fg-muted">Download your subjects, tasks, reviewers, sessions, plans, flashcards, and reflections as JSON.</div>
+                </div>
+                <button type="button" :disabled="exporting" @click="exportAccountData" class="btn-secondary shrink-0">
+                    <Download class="w-4 h-4" aria-hidden="true" />
+                    {{ exporting ? 'Exporting...' : 'Export JSON' }}
+                </button>
+            </div>
+
+            <form @submit.prevent="deleteAccount" class="pt-4 border-t border-line space-y-3 max-w-md">
+                <div>
+                    <div class="text-sm font-medium text-[var(--tone-danger-fg)]">Delete account permanently</div>
+                    <div class="text-xs text-fg-muted mt-0.5">Revokes all sessions and removes all subjects, tasks, reviewers, flashcards, study sessions, and reflections. This cannot be undone.</div>
+                </div>
+                <div v-if="deleteError" role="alert" class="rounded-lg tone-danger px-3 py-2 text-xs font-medium">{{ deleteError }}</div>
+                <input
+                    v-if="!auth.user?.email?.endsWith('@studypilot.local')"
+                    v-model="deletePassword"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Confirm current password"
+                    aria-label="Confirm current password to delete account"
+                    class="input-field"
+                />
+                <button type="submit" :disabled="deletingAccount" class="rounded-lg px-3.5 py-2 text-xs font-semibold tone-danger hover:opacity-90 transition">
+                    <Trash2 class="w-3.5 h-3.5 inline mr-1 -mt-0.5" aria-hidden="true" />
+                    {{ deletingAccount ? 'Deleting...' : 'Delete my account' }}
                 </button>
             </form>
         </section>
