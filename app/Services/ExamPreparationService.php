@@ -12,6 +12,7 @@ final class ExamPreparationService
 {
     public function __construct(
         private readonly AvailabilityService $availabilityService,
+        private readonly ?TopicMasteryService $masteryService = null,
     ) {}
 
     /**
@@ -23,7 +24,12 @@ final class ExamPreparationService
     {
         $now ??= CarbonImmutable::now();
         $prep = ExamPreparation::query()
-            ->with(['topics.reviewer:id,title,topic,confidence_level', 'topics.deck:id,name,subject_id,archived_at', 'flashcards'])
+            ->with([
+                'topics.reviewer:id,title,topic,confidence_level',
+                'topics.deck:id,name,subject_id,archived_at',
+                'topics.subjectTopic:id,name,parent_id,archived_at',
+                'flashcards',
+            ])
             ->where('user_id', $user->id)
             ->where('task_id', $task->id)
             ->first();
@@ -113,6 +119,10 @@ final class ExamPreparationService
             $warnings[] = 'Insufficient scheduled review history (at least 3 reviews needed for recall rate).';
         }
 
+        $topicMasteryMap = ($topics->pluck('subject_topic_id')->filter()->isNotEmpty() && $task->subject_id)
+            ? ($this->masteryService ?? new TopicMasteryService)->evaluateAllForUser($user, $task->subject_id, true, $now)
+            : [];
+
         return [
             'id' => $prep?->id,
             'task' => [
@@ -142,6 +152,13 @@ final class ExamPreparationService
                 'reviewed_at' => $t->reviewed_at?->toIso8601String(),
                 'reviewer_id' => $t->reviewer_id,
                 'deck_id' => $t->deck_id,
+                'subject_topic_id' => $t->subject_topic_id,
+                'subject_topic' => $t->subjectTopic ? [
+                    'id' => $t->subjectTopic->id,
+                    'name' => $t->subjectTopic->name,
+                    'is_archived' => $t->subjectTopic->isArchived(),
+                    'mastery' => $topicMasteryMap[$t->subjectTopic->id] ?? null,
+                ] : null,
                 'reviewer' => $t->reviewer ? [
                     'id' => $t->reviewer->id,
                     'title' => $t->reviewer->title,

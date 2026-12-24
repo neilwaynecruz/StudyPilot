@@ -62,6 +62,11 @@ class Subject extends Model
         return $this->hasMany(FlashcardDeck::class);
     }
 
+    public function topics(): HasMany
+    {
+        return $this->hasMany(SubjectTopic::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('archived_at');

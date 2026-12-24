@@ -1,12 +1,30 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, Clock, CheckSquare, FileText, User, Timer, Calendar } from 'lucide-vue-next';
-import api from '@/lib/api';
+import {
+    ArrowLeft,
+    Clock,
+    CheckSquare,
+    FileText,
+    User,
+    Timer,
+    Calendar,
+    FolderTree,
+    Plus,
+    Search,
+    Archive,
+    Play,
+} from 'lucide-vue-next';
+import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
 import { formatDate, formatMinutes, formatRelativeDue, healthBarColor } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
+import TopicTree from '@/components/TopicTree.vue';
+import TopicFormModal from '@/components/TopicFormModal.vue';
+import TopicDetailDrawer from '@/components/TopicDetailDrawer.vue';
+import MasteryBadge from '@/components/MasteryBadge.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -15,17 +33,143 @@ const app = useAppStore();
 const subject = ref(null);
 const loading = ref(true);
 
+const topicsTree = ref([]);
+const topicsFlat = ref([]);
+const topicStats = ref({ active_count: 0, archived_count: 0, total_count: 0 });
+const showArchivedTopics = ref(false);
+const topicSearch = ref('');
+
+const subjectDecks = ref([]);
+const subjectCards = ref([]);
+
+const topicModalOpen = ref(false);
+const topicModalMode = ref('edit');
+const editingTopic = ref(null);
+const defaultParentId = ref(null);
+
+const selectedTopic = ref(null);
+const archiveTarget = ref(null);
+const archivingTopic = ref(false);
+
+let searchTimer;
+
+const hasTopics = computed(() => topicsTree.value.length > 0);
+
+async function loadTopics() {
+    if (!subject.value) return;
+    try {
+        const { data } = await api.get(`/subjects/${subject.value.id}/topics`, {
+            params: {
+                include_archived: showArchivedTopics.value ? 1 : 0,
+                search: topicSearch.value.trim() || undefined,
+            },
+        });
+        topicsTree.value = data.tree || [];
+        topicsFlat.value = data.flat || [];
+        topicStats.value = data.stats || { active_count: 0, archived_count: 0, total_count: 0 };
+    } catch {
+        app.toast('Could not load subject topics.', 'error');
+    }
+}
+
+async function loadLinkableResources() {
+    if (!subject.value) return;
+    try {
+        const [deckRes, cardRes] = await Promise.all([
+            api.get('/flashcard-decks', { params: { subject_id: subject.value.id } }),
+            api.get('/flashcards', { params: { subject_id: subject.value.id, per_page: 100 } }),
+        ]);
+        subjectDecks.value = deckRes.data.data || [];
+        subjectCards.value = cardRes.data.data || [];
+    } catch {
+        subjectDecks.value = [];
+        subjectCards.value = [];
+    }
+}
+
 async function load() {
     loading.value = true;
+    selectedTopic.value = null;
     try {
         const { data } = await api.get(`/subjects/${route.params.id}`);
         subject.value = data.data;
+        if (subject.value?.topics_overview) {
+            topicsTree.value = subject.value.topics_overview.tree || [];
+            topicsFlat.value = subject.value.topics_overview.flat || [];
+            topicStats.value = subject.value.topics_overview.stats || { active_count: 0, archived_count: 0, total_count: 0 };
+        }
+        await loadLinkableResources();
     } catch {
         app.toast('Subject not found.', 'error');
         router.push('/subjects');
     } finally {
         loading.value = false;
     }
+}
+
+function openCreateTopic(parent = null) {
+    editingTopic.value = null;
+    defaultParentId.value = parent ? parent.id : null;
+    topicModalMode.value = 'edit';
+    topicModalOpen.value = true;
+}
+
+function openEditTopic(topic, mode = 'edit') {
+    editingTopic.value = topic;
+    defaultParentId.value = null;
+    topicModalMode.value = mode;
+    topicModalOpen.value = true;
+}
+
+async function handleTopicSaved(msg) {
+    topicModalOpen.value = false;
+    app.toast(msg || 'Topic saved.');
+    await loadTopics();
+    if (selectedTopic.value) {
+        await selectTopic(selectedTopic.value);
+    }
+}
+
+async function selectTopic(node) {
+    try {
+        const { data } = await api.get(`/topics/${node.id}`);
+        selectedTopic.value = data.data;
+    } catch {
+        app.toast('Could not load topic details.', 'error');
+    }
+}
+
+async function confirmArchiveTopic() {
+    if (!archiveTarget.value) return;
+    archivingTopic.value = true;
+    try {
+        const { data } = await api.post(`/topics/${archiveTarget.value.id}/archive`);
+        app.toast(data.message);
+        if (selectedTopic.value?.id === archiveTarget.value.id) {
+            selectedTopic.value = null;
+        }
+        archiveTarget.value = null;
+        await loadTopics();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not archive topic.'), 'error');
+    } finally {
+        archivingTopic.value = false;
+    }
+}
+
+async function restoreTopic(node) {
+    try {
+        const { data } = await api.post(`/topics/${node.id}/restore`);
+        app.toast(data.message);
+        await loadTopics();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not restore topic.'), 'error');
+    }
+}
+
+function onTopicSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadTopics, 180);
 }
 
 watch(() => route.params.id, load);
@@ -92,12 +236,88 @@ onMounted(load);
                     <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(subject.health.metrics.study_minutes_week) }}</div>
                 </div>
                 <div class="pt-3 sm:pt-0 sm:pl-4">
-                    <div class="text-xs text-fg-muted">Weak topics</div>
-                    <div class="font-display text-xl font-bold mt-0.5" :class="subject.health.metrics.weak_topics_count > 0 ? 'text-[var(--tone-danger-fg)]' : 'text-accent'">
-                        {{ subject.health.metrics.weak_topics_count }}
-                    </div>
+                    <div class="text-xs text-fg-muted">Topics</div>
+                    <div class="font-display text-xl font-bold text-fg mt-0.5">{{ topicStats.active_count }}</div>
                 </div>
             </div>
+
+            <!-- Subject Topics & Subtopics Hierarchy (Phase 11B) -->
+            <section class="panel overflow-hidden">
+                <div class="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-display text-base font-semibold text-fg flex items-center gap-2">
+                            <FolderTree class="w-4 h-4 text-accent" aria-hidden="true" />
+                            Topics &amp; subtopics
+                            <span class="font-mono text-xs font-normal text-fg-muted">({{ topicStats.active_count }})</span>
+                        </h2>
+                        <p class="text-xs text-fg-muted mt-0.5">Break this subject into topics and connect existing flashcards, decks, and reviewers.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <Search class="w-3.5 h-3.5 text-fg-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                            <input
+                                v-model="topicSearch"
+                                type="search"
+                                placeholder="Filter topics..."
+                                aria-label="Filter topics"
+                                class="input-field !pl-8 !py-1.5 !w-44 text-xs"
+                                @input="onTopicSearch"
+                            />
+                        </div>
+                        <button
+                            v-if="topicStats.archived_count > 0 || showArchivedTopics"
+                            type="button"
+                            class="btn-secondary !py-1.5 !text-xs"
+                            @click="showArchivedTopics = !showArchivedTopics; loadTopics()"
+                        >
+                            <Archive class="w-3.5 h-3.5" aria-hidden="true" />
+                            {{ showArchivedTopics ? 'Hide archived' : `Archived (${topicStats.archived_count})` }}
+                        </button>
+                        <button type="button" class="btn-primary !py-1.5 !text-xs" @click="openCreateTopic()">
+                            <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add topic
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div :class="selectedTopic ? 'lg:col-span-7' : 'lg:col-span-12'">
+                        <div v-if="!hasTopics" class="rounded-xl border border-dashed border-line-strong bg-canvas/35 px-5 py-8 text-center">
+                            <p class="text-sm font-medium text-fg">{{ topicSearch ? 'No matching topics found' : 'No topics organized yet' }}</p>
+                            <p class="text-xs text-fg-muted mt-1 max-w-md mx-auto">
+                                {{ topicSearch ? 'Try a different keyword or clear the search filter.' : 'Add top-level modules and subtopics so your flashcards, reviewers, and future mastery tracking stay structured.' }}
+                            </p>
+                            <button v-if="!topicSearch" type="button" class="btn-secondary !py-1.5 !text-xs mt-3" @click="openCreateTopic()">
+                                <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Create first topic
+                            </button>
+                        </div>
+
+                        <TopicTree
+                            v-else
+                            :nodes="topicsTree"
+                            :selected-id="selectedTopic?.id ?? null"
+                            @select="selectTopic"
+                            @add-child="openCreateTopic"
+                            @edit="openEditTopic($event, 'edit')"
+                            @link="openEditTopic($event, 'links')"
+                            @archive="archiveTarget = $event"
+                            @restore="restoreTopic"
+                        >
+                            <template #badge="{ node }">
+                                <MasteryBadge v-if="node.mastery && !node.is_archived" :mastery="node.mastery" compact />
+                            </template>
+                        </TopicTree>
+                    </div>
+
+                    <div v-if="selectedTopic" class="lg:col-span-5">
+                        <TopicDetailDrawer
+                            :topic="selectedTopic"
+                            can-manage-links
+                            @close="selectedTopic = null"
+                            @manage-links="openEditTopic($event, 'links')"
+                        />
+                    </div>
+                </div>
+            </section>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <section class="lg:col-span-7 panel overflow-hidden">
@@ -167,6 +387,31 @@ onMounted(load);
                     </section>
                 </div>
             </div>
+
+            <TopicFormModal
+                :open="topicModalOpen"
+                :subject-id="subject.id"
+                :subject-name="subject.name"
+                :mode="topicModalMode"
+                :topic="editingTopic"
+                :default-parent-id="defaultParentId"
+                :existing-topics="topicsFlat"
+                :available-decks="subjectDecks"
+                :available-cards="subjectCards"
+                :available-reviewers="subject.reviewers || []"
+                @close="topicModalOpen = false"
+                @saved="handleTopicSaved"
+            />
+
+            <ConfirmDialog
+                :open="Boolean(archiveTarget)"
+                title="Archive topic?"
+                :message="archiveTarget ? `Archive '${archiveTarget.name}' (and its active subtopics)? Linked flashcards, reviewers, and historical learning evidence will be preserved.` : ''"
+                confirm-label="Archive topic"
+                :loading="archivingTopic"
+                @cancel="archiveTarget = null"
+                @confirm="confirmArchiveTopic"
+            />
         </template>
     </div>
 </template>

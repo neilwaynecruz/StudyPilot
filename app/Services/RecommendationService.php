@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\LearningRecommendationState;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Centralized, deduplicated, evidence-thresholded academic recommendations.
@@ -16,6 +18,7 @@ final class RecommendationService
         private readonly ReviewQueueService $reviewQueueService,
         private readonly BehaviorAnalyticsService $behaviorService,
         private readonly ExamPreparationService $examPrepService,
+        private readonly ?KnowledgeGapService $knowledgeGapService = null,
     ) {}
 
     /**
@@ -131,6 +134,38 @@ final class RecommendationService
                 ];
             }
         }
+
+        // Merge top grounded topic-level learning recommendations (Phase 11D) without duplicating engines
+        if (Schema::hasTable('subject_topics')) {
+            $gapService = $this->knowledgeGapService ?? app(KnowledgeGapService::class);
+            $gapAnalysis = $gapService->analyzeForUser($user, null, $now);
+            foreach (array_slice($gapAnalysis['recommendations'], 0, 3) as $topicRec) {
+                $recs[] = $topicRec;
+            }
+        }
+
+        // Respect non-punitive dismissed/completed cooldowns across all recommendations
+        $suppressedKeys = [];
+        if (Schema::hasTable('learning_recommendation_states')) {
+            $suppressedKeys = LearningRecommendationState::query()
+                ->where('user_id', $user->id)
+                ->whereIn('status', ['dismissed', 'completed'])
+                ->where('cooldown_until', '>', $now)
+                ->pluck('recommendation_key')
+                ->flip()
+                ->all();
+        }
+
+        $deduped = [];
+        foreach ($recs as $r) {
+            $key = $r['recommendation_key'] ?? ($r['type'].':'.md5($r['title']));
+            $r['recommendation_key'] = $key;
+            if (isset($suppressedKeys[$key]) || isset($deduped[$key])) {
+                continue;
+            }
+            $deduped[$key] = $r;
+        }
+        $recs = array_values($deduped);
 
         usort($recs, fn ($a, $b) => ($a['priority'] <=> $b['priority']) ?: strcmp($a['type'], $b['type']));
 

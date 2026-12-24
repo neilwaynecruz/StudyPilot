@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FlashcardDeck extends Model
@@ -42,6 +43,11 @@ class FlashcardDeck extends Model
     public function reviewSessions(): HasMany
     {
         return $this->hasMany(FlashcardReviewSession::class, 'deck_id');
+    }
+
+    public function subjectTopics(): BelongsToMany
+    {
+        return $this->belongsToMany(SubjectTopic::class, 'flashcard_deck_subject_topic')->withTimestamps();
     }
 
     public function scopeActive(Builder $query): Builder

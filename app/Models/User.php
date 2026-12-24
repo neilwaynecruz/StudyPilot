@@ -116,4 +116,24 @@ class User extends Authenticatable
     {
         return $this->hasMany(WeeklyReflection::class);
     }
+
+    public function subjectTopics(): HasMany
+    {
+        return $this->hasMany(SubjectTopic::class);
+    }
+
+    public function learningEvidenceEvents(): HasMany
+    {
+        return $this->hasMany(LearningEvidenceEvent::class);
+    }
+
+    public function topicMasterySnapshots(): HasMany
+    {
+        return $this->hasMany(TopicMasterySnapshot::class);
+    }
+
+    public function learningRecommendationStates(): HasMany
+    {
+        return $this->hasMany(LearningRecommendationState::class);
+    }
 }

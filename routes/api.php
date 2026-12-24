@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExamPrepController;
 use App\Http\Controllers\Api\FlashcardController;
 use App\Http\Controllers\Api\InsightsController;
+use App\Http\Controllers\Api\LearningIntelligenceController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlannerController;
 use App\Http\Controllers\Api\ReviewController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\ReviewerController;
 use App\Http\Controllers\Api\ScenarioController;
 use App\Http\Controllers\Api\StudySessionController;
 use App\Http\Controllers\Api\SubjectController;
+use App\Http\Controllers\Api\SubjectTopicController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\TaskSubtaskController;
 use Illuminate\Support\Facades\Route;
@@ -68,6 +70,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/subjects/{subject}/restore', [SubjectController::class, 'restore']);
     Route::apiResource('subjects', SubjectController::class);
 
+    // Subject topics & subtopics hierarchy (Phase 11B)
+    Route::get('/topics', [SubjectTopicController::class, 'indexAll']);
+    Route::get('/subjects/{subject}/topics', [SubjectTopicController::class, 'indexForSubject']);
+    Route::post('/subjects/{subject}/topics', [SubjectTopicController::class, 'store']);
+    Route::get('/topics/{topic}', [SubjectTopicController::class, 'show']);
+    Route::put('/topics/{topic}', [SubjectTopicController::class, 'update']);
+    Route::post('/topics/{topic}/archive', [SubjectTopicController::class, 'archive']);
+    Route::post('/topics/{topic}/restore', [SubjectTopicController::class, 'restore']);
+    Route::delete('/topics/{topic}', [SubjectTopicController::class, 'destroy']);
+    Route::put('/topics/{topic}/links', [SubjectTopicController::class, 'syncLinks']);
+    Route::get('/topics/{topic}/mastery', [SubjectTopicController::class, 'mastery']);
+
     // Tasks & subtasks
     Route::post('/tasks/{task}/toggle-complete', [TaskController::class, 'toggleComplete']);
     Route::patch('/tasks/{task}/progress', [TaskController::class, 'updateProgress']);
@@ -120,6 +134,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/weekly-review', [InsightsController::class, 'weeklyReview']);
     Route::put('/weekly-review/reflection', [InsightsController::class, 'saveReflection']);
     Route::get('/recommendations', [InsightsController::class, 'recommendations']);
+    Route::post('/recommendations/state', [LearningIntelligenceController::class, 'recordRecommendationState']);
+
+    // Learning Intelligence, Topic Mastery & Knowledge Gaps (Phase 11C-11E)
+    Route::get('/learning-intelligence', [LearningIntelligenceController::class, 'index']);
+    Route::get('/learning-intelligence/gaps', [LearningIntelligenceController::class, 'gaps']);
 
     // Study sessions
     Route::apiResource('study-sessions', StudySessionController::class)->except(['show']);

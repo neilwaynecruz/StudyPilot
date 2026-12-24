@@ -17,6 +17,11 @@ final class SpacedRepetitionService
 {
     public const ALGORITHM_VERSION = 'interval-v1';
 
+    public function __construct(
+        private readonly ?LearningEvidenceService $evidenceService = null,
+        private readonly ?TopicMasteryService $masteryService = null,
+    ) {}
+
     /** @var array<int, int> */
     public const LEARNING_STEPS_MINUTES = [1, 10];
 
@@ -220,6 +225,14 @@ final class SpacedRepetitionService
             ]);
 
             $session->increment('cards_reviewed');
+
+            // Record normalized learning evidence and update today's versioned mastery snapshot
+            $evidenceService = $this->evidenceService ?? new LearningEvidenceService;
+            $affectedTopicIds = $evidenceService->recordFlashcardReview($review, $card);
+            if ($affectedTopicIds !== []) {
+                $masteryService = $this->masteryService ?? new TopicMasteryService;
+                $masteryService->captureSnapshotsForTopics($user, $affectedTopicIds, $now);
+            }
 
             return [
                 'review' => $review,

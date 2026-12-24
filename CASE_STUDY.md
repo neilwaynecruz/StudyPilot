@@ -99,3 +99,6 @@ The identity appears in the landing and authentication headers, the shared works
 ## Phase 7.5 product experience
 
 The dashboard now puts the student's next step and weekly study goal first. The milestone catalog connects progress to actual tasks, study sessions, reviews and plans. The [Phase 7.5 report](docs/PHASE_75_REPORT.md) documents the reliability fixes and verification.
+
+### Phase 11: Learning Intelligence & Topic Mastery
+StudyPilot evolved from a planner and flashcard tracker into a topic-level learning intelligence system (`mastery-v1`). Students organize each subject into hierarchical topics and subtopics linked to existing flashcards, decks, reviewers, and exam checklists. Demonstrated recall events accumulate idempotently into `learning_evidence_events`, feeding an honest rule-based mastery score (`0.55R + 0.25C + 0.20S`, extensible to `0.45A + ...` when assessments are added) with strict minimum-evidence gating, separated self-reported confidence divergence alerts, daily historical snapshots, and grounded knowledge-gap recommendations surfaced across `/learning-intelligence` and existing workspaces. Verified at **49/49 passing MySQL tests (503 assertions)** and live Chromium QA across Light/Dark modes and `320px–1280px` viewports.

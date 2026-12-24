@@ -8,11 +8,20 @@
   - **SQLite `:memory:`** (default `phpunit.xml` configuration)
 - **Timezone:** `Asia/Manila` (`config/app.php`)
 
-## 2. Automated Test Suite Results (Phase 8 — Botanical Academic Release Candidate)
+## 2. Automated Test Suite Results (Phase 11 — Learning Intelligence & Topic Mastery)
 Command executed against real **MySQL 8.4** (`studypilot_test`):
 ```powershell
-$env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --no-ansi
+$env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --compact
 ```
+Result: **`passed — 49 tests, 503 assertions, 19.39s`** · Laravel Pint: **`passed`** · `composer audit`: **`0` advisories** · `npm audit --omit=dev`: **`0` vulnerabilities** · `npm run build`: **`2.10s`**
+
+### Phase 11 New Test Suites (MySQL 8.4 Verified)
+- `tests/Feature/TopicManagementPhase11BTest.php` (`3` tests / `44` assertions): Hierarchical topic CRUD, ancestor cycle prevention (`422`), cascade archive & parent-chain restore, cross-user isolation (`404`), cross-subject parent/link rejection (`422`), multi-topic resource linking without duplication, topic-filtered review queue, and exam-topic structured linking — **PASS**
+- `tests/Unit/TopicMasteryServiceTest.php` (`4` tests): Minimum-evidence gate (`Insufficient Data` on `< 3` events or free-practice-only), `25%` free-practice weight cap, single-day cramming cap, `mastery-v1` Mode 1 (`0.55R + 0.25C + 0.20S`) & Mode 2 (`0.45A + 0.30R + 0.15C + 0.10S`) numerical verification, recency decay, and strict self-confidence divergence separation — **PASS**
+- `tests/Feature/LearningIntelligencePhase11CTest.php` (`3` tests): Transactional review -> idempotent `learning_evidence_events`, duplicate retry safety, parent topic rollup, historical snapshot preservation, hard-delete evidence guard (`422`), 90-day idempotent backfill on link, cross-user isolation, and end-to-end demo `/api/learning-intelligence` + `/api/dashboard` + `/api/subjects` consistency — **PASS**
+- `tests/Feature/KnowledgeGapsPhase11DTest.php` (`1` test / `20` assertions): Repeated difficulty, insufficient practice separation, outdated review recommendation, upcoming exam boost, resource-existence URL guard, deduplicated merge into `/api/recommendations`, non-punitive dismiss cooldown persistence, and cross-user isolation — **PASS**
+
+### Previous Baseline (Phase 8 — Botanical Academic Release Candidate)
 Result: **`passed — 38 tests, 367 assertions, 11.93s`**
 
 ### Unit Tests (`tests/Unit/SmartServicesTest.php` & `tests/Unit/SpacedRepetitionServiceTest.php`)

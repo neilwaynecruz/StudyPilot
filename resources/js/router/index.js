@@ -20,6 +20,7 @@ const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
 const ScenarioSimulatorPage = () => import('@/pages/ScenarioSimulatorPage.vue');
 const TimelinePage = () => import('@/pages/TimelinePage.vue');
 const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
+const LearningIntelligencePage = () => import('@/pages/LearningIntelligencePage.vue');
 const MilestonesPage = () => import('@/pages/MilestonesPage.vue');
 const WeeklyReviewPage = () => import('@/pages/WeeklyReviewPage.vue');
 const FocusModePage = () => import('@/pages/FocusModePage.vue');
@@ -48,6 +49,7 @@ const routes = [
             { path: 'scenarios', name: 'scenarios', component: ScenarioSimulatorPage },
             { path: 'timeline', name: 'timeline', component: TimelinePage },
             { path: 'analytics', name: 'analytics', component: AnalyticsPage },
+            { path: 'learning-intelligence', name: 'learning-intelligence', component: LearningIntelligencePage },
             { path: 'milestones', name: 'milestones', component: MilestonesPage },
             { path: 'weekly-review', name: 'weekly-review', component: WeeklyReviewPage },
             { path: 'focus', name: 'focus', component: FocusModePage },

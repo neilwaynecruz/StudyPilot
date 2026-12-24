@@ -16,6 +16,7 @@ const mode = ref(['scheduled', 'free', 'exam'].includes(route.query.mode) ? rout
 const deckId = route.query.deck_id ? Number(route.query.deck_id) : null;
 const examPrepId = route.query.exam_preparation_id ? Number(route.query.exam_preparation_id) : null;
 const studyBlockId = route.query.study_block_id ? Number(route.query.study_block_id) : null;
+const topicId = route.query.topic_id ? Number(route.query.topic_id) : null;
 
 const storageKey = computed(() => `studypilot_recall_${auth.user?.id || 'guest'}`);
 
@@ -54,6 +55,7 @@ function persistRecovery() {
         deckId,
         examPrepId,
         studyBlockId,
+        topicId,
         pendingIdemKey: pendingIdemKey.value,
         queue: queue.value,
         currentIndex: currentIndex.value,
@@ -74,7 +76,8 @@ async function initSession() {
                 const matches = saved.mode === mode.value
                     && (saved.deckId ?? null) === (deckId ?? null)
                     && (saved.examPrepId ?? null) === (examPrepId ?? null)
-                    && (saved.studyBlockId ?? null) === (studyBlockId ?? null);
+                    && (saved.studyBlockId ?? null) === (studyBlockId ?? null)
+                    && (saved.topicId ?? null) === (topicId ?? null);
                 const data = matches ? (await api.get('/reviews/sessions/' + saved.session_id)).data : null;
                 if (data?.data?.status === 'active' && Array.isArray(saved.queue) && saved.currentIndex <= saved.queue.length) {
                     session.value = data.data;
@@ -98,6 +101,7 @@ async function initSession() {
             deck_id: deckId,
             exam_preparation_id: examPrepId,
             study_block_id: studyBlockId,
+            topic_id: topicId,
         });
         session.value = data.session;
         queue.value = data.queue.cards || [];

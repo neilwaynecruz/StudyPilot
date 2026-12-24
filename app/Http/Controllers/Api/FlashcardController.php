@@ -5,6 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Flashcard;
 use App\Models\FlashcardDeck;
+use App\Models\SubjectTopic;
+use App\Models\User;
+use App\Services\LearningEvidenceService;
+use App\Services\SubjectTopicService;
+use App\Services\TopicMasteryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +25,11 @@ class FlashcardController extends Controller
         $showArchived = $request->boolean('archived');
 
         $query = $user->flashcardDecks()
-            ->with(['subject:id,name,code,color,archived_at', 'cards' => fn ($q) => $q->active()->select('id', 'deck_id', 'state', 'due_at', 'last_reviewed_at')])
+            ->with([
+                'subject:id,name,code,color,archived_at',
+                'subjectTopics:id,name,parent_id,archived_at',
+                'cards' => fn ($q) => $q->active()->select('id', 'deck_id', 'state', 'due_at', 'last_reviewed_at'),
+            ])
             ->orderBy('name');
 
         if ($showArchived) {
@@ -41,17 +50,27 @@ class FlashcardController extends Controller
         return response()->json(['data' => $decks]);
     }
 
-    public function storeDeck(Request $request): JsonResponse
+    public function storeDeck(Request $request, SubjectTopicService $topicService): JsonResponse
     {
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
         $validated = $request->validate([
             'subject_id' => ['required', Rule::exists('subjects', 'id')->where('user_id', $userId)],
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'topic_ids' => ['sometimes', 'array'],
+            'topic_ids.*' => ['integer'],
         ]);
 
-        $deck = $request->user()->flashcardDecks()->create($validated);
-        $deck->load(['subject:id,name,code,color,archived_at', 'cards']);
+        $topicIds = array_key_exists('topic_ids', $validated)
+            ? $topicService->validateTopicIdsForSubject($user, (int) $validated['subject_id'], $validated['topic_ids'])
+            : null;
+
+        $deck = $user->flashcardDecks()->create(collect($validated)->only(['subject_id', 'name', 'description'])->all());
+        if ($topicIds !== null) {
+            $deck->subjectTopics()->sync($topicIds);
+        }
+        $deck->load(['subject:id,name,code,color,archived_at', 'subjectTopics:id,name,parent_id,archived_at', 'cards']);
 
         return response()->json([
             'message' => 'Flashcard deck created.',
@@ -62,26 +81,39 @@ class FlashcardController extends Controller
     public function showDeck(Request $request, FlashcardDeck $deck): JsonResponse
     {
         abort_if($deck->user_id !== $request->user()->id, 404);
-        $deck->load(['subject:id,name,code,color,archived_at', 'cards' => fn ($q) => $q->active()->select('id', 'deck_id', 'state', 'due_at', 'last_reviewed_at')]);
+        $deck->load(['subject:id,name,code,color,archived_at', 'subjectTopics:id,name,parent_id,archived_at', 'cards' => fn ($q) => $q->active()->select('id', 'deck_id', 'state', 'due_at', 'last_reviewed_at')]);
 
         return response()->json([
             'data' => $this->formatDeck($deck, CarbonImmutable::now(), CarbonImmutable::today()),
         ]);
     }
 
-    public function updateDeck(Request $request, FlashcardDeck $deck): JsonResponse
+    public function updateDeck(Request $request, FlashcardDeck $deck, SubjectTopicService $topicService): JsonResponse
     {
         abort_if($deck->user_id !== $request->user()->id, 404);
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
 
         $validated = $request->validate([
             'subject_id' => ['required', Rule::exists('subjects', 'id')->where('user_id', $userId)],
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'topic_ids' => ['sometimes', 'array'],
+            'topic_ids.*' => ['integer'],
         ]);
 
-        $deck->update($validated);
-        $deck->load(['subject:id,name,code,color,archived_at', 'cards' => fn ($q) => $q->active()]);
+        $topicIds = array_key_exists('topic_ids', $validated)
+            ? $topicService->validateTopicIdsForSubject($user, (int) $validated['subject_id'], $validated['topic_ids'])
+            : null;
+
+        $deck->update(collect($validated)->only(['subject_id', 'name', 'description'])->all());
+        if ($topicIds !== null) {
+            $deck->subjectTopics()->sync($topicIds);
+            $this->backfillTopics($user, $topicIds);
+        } elseif ($deck->wasChanged('subject_id')) {
+            $deck->subjectTopics()->detach();
+        }
+        $deck->load(['subject:id,name,code,color,archived_at', 'subjectTopics:id,name,parent_id,archived_at', 'cards' => fn ($q) => $q->active()]);
 
         return response()->json([
             'message' => 'Deck updated.',
@@ -119,7 +151,11 @@ class FlashcardController extends Controller
         $showArchived = $request->boolean('archived');
 
         $query = $user->flashcards()
-            ->with(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,title,topic,confidence_level'])
+            ->with([
+                'deck.subject:id,name,code,color,archived_at',
+                'reviewer:id,title,topic,confidence_level',
+                'subjectTopics:id,name,parent_id,archived_at',
+            ])
             ->orderByDesc('id');
 
         if ($showArchived) {
@@ -133,6 +169,12 @@ class FlashcardController extends Controller
         }
         if ($request->filled('subject_id')) {
             $query->whereHas('deck', fn ($q) => $q->where('subject_id', (int) $request->input('subject_id')));
+        }
+        if ($request->filled('topic_id')) {
+            $topicId = (int) $request->input('topic_id');
+            $query->where(fn ($q) => $q
+                ->whereHas('subjectTopics', fn ($tq) => $tq->where('subject_topics.id', $topicId))
+                ->orWhereHas('deck.subjectTopics', fn ($dtq) => $dtq->where('subject_topics.id', $topicId)));
         }
         if ($request->filled('state') && in_array($request->input('state'), Flashcard::STATES, true)) {
             $query->where('state', $request->input('state'));
@@ -156,7 +198,7 @@ class FlashcardController extends Controller
         ]);
     }
 
-    public function storeCard(Request $request): JsonResponse
+    public function storeCard(Request $request, SubjectTopicService $topicService): JsonResponse
     {
         $user = $request->user();
         $validated = $this->validateCard($request, $user->id);
@@ -170,8 +212,12 @@ class FlashcardController extends Controller
             }
         }
 
+        $topicIds = array_key_exists('topic_ids', $validated)
+            ? $topicService->validateTopicIdsForSubject($user, $deck->subject_id, $validated['topic_ids'])
+            : null;
+
         $card = $user->flashcards()->create([
-            ...$validated,
+            ...collect($validated)->except('topic_ids')->all(),
             'state' => 'new',
             'interval_days' => 0,
             'learning_step' => 0,
@@ -180,7 +226,11 @@ class FlashcardController extends Controller
             'version' => 1,
         ]);
 
-        $card->load(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,title,topic,confidence_level']);
+        if ($topicIds !== null) {
+            $card->subjectTopics()->sync($topicIds);
+        }
+
+        $card->load(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,title,topic,confidence_level', 'subjectTopics:id,name,parent_id,archived_at']);
 
         return response()->json([
             'message' => 'Flashcard created.',
@@ -188,7 +238,7 @@ class FlashcardController extends Controller
         ], 201);
     }
 
-    public function updateCard(Request $request, Flashcard $card): JsonResponse
+    public function updateCard(Request $request, Flashcard $card, SubjectTopicService $topicService): JsonResponse
     {
         abort_if($card->user_id !== $request->user()->id, 404);
         $user = $request->user();
@@ -202,8 +252,19 @@ class FlashcardController extends Controller
             }
         }
 
-        $card->update($validated);
-        $card->load(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,title,topic,confidence_level']);
+        $topicIds = array_key_exists('topic_ids', $validated)
+            ? $topicService->validateTopicIdsForSubject($user, $deck->subject_id, $validated['topic_ids'])
+            : null;
+
+        $oldSubjectId = $card->deck?->subject_id;
+        $card->update(collect($validated)->except('topic_ids')->all());
+        if ($topicIds !== null) {
+            $card->subjectTopics()->sync($topicIds);
+            $this->backfillTopics($user, $topicIds);
+        } elseif ($oldSubjectId !== null && $oldSubjectId !== $deck->subject_id) {
+            $card->subjectTopics()->detach();
+        }
+        $card->load(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,title,topic,confidence_level', 'subjectTopics:id,name,parent_id,archived_at']);
 
         return response()->json([
             'message' => 'Flashcard updated.',
@@ -279,6 +340,8 @@ class FlashcardController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'tags' => ['nullable', 'array', 'max:10'],
             'tags.*' => ['string', 'max:40'],
+            'topic_ids' => ['sometimes', 'array'],
+            'topic_ids.*' => ['integer'],
         ]);
     }
 
@@ -308,6 +371,9 @@ class FlashcardController extends Controller
                 'color' => $d->subject->color,
                 'is_archived' => $d->subject->isArchived(),
             ] : null,
+            'topics' => $d->relationLoaded('subjectTopics')
+                ? $d->subjectTopics->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'is_archived' => $t->isArchived()])->values()->all()
+                : [],
             'stats' => [
                 'total_cards' => $cards->count(),
                 'new_cards' => $newCount,
@@ -362,6 +428,26 @@ class FlashcardController extends Controller
                 'topic' => $c->reviewer->topic,
                 'confidence_level' => $c->reviewer->confidence_level,
             ] : null,
+            'topics' => $c->relationLoaded('subjectTopics')
+                ? $c->subjectTopics->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'is_archived' => $t->isArchived()])->values()->all()
+                : [],
         ];
+    }
+
+    /**
+     * @param  array<int, int>  $topicIds
+     */
+    private function backfillTopics(User $user, array $topicIds): void
+    {
+        if ($topicIds === []) {
+            return;
+        }
+        $evidenceService = app(LearningEvidenceService::class);
+        $masteryService = app(TopicMasteryService::class);
+        $topics = SubjectTopic::query()->where('user_id', $user->id)->whereIn('id', $topicIds)->get();
+        foreach ($topics as $t) {
+            $evidenceService->backfillForTopic($t);
+        }
+        $masteryService->captureSnapshotsForTopics($user, $topicIds);
     }
 }

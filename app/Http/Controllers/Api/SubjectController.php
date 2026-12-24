@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Subject;
 use App\Services\SubjectHealthService;
+use App\Services\SubjectTopicService;
 use App\Services\TaskRiskService;
+use App\Services\TopicMasteryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,11 +15,15 @@ use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
 {
-    public function index(Request $request, SubjectHealthService $healthService): JsonResponse
-    {
-        $query = $request->user()
+    public function index(
+        Request $request,
+        SubjectHealthService $healthService,
+        TopicMasteryService $masteryService,
+    ): JsonResponse {
+        $user = $request->user();
+        $query = $user
             ->subjects()
-            ->with(['tasks', 'reviewers', 'studySessions']);
+            ->with(['tasks', 'reviewers', 'studySessions', 'topics' => fn ($q) => $q->active()->select('id', 'subject_id')]);
 
         if ($request->boolean('archived')) {
             $query->archived();
@@ -25,10 +31,33 @@ class SubjectController extends Controller
             $query->active();
         }
 
+        $masteryMap = $masteryService->evaluateAllForUser($user, null, false);
+
         $subjects = $query
             ->orderBy('name')
             ->get()
-            ->map(fn (Subject $subject) => $this->formatSubject($subject, $healthService))
+            ->map(function (Subject $subject) use ($healthService, $masteryMap): array {
+                $row = $this->formatSubject($subject, $healthService);
+                $topicIds = $subject->topics->pluck('id');
+                $measured = 0;
+                $needsPractice = 0;
+                foreach ($topicIds as $tid) {
+                    $m = $masteryMap[$tid] ?? null;
+                    if ($m && $m['score'] !== null) {
+                        $measured++;
+                        if (in_array($m['status'], ['needs_attention', 'developing'], true)) {
+                            $needsPractice++;
+                        }
+                    }
+                }
+                $row['topics_summary'] = [
+                    'total' => $topicIds->count(),
+                    'measured' => $measured,
+                    'needs_practice' => $needsPractice,
+                ];
+
+                return $row;
+            })
             ->values();
 
         return response()->json(['data' => $subjects]);
@@ -60,7 +89,9 @@ class SubjectController extends Controller
         Request $request,
         Subject $subject,
         SubjectHealthService $healthService,
-        TaskRiskService $taskRiskService
+        TaskRiskService $taskRiskService,
+        SubjectTopicService $topicService,
+        TopicMasteryService $masteryService,
     ): JsonResponse {
         abort_if($subject->user_id !== $request->user()->id, 404);
 
@@ -113,6 +144,26 @@ class SubjectController extends Controller
             'task' => $s->task ? ['id' => $s->task->id, 'title' => $s->task->title] : null,
             'reviewer' => $s->reviewer ? ['id' => $s->reviewer->id, 'title' => $s->reviewer->title] : null,
         ])->values();
+
+        $topicsOverview = $topicService->forSubject($request->user(), $subject, false);
+        $masteryMap = $masteryService->evaluateAllForUser($request->user(), $subject->id, false);
+        $attachMastery = function (array $nodes) use (&$attachMastery, $masteryMap): array {
+            return array_map(function (array $node) use (&$attachMastery, $masteryMap): array {
+                $node['mastery'] = $masteryMap[$node['id']] ?? null;
+                if (! empty($node['children'])) {
+                    $node['children'] = $attachMastery($node['children']);
+                }
+
+                return $node;
+            }, $nodes);
+        };
+        $topicsOverview['tree'] = $attachMastery($topicsOverview['tree']);
+        $topicsOverview['flat'] = array_map(function (array $item) use ($masteryMap): array {
+            $item['mastery'] = $masteryMap[$item['id']] ?? null;
+
+            return $item;
+        }, $topicsOverview['flat']);
+        $payload['topics_overview'] = $topicsOverview;
 
         return response()->json(['data' => $payload]);
     }

@@ -1,6 +1,24 @@
-# StudyPilot — Browser Test Report (Phase 5)
+# StudyPilot — Browser Test Report (Phases 5–11)
 
-## 1. Test Environment
+## Phase 11 Live Chromium QA (Learning Intelligence & Topic Mastery)
+- **URL:** `http://127.0.0.1:8000` (Laravel `artisan serve` + Vite production build, MySQL 8.4 `studypilot`)
+- **Viewports Verified:** Desktop `1280×800`, Mobile `390×844`, Mobile `320×568`
+- **Themes Verified:** Light Mode and Dark Mode
+- **Console / Network:** `0` console errors; `0` post-authentication HTTP `>= 400` responses (1 expected pre-login `GET /api/me` `401` on `/login` before demo launch).
+- **Verified Workflows:**
+  - Isolated demo launch (`POST /api/demo/start`) → `/dashboard` compact **Learning Intelligence** strip (`2/4 topics on track`, `VLSM & Subnetting` priority link): **PASS**
+  - `/learning-intelligence` in Light & Dark modes: Priority Insight hero, semi-circular `MasteryArcGauge` (`50%`, `2 of 4 measured`), 4-stat summary strip, **Hierarchy ↔ At a glance** chip toggle, `TopicDetailDrawer` (dimension bars, 4-segment attempt strip, confidence mismatch alert *"Your confidence is higher than your recent results."*), 30-day Mastery Trend chart, Recent learning evidence feed: **PASS**
+  - `/subjects` & `/subjects/:id`: Connected `TopicTree` with `MasteryBadge` + live creation of `"Routing Protocols"` topic (`HTTP 201`) persisting cleanly into `/learning-intelligence`: **PASS**
+  - `/exam-prep` (`3NF & BCNF Strong 98%` badge), `/analytics` (actionable topic recommendations + gap summary), `/study-plan` (`Topic review priorities` strip): **PASS**
+  - Responsive overflow checks at `1280×800`, `390×844`, and `320×568`: `0` overflowing elements after layout settle: **PASS**
+- **Visual Polish Fixes Applied Post-Audit:**
+  - Added `lg:sticky lg:top-20` + `lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto` to `TopicDetailDrawer` column on `/learning-intelligence` so the drawer heading & close button clear the `h-14` sticky top bar when scrolled.
+  - Refactored `/exam-prep` add-coverage-topic controls into a clean 2-row responsive layout so `<select>` labels and topic inputs never wrap or truncate at `1280×800`.
+  - Added `w-full overflow-hidden` on the Chart.js container wrapper in `LearningIntelligencePage.vue` to prevent transient horizontal scroll during viewport resize.
+
+---
+
+## 1. Test Environment (Phase 5 Baseline)
 - **URL:** `http://127.0.0.1:8000` (Laravel `artisan serve` + Vite production build, MySQL 8.4 `studypilot`)
 - **Tool:** Built-in Chromium browser QA subagent
 - **Viewports:** `1280×800` (desktop) and `390×844` (mobile)

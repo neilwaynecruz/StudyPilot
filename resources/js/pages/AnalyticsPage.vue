@@ -27,6 +27,7 @@ const { isDark } = useTheme();
 const data = ref(null);
 const behavior = ref(null);
 const recommendations = ref([]);
+const topicGaps = ref(null);
 const behaviorDays = ref(30);
 const loading = ref(true);
 
@@ -142,14 +143,16 @@ function heatCellClass(minutes) {
 async function load() {
     loading.value = true;
     try {
-        const [aRes, bRes, rRes] = await Promise.all([
+        const [aRes, bRes, rRes, gRes] = await Promise.all([
             api.get('/analytics'),
             api.get('/analytics/behavior', { params: { days: behaviorDays.value } }),
             api.get('/recommendations'),
+            api.get('/learning-intelligence/gaps').catch(() => ({ data: { data: null } })),
         ]);
         data.value = aRes.data;
         behavior.value = bRes.data;
         recommendations.value = rRes.data.data || [];
+        topicGaps.value = gRes.data?.data || null;
     } catch {
         app.toast('Failed to load analytics.', 'error');
     } finally {
@@ -386,6 +389,21 @@ onMounted(load);
                         </div>
                     </router-link>
                 </div>
+            </section>
+
+            <section class="panel flex flex-wrap items-center justify-between gap-3 p-5">
+                <div>
+                    <h2 class="font-display text-base font-semibold">Topic mastery &amp; knowledge gaps</h2>
+                    <p class="text-sm text-fg-secondary">
+                        <template v-if="topicGaps">
+                            {{ topicGaps.gaps.length }} topic{{ topicGaps.gaps.length === 1 ? '' : 's' }} needing practice ·
+                            {{ topicGaps.improving_topics.length }} improving ·
+                            {{ topicGaps.counts.performing_well }} performing well
+                        </template>
+                        <template v-else>Inspect topic-level retention, confidence mismatches, and mastery history.</template>
+                    </p>
+                </div>
+                <router-link to="/learning-intelligence" class="btn-secondary">Open Learning Intelligence</router-link>
             </section>
 
             <section class="panel flex flex-wrap items-center justify-between gap-3 p-5">

@@ -5,10 +5,13 @@ namespace App\Services;
 use App\Models\ExamPreparation;
 use App\Models\Flashcard;
 use App\Models\FlashcardDeck;
+use App\Models\LearningEvidenceEvent;
 use App\Models\Reviewer;
 use App\Models\StudySession;
 use App\Models\Subject;
+use App\Models\SubjectTopic;
 use App\Models\Task;
+use App\Models\TopicMasterySnapshot;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Hash;
@@ -100,7 +103,7 @@ final class DemoWorkspaceService
             'description' => 'Sample demo deck (isolated to your session).',
         ]);
 
-        Flashcard::create([
+        $c1 = Flashcard::create([
             'user_id' => $user->id,
             'deck_id' => $deck->id,
             'reviewer_id' => $rev->id,
@@ -108,17 +111,150 @@ final class DemoWorkspaceService
             'back' => 'Table is in 2NF and has no transitive dependencies on non-key columns.',
             'topic' => '3NF & BCNF',
             'state' => 'review',
-            'interval_days' => 1,
-            'due_at' => $today->subDay(),
+            'interval_days' => 14,
+            'due_at' => $today->addDays(4),
+            'last_reviewed_at' => $today->subDay(),
         ]);
-        Flashcard::create([
+        $c2 = Flashcard::create([
             'user_id' => $user->id,
             'deck_id' => $deck->id,
             'front' => 'What is a foreign key?',
             'back' => 'A column referencing the primary key of another table to enforce referential integrity.',
             'topic' => 'Keys',
-            'state' => 'new',
+            'state' => 'review',
+            'interval_days' => 14,
+            'due_at' => $today->addDays(6),
+            'last_reviewed_at' => $today->subDays(2),
         ]);
+
+        // Structured Topic Hierarchy + Learning Evidence (Phase 11)
+        $dbRoot = SubjectTopic::create([
+            'user_id' => $user->id,
+            'subject_id' => $dbms->id,
+            'name' => 'Relational Design',
+            'description' => 'Keys, functional dependencies, and normal forms.',
+        ]);
+        $dbNorm = SubjectTopic::create([
+            'user_id' => $user->id,
+            'subject_id' => $dbms->id,
+            'parent_id' => $dbRoot->id,
+            'name' => '3NF & BCNF',
+        ]);
+        $dbKeys = SubjectTopic::create([
+            'user_id' => $user->id,
+            'subject_id' => $dbms->id,
+            'parent_id' => $dbRoot->id,
+            'name' => 'Primary & Foreign Keys',
+        ]);
+        $dbNorm->flashcards()->sync([$c1->id, $c2->id]);
+        $dbNorm->reviewers()->sync([$rev->id]);
+        $dbKeys->flashcards()->sync([$c2->id]);
+
+        $netRoot = SubjectTopic::create([
+            'user_id' => $user->id,
+            'subject_id' => $net->id,
+            'name' => 'Networking Fundamentals',
+            'description' => 'Addressing, subnetting, and OSI layers.',
+        ]);
+        $netSub = SubjectTopic::create([
+            'user_id' => $user->id,
+            'subject_id' => $net->id,
+            'parent_id' => $netRoot->id,
+            'name' => 'VLSM & Subnetting',
+        ]);
+        $netOsi = SubjectTopic::create([
+            'user_id' => $user->id,
+            'subject_id' => $net->id,
+            'parent_id' => $netRoot->id,
+            'name' => 'OSI Model',
+        ]);
+
+        $netRev = Reviewer::create([
+            'user_id' => $user->id,
+            'subject_id' => $net->id,
+            'title' => 'Subnetting Quick Sheet',
+            'topic' => 'VLSM & Subnetting',
+            'content' => 'Match host counts to smallest power-of-two subnet block.',
+            'confidence_level' => 'ready',
+        ]);
+        $netDeck = FlashcardDeck::create([
+            'user_id' => $user->id,
+            'subject_id' => $net->id,
+            'name' => 'Subnetting Drills',
+        ]);
+        $nc1 = Flashcard::create([
+            'user_id' => $user->id,
+            'deck_id' => $netDeck->id,
+            'reviewer_id' => $netRev->id,
+            'front' => 'How many usable host addresses are in a /26 subnet?',
+            'back' => '62 usable hosts (64 total minus network and broadcast).',
+            'state' => 'relearning',
+            'interval_days' => 0,
+            'lapse_count' => 2,
+            'due_at' => $today->subDay(),
+        ]);
+        $nc2 = Flashcard::create([
+            'user_id' => $user->id,
+            'deck_id' => $netDeck->id,
+            'reviewer_id' => $netRev->id,
+            'front' => 'What is the subnet mask for /28?',
+            'back' => '255.255.255.240',
+            'state' => 'relearning',
+            'interval_days' => 0,
+            'lapse_count' => 2,
+            'due_at' => $today->subDay(),
+        ]);
+        $netSub->flashcards()->sync([$nc1->id, $nc2->id]);
+        $netSub->reviewers()->sync([$netRev->id]);
+
+        // Seed realistic multi-day evidence so demo visitors see Strong Retention, Repeated Difficulty + overconfidence, and Insufficient Data
+        $seedEvents = [
+            [$dbms->id, $dbNorm->id, $c1->id, 0.85, true, 'good', 6],
+            [$dbms->id, $dbNorm->id, $c2->id, 1.00, true, 'easy', 4],
+            [$dbms->id, $dbNorm->id, $c1->id, 1.00, true, 'easy', 2],
+            [$dbms->id, $dbNorm->id, $c2->id, 1.00, true, 'easy', 1],
+            [$net->id, $netSub->id, $nc1->id, 0.45, false, 'hard', 4],
+            [$net->id, $netSub->id, $nc2->id, 0.00, false, 'again', 3],
+            [$net->id, $netSub->id, $nc1->id, 0.00, false, 'again', 1],
+            [$net->id, $netSub->id, $nc2->id, 0.00, false, 'again', 0],
+        ];
+        foreach ($seedEvents as $idx => [$sid, $tid, $cid, $sc, $pos, $rating, $daysAgo]) {
+            LearningEvidenceEvent::create([
+                'user_id' => $user->id,
+                'subject_id' => $sid,
+                'subject_topic_id' => $tid,
+                'source_module' => 'flashcard',
+                'source_type' => LearningEvidenceEvent::SOURCE_FLASHCARD_SCHEDULED,
+                'source_id' => 9000 + $idx,
+                'result_score' => $sc,
+                'is_positive' => $pos,
+                'is_scheduled' => true,
+                'rating' => $rating,
+                'occurred_at' => $today->subDays($daysAgo)->addHours(10),
+                'metadata' => ['flashcard_id' => $cid],
+            ]);
+        }
+
+        // Seed prior snapshots so 30-day trend & improvement delta render cleanly
+        TopicMasterySnapshot::create([
+            'user_id' => $user->id,
+            'subject_topic_id' => $dbNorm->id,
+            'captured_date' => $today->subDays(6)->toDateString(),
+            'algorithm_version' => TopicMasteryService::ALGORITHM_VERSION,
+            'score' => 68,
+            'status' => 'developing',
+            'evidence_count' => 3,
+        ]);
+        TopicMasterySnapshot::create([
+            'user_id' => $user->id,
+            'subject_topic_id' => $netSub->id,
+            'captured_date' => $today->subDays(4)->toDateString(),
+            'algorithm_version' => TopicMasteryService::ALGORITHM_VERSION,
+            'score' => 42,
+            'status' => 'needs_attention',
+            'evidence_count' => 3,
+        ]);
+        app(TopicMasteryService::class)->captureSnapshotsForTopics($user, [$dbNorm->id, $netSub->id]);
 
         $prep = ExamPreparation::create([
             'user_id' => $user->id,
@@ -130,6 +266,7 @@ final class DemoWorkspaceService
             'title' => '3NF & BCNF',
             'reviewer_id' => $rev->id,
             'deck_id' => $deck->id,
+            'subject_topic_id' => $dbNorm->id,
             'is_reviewed' => false,
         ]);
 

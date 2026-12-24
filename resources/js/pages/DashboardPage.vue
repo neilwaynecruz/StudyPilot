@@ -496,6 +496,41 @@ onMounted(load);
                 </section>
             </div>
 
+            <!-- Concise Learning Intelligence Strip (Phase 11E) -->
+            <section
+                v-if="data.learning_intelligence && (data.learning_intelligence.top_gap || data.learning_intelligence.measured_topics > 0)"
+                class="panel px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+            >
+                <div class="min-w-0 space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-semibold text-fg">Learning Intelligence</span>
+                        <span class="text-fg-muted">·</span>
+                        <span class="font-mono text-fg-secondary">
+                            {{ data.learning_intelligence.proficient_or_strong }}/{{ data.learning_intelligence.measured_topics }} topics on track
+                        </span>
+                    </div>
+                    <p v-if="data.learning_intelligence.top_gap" class="text-xs sm:text-sm text-fg-secondary">
+                        <strong class="text-fg">{{ data.learning_intelligence.top_gap.topic_name }}</strong>
+                        ({{ data.learning_intelligence.top_gap.subject?.code }}) — {{ data.learning_intelligence.top_gap.identified }}
+                    </p>
+                    <p v-else class="text-xs sm:text-sm text-fg-secondary">
+                        All measured topics are holding steady. Review your retention map anytime.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <router-link
+                        v-if="data.learning_intelligence.top_gap"
+                        :to="data.learning_intelligence.top_gap.action_url"
+                        class="btn-primary !py-1.5 !text-xs"
+                    >
+                        <Play class="w-3.5 h-3.5" aria-hidden="true" /> {{ data.learning_intelligence.top_gap.action_label }}
+                    </router-link>
+                    <router-link to="/learning-intelligence" class="btn-secondary !py-1.5 !text-xs">
+                        Open intelligence
+                    </router-link>
+                </div>
+            </section>
+
             <!-- Concise Workload Outlook Strip -->
             <section class="panel px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-fg-secondary min-w-0">

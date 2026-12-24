@@ -14,6 +14,7 @@ import {
     ClipboardCheck,
     CalendarDays,
     BarChart3,
+    Compass,
     Timer,
     Settings,
     Bell,
@@ -93,6 +94,7 @@ const navGroups = [
     {
         label: 'Insights',
         items: [
+            { name: 'Learning Intelligence', to: '/learning-intelligence', icon: Compass },
             { name: 'Analytics', to: '/analytics', icon: BarChart3 },
             { name: 'Weekly Review', to: '/weekly-review', icon: ClipboardCheck },
         ],

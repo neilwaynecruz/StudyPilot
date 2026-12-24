@@ -75,6 +75,11 @@ class Flashcard extends Model
         return $this->belongsToMany(ExamPreparation::class, 'exam_preparation_flashcards');
     }
 
+    public function subjectTopics(): BelongsToMany
+    {
+        return $this->belongsToMany(SubjectTopic::class, 'flashcard_subject_topic')->withTimestamps();
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('archived_at');

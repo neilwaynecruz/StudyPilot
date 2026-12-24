@@ -28,6 +28,7 @@ const blocks = ref([]);
 const loadData = ref(null);
 const subjects = ref([]);
 const tasks = ref([]);
+const topicPriorities = ref([]);
 const loading = ref(true);
 
 const preview = ref(null);
@@ -81,12 +82,13 @@ async function fetchAll() {
         end.setDate(end.getDate() + selectedDays - 1);
         const endIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
 
-        const [fcRes, blRes, ldRes, subData, tRes] = await Promise.all([
+        const [fcRes, blRes, ldRes, subData, tRes, gRes] = await Promise.all([
             api.get('/planner/forecast', { params: { days: selectedDays } }),
             api.get('/study-blocks', { params: { start: todayIso(), end: endIso } }),
             api.get('/study-load'),
             app.fetchSubjects(),
             api.get('/tasks'),
+            api.get('/learning-intelligence/gaps').catch(() => ({ data: { data: { gaps: [] } } })),
         ]);
         if (request !== plannerRequest) return;
         forecast.value = fcRes.data;
@@ -94,6 +96,7 @@ async function fetchAll() {
         loadData.value = ldRes.data;
         subjects.value = subData;
         tasks.value = tRes.data.data;
+        topicPriorities.value = (gRes.data?.data?.gaps || []).slice(0, 3);
     } catch {
         if (request === plannerRequest) app.toast('Your plan couldn’t load. Try again.', 'error');
     } finally {
@@ -269,6 +272,29 @@ onMounted(fetchAll);
                 </div>
                 <router-link to="/settings#availability" class="btn-primary shrink-0 !text-xs">Set availability</router-link>
             </div>
+
+            <!-- Topic Review Priorities (Phase 11E) -->
+            <section v-if="topicPriorities.length" class="panel px-5 py-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-display text-sm font-semibold text-fg">Topic review priorities</h2>
+                    <router-link to="/learning-intelligence" class="text-xs font-medium text-accent hover:underline">View all topics</router-link>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div
+                        v-for="tp in topicPriorities"
+                        :key="tp.topic_id"
+                        class="rounded-xl border border-line bg-canvas/55 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                    >
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-fg truncate">{{ tp.topic_name }}</div>
+                            <div class="text-[11px] text-fg-muted truncate">{{ tp.subject?.code }} · {{ tp.classification_label }}</div>
+                        </div>
+                        <router-link :to="tp.action_url" class="text-xs font-medium text-accent hover:underline shrink-0">
+                            Practice
+                        </router-link>
+                    </div>
+                </div>
+            </section>
 
             <!-- Workload Forecast Summary -->
             <section class="panel p-5 space-y-4">

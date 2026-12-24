@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
     FileText,
@@ -21,6 +21,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
+import TopicSelector from '@/components/TopicSelector.vue';
 
 const route = useRoute();
 const app = useAppStore();
@@ -28,11 +29,13 @@ const app = useAppStore();
 const reviewers = ref([]);
 const weakTopics = ref([]);
 const subjects = ref([]);
+const allTopics = ref([]);
 const loading = ref(true);
 
 const filters = ref({
     search: '',
     subject_id: '',
+    topic_id: route.query.topic_id ? String(route.query.topic_id) : '',
     confidence_level: '',
     weak: route.query.weak === '1',
 });
@@ -55,8 +58,13 @@ function emptyForm() {
         content: '',
         tags_text: '',
         confidence_level: 'little',
+        topic_ids: [],
     };
 }
+
+const formTopics = computed(() =>
+    allTopics.value.filter((t) => Number(t.subject_id) === Number(form.value.subject_id)),
+);
 
 function openCreate() {
     editingId.value = null;
@@ -77,6 +85,7 @@ function openEdit(r) {
         content: r.content || '',
         tags_text: (r.tags || []).join(', '),
         confidence_level: r.confidence_level,
+        topic_ids: (r.topics || []).map((t) => t.id),
     };
     modalOpen.value = true;
 }
@@ -91,6 +100,7 @@ async function fetchReviewers() {
         const params = {};
         if (filters.value.search) params.search = filters.value.search;
         if (filters.value.subject_id) params.subject_id = filters.value.subject_id;
+        if (filters.value.topic_id) params.topic_id = filters.value.topic_id;
         if (filters.value.confidence_level) params.confidence_level = filters.value.confidence_level;
         if (filters.value.weak) params.weak = 1;
 
@@ -116,6 +126,7 @@ async function save() {
         fd.append('confidence_level', form.value.confidence_level);
         const tags = form.value.tags_text.split(',').map((t) => t.trim()).filter(Boolean);
         fd.append('tags', JSON.stringify(tags));
+        fd.append('topic_ids', JSON.stringify(form.value.topic_ids || []));
         if (selectedFile.value) fd.append('attachment', selectedFile.value);
 
         if (editingId.value) {
@@ -182,7 +193,12 @@ watch(filters, () => {
 
 onMounted(async () => {
     try {
-        subjects.value = await app.fetchSubjects();
+        const [subs, topRes] = await Promise.all([
+            app.fetchSubjects(),
+            api.get('/topics'),
+        ]);
+        subjects.value = subs;
+        allTopics.value = topRes.data.data || [];
     } catch {
         // silent
     }
@@ -286,8 +302,11 @@ onMounted(async () => {
                     {{ r.content }}
                 </p>
 
-                <div v-if="r.tags?.length" class="flex flex-wrap gap-1.5 mt-3">
-                    <span v-for="tag in r.tags" :key="tag" class="font-mono text-[10.5px] bg-subtle text-fg-secondary px-2 py-0.5 rounded-md">
+                <div v-if="r.topics?.length || r.tags?.length" class="flex flex-wrap gap-1.5 mt-3">
+                    <span v-for="t in r.topics || []" :key="`topic-${t.id}`" class="text-[10.5px] tone-info px-2 py-0.5 rounded-md font-medium">
+                        {{ t.name }}
+                    </span>
+                    <span v-for="tag in r.tags || []" :key="tag" class="font-mono text-[10.5px] bg-subtle text-fg-secondary px-2 py-0.5 rounded-md">
                         #{{ tag }}
                     </span>
                 </div>
@@ -359,6 +378,12 @@ onMounted(async () => {
                         </label>
                     </div>
                 </div>
+                <TopicSelector
+                    v-model="form.topic_ids"
+                    :topics="formTopics"
+                    label="Structured subject topics (optional)"
+                    empty-text="Add topics inside Subject details to link this reviewer."
+                />
             </form>
             <template #footer>
                 <button type="button" class="btn-secondary" @click="modalOpen = false">Cancel</button>

@@ -7,6 +7,7 @@ import { useAppStore } from '@/stores/app';
 import { formatDate, formatMinutes } from '@/lib/format';
 import EmptyState from '@/components/EmptyState.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
+import MasteryBadge from '@/components/MasteryBadge.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -15,10 +16,11 @@ const app = useAppStore();
 const exams = ref([]);
 const reviewers = ref([]);
 const decks = ref([]);
+const allTopics = ref([]);
 const loading = ref(true);
 const selectedTaskId = ref(route.query.task_id ? Number(route.query.task_id) : null);
 
-const topicForm = ref({ title: '', description: '', reviewer_id: '', deck_id: '' });
+const topicForm = ref({ title: '', description: '', reviewer_id: '', deck_id: '', subject_topic_id: '' });
 const addingTopic = ref(false);
 const savingNotes = ref(false);
 
@@ -39,17 +41,24 @@ const compatibleDecks = computed(() => {
     return sid ? decks.value.filter((d) => Number(d.subject_id) === Number(sid)) : decks.value;
 });
 
+const compatibleSubjectTopics = computed(() => {
+    const sid = activeExam.value?.task?.subject?.id;
+    return sid ? allTopics.value.filter((t) => Number(t.subject_id) === Number(sid) && !t.is_archived) : [];
+});
+
 async function fetchAll() {
     loading.value = true;
     try {
-        const [exRes, revRes, deckRes] = await Promise.all([
+        const [exRes, revRes, deckRes, topRes] = await Promise.all([
             api.get('/exam-preparations'),
             api.get('/reviewers'),
             api.get('/flashcard-decks'),
+            api.get('/topics'),
         ]);
         exams.value = exRes.data.data;
         reviewers.value = revRes.data.data;
         decks.value = deckRes.data.data;
+        allTopics.value = topRes.data.data || [];
         if (!selectedTaskId.value && exams.value.length > 0) {
             selectedTaskId.value = exams.value[0].task.id;
         }
@@ -82,9 +91,10 @@ async function addTopic() {
             description: topicForm.value.description || null,
             reviewer_id: topicForm.value.reviewer_id || null,
             deck_id: topicForm.value.deck_id || null,
+            subject_topic_id: topicForm.value.subject_topic_id || null,
         });
         replaceExam(data.data);
-        topicForm.value = { title: '', description: '', reviewer_id: '', deck_id: '' };
+        topicForm.value = { title: '', description: '', reviewer_id: '', deck_id: '', subject_topic_id: '' };
         app.toast('Topic added.');
     } catch (e) {
         app.toast(extractErrorMessage(e, 'Could not add topic.'), 'error');
@@ -265,8 +275,12 @@ onMounted(fetchAll);
                                 <CheckCircle2 v-if="t.is_reviewed" class="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                                 <Circle v-else class="w-4 h-4 text-fg-muted shrink-0 mt-0.5" aria-hidden="true" />
                                 <div class="min-w-0">
-                                    <span class="text-sm font-medium" :class="t.is_reviewed ? 'line-through text-fg-muted' : 'text-fg'">{{ t.title }}</span>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-medium" :class="t.is_reviewed ? 'line-through text-fg-muted' : 'text-fg'">{{ t.title }}</span>
+                                        <MasteryBadge v-if="t.subject_topic?.mastery" :mastery="t.subject_topic.mastery" compact />
+                                    </div>
                                     <div class="text-[11px] text-fg-muted flex flex-wrap gap-x-2 mt-0.5">
+                                        <span v-if="t.subject_topic" class="text-accent font-medium">Topic: {{ t.subject_topic.name }}</span>
                                         <span v-if="t.reviewer">Reviewer: {{ t.reviewer.title }}</span>
                                         <span v-if="t.deck">Deck: {{ t.deck.name }}</span>
                                     </div>
@@ -278,22 +292,30 @@ onMounted(fetchAll);
                         </li>
                     </ul>
 
-                    <form class="pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-12 items-end gap-2" @submit.prevent="addTopic">
-                        <label class="block min-w-0 text-xs text-fg-secondary sm:col-span-5">
-                            <span class="mb-1 block">Topic name</span>
-                            <input v-model="topicForm.title" required maxlength="160" placeholder="For example, subnet masks" class="input-field !py-2 text-xs" />
-                        </label>
-                        <select v-model="topicForm.reviewer_id" aria-label="Link study note" class="input-field !py-2 text-xs sm:col-span-3">
-                            <option value="">Study note (optional)</option>
-                            <option v-for="r in compatibleReviewers" :key="r.id" :value="r.id">{{ r.topic }}</option>
-                        </select>
-                        <select v-model="topicForm.deck_id" aria-label="Link flashcard deck" class="input-field !py-2 text-xs sm:col-span-3">
-                            <option value="">Deck (optional)</option>
-                            <option v-for="d in compatibleDecks" :key="d.id" :value="d.id">{{ d.name }}</option>
-                        </select>
-                        <button type="submit" class="btn-primary !py-2 !px-3 !text-xs sm:col-span-1 justify-center" :disabled="addingTopic" aria-label="Add topic">
-                            <Plus class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                    <form class="pt-3 border-t border-line space-y-2.5" @submit.prevent="addTopic">
+                        <div class="flex flex-col sm:flex-row sm:items-end gap-2">
+                            <label class="block min-w-0 flex-1 text-xs text-fg-secondary">
+                                <span class="mb-1 block">Topic name</span>
+                                <input v-model="topicForm.title" required maxlength="160" placeholder="For example, subnet masks" class="input-field !py-2 text-xs" />
+                            </label>
+                            <button type="submit" class="btn-primary !py-2 !px-3.5 !text-xs shrink-0 justify-center" :disabled="addingTopic">
+                                <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add topic
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <select v-model="topicForm.subject_topic_id" aria-label="Link structured subject topic" class="input-field !py-2 text-xs">
+                                <option value="">Subject topic (optional)</option>
+                                <option v-for="st in compatibleSubjectTopics" :key="st.id" :value="st.id">{{ st.name }}</option>
+                            </select>
+                            <select v-model="topicForm.reviewer_id" aria-label="Link study note" class="input-field !py-2 text-xs">
+                                <option value="">Study note (optional)</option>
+                                <option v-for="r in compatibleReviewers" :key="r.id" :value="r.id">{{ r.topic }}</option>
+                            </select>
+                            <select v-model="topicForm.deck_id" aria-label="Link flashcard deck" class="input-field !py-2 text-xs">
+                                <option value="">Deck (optional)</option>
+                                <option v-for="d in compatibleDecks" :key="d.id" :value="d.id">{{ d.name }}</option>
+                            </select>
+                        </div>
                     </form>
                 </div>
 

@@ -228,7 +228,12 @@ onMounted(fetchSubjects);
                 <div class="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs text-fg-secondary">
                     <span><strong class="text-fg">{{ subject.health.metrics.pending_tasks }}</strong> pending</span>
                     <span><strong class="text-fg">{{ subject.health.metrics.study_hours_total }}h</strong> studied</span>
-                    <span><strong :class="subject.health.metrics.weak_topics_count > 0 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">{{ subject.health.metrics.weak_topics_count }}</strong> weak</span>
+                    <span>
+                        <strong :class="(subject.topics_summary?.needs_practice || 0) > 0 ? 'text-[var(--tone-orange-fg)]' : 'text-fg'">
+                            {{ subject.topics_summary?.total ?? 0 }}
+                        </strong>
+                        topics<template v-if="subject.topics_summary?.needs_practice"> ({{ subject.topics_summary.needs_practice }} need practice)</template>
+                    </span>
                 </div>
 
                 <div v-if="subject.instructor || subject.schedule" class="mt-3 space-y-1 text-xs text-fg-muted">

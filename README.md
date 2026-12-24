@@ -1,87 +1,204 @@
-# StudyPilot: Smart Student Productivity System
+<div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/brand/studypilot-logo-dark.svg">
-  <img alt="" src="public/brand/studypilot-logo-light.svg" width="240">
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/studypilot-logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="public/brand/studypilot-logo-light.svg" />
+  <img alt="StudyPilot" src="public/brand/studypilot-logo-light.svg" width="280" />
 </picture>
 
-[Brand guidelines](docs/BRAND_IDENTITY.md) · [Visual presentation](docs/brand/index.html)
+### Smart Student Productivity & Academic Decision-Support Platform
 
-A portfolio-grade full-stack student productivity web application built with **Laravel**, **Vue 3**, **Tailwind CSS**, **Chart.js**, and **MySQL**.
+*Know what to study first, see whether your week is realistic, practice active recall, and adjust your plan when deadlines shift — powered by transparent, rule-based intelligence.*
 
-Instead of being just another to-do list, StudyPilot acts as an **academic command center** that uses transparent, rule-based analysis to answer:
-- *What should I study first today?*
-- *Which subject needs more attention?*
-- *Which deadlines are becoming risky?*
-- *Am I overloaded this week?*
-- *Am I improving or falling behind?*
+<p>
+  <img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white" />
+  <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" />
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" />
+  <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?style=flat-square&logo=mysql&logoColor=white" />
+  <img alt="PHPUnit 49 Passing" src="https://img.shields.io/badge/Tests-49%20passing%20(503%20assertions)-276A55?style=flat-square" />
+</p>
 
----
+<p>
+  <a href="#what-is-studypilot">Overview</a> •
+  <a href="#how-it-works">How It Works</a> •
+  <a href="#features">Features</a> •
+  <a href="#how-the-smart-engines-work">Smart Engines</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#trying-the-demo">Demo</a> •
+  <a href="#documentation">Docs</a>
+</p>
 
-## Problem It Solves
-Students juggle assignments, quizzes, exams, projects, reviewers, and study hours across multiple subjects. Standard task managers treat every task equally — leaving students unsure what matters most when deadlines collide. StudyPilot prioritizes coursework automatically using deadline urgency, difficulty, subject weight, progress, and study behavior.
-
----
-
-## Key Features
-- **Authentication & Security** — Sanctum token authentication (register, login, logout, profile update, password change) with strict per-user data scoping.
-- **Academic Command Center Dashboard** — KPI cards, Academic Risk Meter, Today's Priority Queue, Subject Health overview, weekly study time & task status charts, upcoming deadlines, and smart alerts.
-- **Subject Management** — Full CRUD with instructor, schedule, difficulty, semester, color tag, related tasks/reviewers/sessions, and **Subject Health Score**.
-- **Task & Deadline Tracker** — Full CRUD, subtasks checklist, progress slider, search, filters (subject, status, priority, due date), sorting (study load, risk, deadline, priority), and **Task Risk Level**.
-- **Reviewer Organizer** — Subject-linked study notes, tags, 4-level confidence rating, mark-as-reviewed tracking, validated file attachments, and **Weak Topic Detection**.
-- **Study Session Tracker** — Manual logging & live Focus Mode timer integration with **Study Time Balance** insights.
-- **Today's Study Plan Generator** — Automatically builds ordered study blocks combining top priority tasks, weak topics, and upcoming deadlines.
-- **Calendar & Deadline Timeline** — Toggle between risk-grouped Timeline and Monthly Calendar views (with scheduled study block overlay).
-- **Analytics & Achievements** — 6-week study trends, overdue trends, tasks by subject, hours per subject, health scores, planning execution, recall & retention metrics, and subtle milestone badges.
-- **Distraction-Free Focus Mode** — Pomodoro countdown & stopwatch tied to any task, reviewer, or scheduled study block with live subtask checklist and refresh recovery.
-- **Flashcards, Active Recall & Spaced Repetition (Phase 6B)** — Subject-scoped decks, reviewer-linked cards, calm active recall practice (`scheduled`, `free`, and `exam` modes), deterministic `interval-v1` scheduling with idempotency & optimistic concurrency, and self-rated retention analytics.
-- **Exam Preparation Workspace (Phase 6B)** — Topic coverage checklists linked 1:1 to authoritative `Exam` tasks, linked reviewers/decks, due backlog tracking, and remaining available prep time before the deadline.
-- **Security, Privacy & Isolated Demo (Phase 7)** — Per-visitor ephemeral 24-hour demo workspaces (`POST /api/demo/start` + `demo:prune`), global security headers (`SecurityHeaders`), self-service JSON export (`GET /api/account/export`), password-confirmed account deletion (`DELETE /api/account`), and GitHub Actions CI (`.github/workflows/ci.yml`).
-- **What-If Scenario Simulator, Behavioral Analytics & Weekly Review (Phase 6C)** — Stateless non-mutating workload simulations comparing baseline vs hypothetical tasks/deadlines/capacity, observable study consistency & 28-day heatmap, strictly linked planned-vs-actual time, median effort-estimation insights (`min 5` comparable tasks), Monday–Sunday weekly reviews with optional private reflections, and centralized evidence-based recommendations.
+</div>
 
 ---
 
-## Smart Rule-Based Features
-All smart insights use **transparent, explainable rules** (no black-box ML):
+## What is StudyPilot?
 
-| Engine | Logic |
-| --- | --- |
-| **Task Risk Level** | Classifies tasks into `Overdue`, `Critical`, `Needs Attention`, or `Safe` using due date, difficulty, priority, and progress — with a plain-English reason. |
-| **Study Load Analysis** | `+60` overdue · `+50` due today · `+40` due tomorrow · `+30` ≤3d · `+15` ≤7d · `+20/+10` high/med priority · `+20/+10` hard/mod difficulty · `+20/+10` progress `<30%` / `30–60%` · `+10` hard subject. |
-| **Subject Health Score** | 0–100% score (`Healthy`, `Needs Focus`, `At Risk`) factoring overdue tasks, avg progress, upcoming deadlines, weekly study time, and weak reviewer topics. |
-| **Weak Topic Detection** | Automatically surfaces reviewers rated *"I do not understand yet"* or *"I understand a little"*. |
-| **Study Time Balance** | Tracks weekly hours, daily average, most-studied subject, and flags active subjects with zero study time this week. |
-| **Academic Risk Meter** | Weekly risk score (`Low Risk`, `Moderate Risk`, `High Risk`, `Critical Week`) combining overdue items, deadlines within 7 days, hard tasks, low progress, neglected subjects, and weak topics before quizzes/exams. |
+Most student apps stop at a checklist. They store due dates, but they leave you guessing which subject is slipping, whether you have enough hours left this week, or what to review before an exam.
+
+**StudyPilot** brings subjects, deadlines, adaptive scheduling, focus sessions, flashcards, and weekly reflection into one calm, single-student workspace. Every score, warning, and schedule suggestion is calculated by **deterministic, explainable Laravel services** — no black-box AI and no opaque grade predictions.
+
+| Everyday Student Question | How StudyPilot Answers It |
+| :--- | :--- |
+| **What should I work on first today?** | Ranks active tasks with an explainable priority score (`max 130 pts`) and surfaces your top next actions on the Dashboard. |
+| **Which subject is falling behind?** | Calculates a **Subject Health Score** (`Healthy`, `Needs Focus`, `At Risk`, or `Insufficient Data`) from overdue work, progress, study time, and reviewer confidence. |
+| **Do I actually have enough time this week?** | Compares remaining task and review hours against your real weekly availability and shows exact overload shortfalls. |
+| **What happens if a deadline moves or I lose a day?** | Runs a non-destructive **What-If Simulator** to compare baseline vs. simulated feasibility without touching your real data. |
+| **Am I retaining what I study?** | Schedules active-recall flashcards with `interval-v1` spaced repetition and flags weak topics inside your **Exam Prep** workspace. |
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A["1. Organize\nSubjects, Tasks, Reviewers"] --> B["2. Plan & Simulate\nAvailability, Forecast, Schedule"]
+    B --> C["3. Focus & Learn\nFocus Timer, Flashcards, Exam Prep"]
+    C --> D["4. Review & Adapt\nAnalytics, Weekly Review, Milestones"]
+    D -.->|Adjust capacity & priorities| B
+```
+
+1. **Organize your semester** — Add your subjects, deadlines, subtasks, and study reviewers. Archive completed subjects anytime without losing history.
+2. **Plan a realistic week** — Set when you are actually free to study, check your workload forecast, preview an adaptive schedule (`greedy-v1`), or test changes in the **What-If Simulator**.
+3. **Study with focus and recall** — Launch scheduled blocks directly in **Focus Mode** (Pomodoro or Stopwatch) and review flashcards with spaced repetition.
+4. **Reflect and improve** — Track study habits, planned-vs-actual accuracy, effort-estimation trends, private weekly reflections, and 48 evidence-based milestones.
+
+---
+
+## Features
+
+### 1. Academic Organization
+- **Dashboard Command Center** — Personalized greeting, today's top priorities, Academic Risk Meter, upcoming deadlines, subject health overview, weekly study chart, and recent notifications.
+- **Subjects, Topics & Safe Archiving** — Color-coded courses with hierarchical **Topics & Subtopics**, linked flashcards/decks/reviewers, subject health score, and safe archive/restore that preserves historical evidence.
+- **Tasks, Subtasks & Risk Labels** — Searchable task manager with priority, difficulty, estimated hours, progress slider, subtasks, and automatic risk tags (`Safe`, `Needs Attention`, `Critical`, `Overdue`).
+- **Calendar & Timeline** — Timezone-safe (`Asia/Manila`) deadline calendar with dashed overlays for scheduled study blocks, plus an agenda timeline.
+
+### 2. Adaptive Planning & Decision Support
+- **Availability & Study Preferences** — Recurring weekly study windows, date-specific exceptions (extra time or blocked days), preferred block lengths, break durations, daily study caps, and daily flashcard review limits.
+- **Workload Forecasting** — Computes gross vs. usable study capacity, remaining task + review demand, uncapped overload percentage (`>100%` when overloaded), and per-deadline shortfalls.
+- **Adaptive Scheduler (`greedy-v1`)** — Generates conflict-free study blocks across your real availability, lets you lock important blocks, protects against stale-plan overwrites (`409 Conflict` SHA-256 fingerprint), and supports minimal-disruption rescheduling when you miss a block.
+- **What-If Scenario Simulator** — Explore hypothetical tasks, moved deadlines, or reduced study hours in isolation (pure in-memory simulation; never mutates your database).
+
+### 3. Focus, Active Recall & Exam Preparation
+- **Focus Mode** — Distraction-free Pomodoro and Stopwatch timer with timestamp-based reload recovery, automatic break-time exclusion, and direct completion of linked scheduled study blocks.
+- **Reviewers & Weak-Topic Detection** — Organize study notes by subject and topic with 4 confidence levels, optional attachments, and one-click `+ Card` flashcard creation.
+- **Flashcards & Spaced Repetition (`interval-v1`)** — Subject-scoped decks supporting **Scheduled**, **Free Practice**, and **Exam** modes, mid-session recovery, optimistic locking, and idempotent review submissions.
+- **Exam Preparation Workspace** — Links directly to authoritative `Exam` tasks to surface due cards, weak topics, recall accuracy, and a clear readiness indicator.
+
+### 4. Insights, Reflection & Experience
+- **Study Sessions & Balance** — Log sessions manually or from Focus Mode, spot neglected subjects, and review weekly study balance.
+- **Learning Intelligence & Topic Mastery (`mastery-v1`)** — Dedicated `/learning-intelligence` workspace with connected topic hierarchies, grouped concept chips, semi-circular retention coverage arc, explainable dimension breakdowns, confidence-vs-practice mismatch alerts, 30-day mastery trends, and grounded knowledge-gap recommendations.
+- **Behavioral Analytics** — 28-day study consistency heatmap, strictly linked planned-vs-actual block completion, and historical effort-estimation accuracy (activates after 5+ comparable completed tasks).
+- **Weekly Academic Review & Milestones** — Monday–Sunday progress digest, optional private reflections, centralized recommendations, smart deduplicated notifications, and **48 evidence-based milestones**.
+- **Botanical Academic Design System** — Built in Light, Dark, and System modes with anti-flash theme boot, theme-reactive Chart.js visualizations, and responsive layouts across desktop, tablet, and mobile.
+
+---
+
+## How the Smart Engines Work
+
+Every recommendation in StudyPilot comes from transparent, auditable rules in [`app/Services/`](app/Services):
+
+| Engine | Service Class | Inputs Used | Plain-English Output |
+| :--- | :--- | :--- | :--- |
+| **Task Risk** | `TaskRiskService` | Due date, difficulty, progress %, status | `Overdue`, `Critical`, `Needs Attention`, or `Safe` + clear reason |
+| **Study Load Priority** | `StudyLoadService` | Urgency, priority, difficulty, progress, subject difficulty | Ranked priority score (`0–130 pts`) + suggested next action |
+| **Subject Health** | `SubjectHealthService` | Overdue tasks, average progress, 7-day study time, reviewer confidence | `Healthy`, `Needs Focus`, `At Risk`, or `Insufficient Data` |
+| **Academic Risk Meter** | `AcademicRiskService` | Overdue work, 7-day deadlines, hard tasks, ignored subjects, weak topics | `Low`, `Moderate`, `High`, or `Critical Week` risk level |
+| **Workload Forecast** | `WorkloadForecastService` | Active tasks, due flashcards, weekly availability & exceptions | Usable capacity vs. required hours + deadline shortfall warnings |
+| **Adaptive Scheduler** | `AdaptiveSchedulerService` | Forecast demand, locked blocks, availability windows, preferences | Explainable study blocks (`greedy-v1`) + stale-plan guard |
+| **Spaced Repetition** | `SpacedRepetitionService` | Recall rating (`Again`, `Hard`, `Good`, `Easy`), learning step, interval | Next review timestamp (`1m`/`10m` steps, `1–90d` interval ladder) |
+| **Topic Mastery** | `TopicMasteryService` | Scheduled & practice recall events, consistency, SRS maturity, recency | `mastery-v1` score (`0–100` or `Insufficient Data`) + separate confidence divergence |
+| **Knowledge Gaps** | `KnowledgeGapService` | Topic mastery, relearning/overdue cards, upcoming exams, available resources | 6-state gap labels + 5-part grounded recommendations merged into `RecommendationService` |
+| **What-If Simulator** | `ScenarioSimulationService` | Snapshot copy + hypothetical task, deadline, or capacity edits | Side-by-side baseline vs. simulated feasibility delta |
+
+<details>
+<summary><strong>View the Priority Score Breakdown (max 130 pts)</strong></summary>
+
+- **Deadline urgency:** Overdue `+60` · Due today `+50` · Due tomorrow `+40` · Within 3 days `+30` · Within 7 days `+15`
+- **Task priority:** High `+20` · Medium `+10`
+- **Task difficulty:** Hard `+20` · Moderate `+10`
+- **Low progress penalty:** Below 30% `+20` · Between 30% and 60% `+10`
+- **Subject difficulty:** Hard subject `+10`
+
+</details>
 
 ---
 
 ## Tech Stack
-- **Frontend:** Vue 3 (Composition API), Vite, Tailwind CSS v4, Pinia, Vue Router, Axios, Chart.js (`vue-chartjs`), Lucide Icons
-- **Backend:** Laravel 13, Laravel Sanctum, Eloquent ORM, Service Layer (`app/Services/`), Form validation
-- **Database:** MySQL (primary) / SQLite supported out of the box for rapid local testing
+
+| Layer | Technology |
+| :--- | :--- |
+| **Backend** | Laravel 13 (`^13.17`), PHP `^8.3` (verified on PHP 8.4), Laravel Sanctum `^4.5`, Eloquent ORM |
+| **Frontend** | Vue 3 (`<script setup>` Composition API), Pinia `^3.0`, Vue Router `^4.6`, Axios `^1.23` |
+| **Styling & Visuals** | Tailwind CSS v4 (`@tailwindcss/vite`), Chart.js `^4.6` (`vue-chartjs`), Lucide Icons, Vite `^8.0` |
+| **Database** | MySQL 8.4 (22 migrations, strict ownership scoping & foreign-key integrity) |
+| **Quality & CI** | PHPUnit 12 (49 tests / 503 assertions on MySQL), Laravel Pint, GitHub Actions CI |
 
 ---
 
-## Installation & Setup
+## Project Structure
 
-### 1. Clone & install dependencies
+```text
+StudyPilot/
+├── app/
+│   ├── Console/Commands/       # Scheduled maintenance (e.g., demo:prune)
+│   ├── Http/
+│   │   ├── Controllers/Api/    # REST API controllers (112 routes)
+│   │   ├── Middleware/         # Global SecurityHeaders & auth guards
+│   │   └── Requests/           # Laravel Form Requests for strict validation
+│   ├── Models/                 # Eloquent models & user-scoped relationships
+│   └── Services/               # 26 deterministic domain & intelligence services
+├── database/
+│   ├── factories/              # Model factories for testing
+│   ├── migrations/             # 22 MySQL-compatible schema migrations
+│   └── seeders/                # Idempotent demo dataset seeder
+├── resources/js/
+│   ├── components/             # Reusable UI, layout, charts, topic & mastery components
+│   ├── composables/            # Theme, focus timer, and shared reactive logic
+│   ├── layouts/                # App shell & auth layouts
+│   ├── pages/                  # 22 lazy-loaded Vue 3 pages
+│   ├── router/                 # Route guards + stale-chunk recovery
+│   └── stores/                 # Pinia stores (auth, dashboard, tasks, etc.)
+├── routes/
+│   ├── api.php                 # Versionless first-party API endpoints
+│   └── web.php                 # SPA catch-all entry route
+├── tests/                      # Unit & Feature PHPUnit suites (MySQL)
+├── docs/                       # Architecture, algorithm, security & QA docs
+└── .github/workflows/ci.yml    # Automated lint, audit, test & build pipeline
+```
+
+---
+
+## Quick Start
+
+### Prerequisites
+- **PHP 8.3+** (tested on PHP 8.4) and **Composer**
+- **Node.js 20+** and **NPM**
+- **MySQL 8.0+** (or **Laragon** on Windows)
+
+### 1. Clone and install dependencies
+
 ```bash
-git clone <your-repo-url> StudyPilot
+git clone https://github.com/neilwaynecruz/StudyPilot.git
 cd StudyPilot
 composer install
 npm install
 ```
 
-### 2. Configure environment
-Copy `.env.example` to `.env` and generate the app key:
+### 2. Configure your environment
+
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
 
-For **MySQL** (e.g., Laragon / XAMPP / local MySQL 8+):
+Update your MySQL credentials in `.env`:
+
 ```env
+APP_NAME=StudyPilot
+APP_URL=http://127.0.0.1:8000
 APP_TIMEZONE=Asia/Manila
+
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -89,75 +206,102 @@ DB_DATABASE=studypilot
 DB_USERNAME=root
 DB_PASSWORD=
 ```
-Create the `studypilot` database first, then run migrations and seed demo data:
+
+### 3. Create the MySQL database, migrate, and seed
+
+Create an empty `studypilot` database in MySQL (for example via phpMyAdmin, HeidiSQL, or `mysql -u root -e "CREATE DATABASE IF NOT EXISTS studypilot;"`), then run:
+
 ```bash
 php artisan migrate --seed
 ```
 
-### 3. Run the application
+### 4. Run the app
+
+For **development** (hot reload):
+
 ```bash
-# Terminal 1 (Laravel API + SPA server)
+# Terminal 1 — Laravel API & SPA host
 php artisan serve
 
-# Terminal 2 (Vite dev server)
+# Terminal 2 — Vite frontend dev server
 npm run dev
 ```
-Or build for production once and serve directly from Laravel:
+
+Or build once for a **production-style local run**:
+
 ```bash
 npm run build
 php artisan serve
 ```
 
-### 4. Run automated tests
+Open **http://127.0.0.1:8000** in your browser.
+
+---
+
+## Trying the Demo
+
+StudyPilot supports two safe ways to explore a pre-populated academic workspace:
+
+| Mode | How to Access | Best For |
+| :--- | :--- | :--- |
+| **Isolated Interactive Demo** *(Recommended)* | Click **Try isolated interactive demo** on `/login` (`POST /api/demo/start`) | Portfolio reviewers & public demos — spins up a private 24-hour workspace (`@studypilot.local`) that never leaks between visitors and auto-cleans via `php artisan demo:prune`. |
+| **Local Dev Seeded Account** | Email: `demo@studypilot.test`<br>Password: `password123` | Local development only — seeded by `php artisan db:seed` (`DemoDataSeeder`). Do not enable in public production. |
+
+---
+
+## Testing & Verification
+
+Run the automated test suite against a disposable MySQL test database (for example `studypilot_test`):
+
 ```bash
+# Run all PHPUnit unit & feature tests
 php artisan test
+
+# Check PHP code style with Laravel Pint
+php vendor/bin/pint --test
+
+# Build production frontend assets
+npm run build
 ```
 
----
-
-## Demo Account
-| Field | Value |
-| --- | --- |
-| **Email** | `demo@studypilot.test` |
-| **Password** | `password123` |
+> **Verified baseline:** 49 passing tests (503 assertions) on MySQL 8.4, clean Laravel Pint check, zero Composer/NPM production advisories, and production Vite bundle (`app` entry ~72.6 kB gzip, lazy-loaded Chart.js chunk ~70.3 kB gzip).
 
 ---
 
-## Technical Documentation (Phases 4–6A)
-- [Planning Architecture](./docs/PLANNING_ARCHITECTURE.md)
-- [Scheduling Algorithm](./docs/SCHEDULING_ALGORITHM.md)
-- [Workload Forecasting](./docs/WORKLOAD_FORECASTING.md)
-- [Design System](./docs/DESIGN_SYSTEM.md)
-- [UI/UX Audit](./docs/UI_UX_AUDIT.md)
-- [Browser Test Report](./docs/BROWSER_TEST_REPORT.md)
-- [System Audit Report](./docs/SYSTEM_AUDIT.md)
-- [Smart Algorithms Reference](./docs/SMART_ALGORITHMS.md)
-- [Test & Verification Report](./docs/TEST_REPORT.md)
-- [Architecture Overview](./docs/ARCHITECTURE.md)
-- [Development Roadmap](./docs/DEVELOPMENT_ROADMAP.md)
+## Security & Privacy Highlights
 
-## Screenshots
-> Add screenshots here after deploying or running locally:
-- `docs/screenshots/landing.png` — Landing Page & Live Preview
-- `docs/screenshots/dashboard.png` — Academic Command Center
-- `docs/screenshots/study-plan.png` — Study Plan & Load Analysis
-- `docs/screenshots/focus-mode.png` — Distraction-Free Focus Mode
-- `docs/screenshots/analytics.png` — Academic Analytics
+- **Strict User Isolation:** Every subject, task, subtask, reviewer, flashcard, study block, reflection, and analytics query is scoped to the authenticated student on the backend.
+- **Security Headers Middleware:** Applies `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy-Report-Only`, and HTTPS-only `HSTS`.
+- **Self-Service Data Control:** Students can export their entire academic dataset as JSON (`GET /api/account/export`) or permanently delete their account with password confirmation (`DELETE /api/account`).
+- **Automated CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs Composer/NPM audits, Laravel Pint, MySQL PHPUnit tests, and Vite production builds on push and pull requests.
 
 ---
 
-## Portfolio Case Study
-See [CASE_STUDY.md](./CASE_STUDY.md) for the complete 14-section case study write-up ready for your portfolio website.
+## Documentation
+
+Want to explore the engineering decisions, math, or deployment checklist in detail?
+
+| Category | Documents |
+| :--- | :--- |
+| **Overview & Guide** | [Case Study](CASE_STUDY.md) · [User Guide](docs/USER_GUIDE.md) · [System Architecture](docs/ARCHITECTURE.md) · [Product Experience](docs/PRODUCT_EXPERIENCE.md) |
+| **Design & Brand** | [Design System](docs/DESIGN_SYSTEM.md) · [Brand Identity](docs/BRAND_IDENTITY.md) · [Brand Showcase](docs/brand/index.html) · [UX Writing Guide](docs/UX_WRITING_GUIDE.md) |
+| **Smart Engines & Algorithms** | [Smart Algorithms](docs/SMART_ALGORITHMS.md) · [Planning Architecture](docs/PLANNING_ARCHITECTURE.md) · [Scheduling (`greedy-v1`)](docs/SCHEDULING_ALGORITHM.md) · [Workload Forecasting](docs/WORKLOAD_FORECASTING.md) · [Scenario Simulation](docs/SCENARIO_SIMULATION.md) |
+| **Learning & Analytics** | [Learning Intelligence](docs/LEARNING_INTELLIGENCE_ARCHITECTURE.md) · [Topic Mastery (`mastery-v1`)](docs/TOPIC_MASTERY_ALGORITHM.md) · [Learning Evidence](docs/LEARNING_EVIDENCE.md) · [Knowledge Gaps](docs/KNOWLEDGE_GAP_DETECTION.md) · [Learning Recommendations](docs/LEARNING_RECOMMENDATIONS.md) · [Learning Architecture](docs/LEARNING_ARCHITECTURE.md) · [Spaced Repetition (`interval-v1`)](docs/SPACED_REPETITION_ALGORITHM.md) · [Exam Preparation](docs/EXAM_PREPARATION.md) · [Behavioral Analytics](docs/BEHAVIORAL_ANALYTICS.md) · [Weekly Review](docs/WEEKLY_REVIEW.md) · [Milestone Catalog](docs/MILESTONE_CATALOG.md) |
+| **Security, QA & Deployment** | [Security Audit](docs/SECURITY_AUDIT.md) · [Production Readiness](docs/PRODUCTION_READINESS.md) · [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) · [Backup & Recovery](docs/BACKUP_AND_RECOVERY.md) · [Privacy & Data](docs/PRIVACY_AND_DATA.md) · [Accessibility Report](docs/ACCESSIBILITY_REPORT.md) · [Performance Report](docs/PERFORMANCE_REPORT.md) · [Test Report](docs/TEST_REPORT.md) |
 
 ---
 
-## Future Improvements
-- Email / push notification digests for upcoming exams
-- Drag-and-drop rescheduling on the Monthly Calendar view
-- Exportable weekly PDF progress reports
-- Spaced-repetition review schedule for weak topics
-- Optional dark mode theme toggle
+## Current Scope & Planned Enhancements
 
-## Student progress and milestones
+StudyPilot is feature-complete for solo student academic productivity and decision support. Future production/v2 improvements tracked in the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md):
 
-StudyPilot includes a personal dashboard, optional setup checklist, weekly study goals, and [48 evidence-based milestones](docs/MILESTONE_CATALOG.md). See the [Phase 7.5 report](docs/PHASE_75_REPORT.md) for what changed and what was verified.
+- Production SMTP mail driver for live password-reset delivery
+- Migrating first-party SPA auth from Sanctum bearer tokens to `HttpOnly` cookie sessions
+- Promoting `Content-Security-Policy-Report-Only` to enforced `Content-Security-Policy`
+- Exportable weekly PDF study summaries and `.ics` calendar feed export
+
+---
+
+<div align="center">
+  <sub>Built by <a href="https://github.com/neilwaynecruz">Neil Wayne Cruz</a> · Personal Full-Stack Portfolio Project</sub>
+</div>

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Reviewer extends Model
@@ -60,6 +61,11 @@ class Reviewer extends Model
     public function flashcards(): HasMany
     {
         return $this->hasMany(Flashcard::class);
+    }
+
+    public function subjectTopics(): BelongsToMany
+    {
+        return $this->belongsToMany(SubjectTopic::class, 'reviewer_subject_topic')->withTimestamps();
     }
 
     public function scopeOwnedBy(Builder $query, int $userId): Builder

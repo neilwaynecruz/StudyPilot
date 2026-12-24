@@ -76,12 +76,22 @@ class ExamPrepController extends Controller
     {
         abort_if($prep->user_id !== $request->user()->id, 404);
         $userId = $request->user()->id;
+        $subjectId = $prep->task?->subject_id;
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
             'reviewer_id' => ['nullable', Rule::exists('reviewers', 'id')->where('user_id', $userId)],
             'deck_id' => ['nullable', Rule::exists('flashcard_decks', 'id')->where('user_id', $userId)],
+            'subject_topic_id' => [
+                'nullable',
+                Rule::exists('subject_topics', 'id')->where(function ($q) use ($userId, $subjectId): void {
+                    $q->where('user_id', $userId);
+                    if ($subjectId) {
+                        $q->where('subject_id', $subjectId);
+                    }
+                }),
+            ],
         ]);
 
         $prep->topics()->create($validated);
@@ -97,6 +107,7 @@ class ExamPrepController extends Controller
     {
         abort_if($prep->user_id !== $request->user()->id || $topic->exam_preparation_id !== $prep->id, 404);
         $userId = $request->user()->id;
+        $subjectId = $prep->task?->subject_id;
 
         $validated = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:160'],
@@ -104,6 +115,15 @@ class ExamPrepController extends Controller
             'is_reviewed' => ['sometimes', 'boolean'],
             'reviewer_id' => ['nullable', Rule::exists('reviewers', 'id')->where('user_id', $userId)],
             'deck_id' => ['nullable', Rule::exists('flashcard_decks', 'id')->where('user_id', $userId)],
+            'subject_topic_id' => [
+                'nullable',
+                Rule::exists('subject_topics', 'id')->where(function ($q) use ($userId, $subjectId): void {
+                    $q->where('user_id', $userId);
+                    if ($subjectId) {
+                        $q->where('subject_id', $subjectId);
+                    }
+                }),
+            ],
         ]);
 
         if (array_key_exists('is_reviewed', $validated)) {

@@ -28,7 +28,9 @@ class ReviewController extends Controller
             $request->filled('deck_id') ? (int) $request->input('deck_id') : null,
             $request->filled('subject_id') ? (int) $request->input('subject_id') : null,
             $request->filled('exam_preparation_id') ? (int) $request->input('exam_preparation_id') : null,
-            $mode
+            $mode,
+            null,
+            $request->filled('topic_id') ? (int) $request->input('topic_id') : null
         );
 
         return response()->json($data);
@@ -43,6 +45,7 @@ class ReviewController extends Controller
             'subject_id' => ['nullable', Rule::exists('subjects', 'id')->where('user_id', $user->id)],
             'exam_preparation_id' => ['nullable', Rule::exists('exam_preparations', 'id')->where('user_id', $user->id)],
             'study_block_id' => ['nullable', Rule::exists('study_blocks', 'id')->where('user_id', $user->id)],
+            'topic_id' => ['nullable', Rule::exists('subject_topics', 'id')->where('user_id', $user->id)],
         ]);
 
         $queue = $queueService->build(
@@ -50,7 +53,9 @@ class ReviewController extends Controller
             $validated['deck_id'] ?? null,
             $validated['subject_id'] ?? null,
             $validated['exam_preparation_id'] ?? null,
-            $validated['mode']
+            $validated['mode'],
+            null,
+            isset($validated['topic_id']) ? (int) $validated['topic_id'] : null
         );
 
         $session = $user->flashcardReviewSessions()->create([

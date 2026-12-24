@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ExamPreparation;
 use App\Models\Flashcard;
 use App\Models\FlashcardReview;
+use App\Models\SubjectTopic;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -13,6 +14,7 @@ final class ReviewQueueService
 {
     public function __construct(
         private readonly AvailabilityService $availabilityService,
+        private readonly SubjectTopicService $topicService,
     ) {}
 
     /**
@@ -27,6 +29,7 @@ final class ReviewQueueService
         ?int $examPreparationId = null,
         string $mode = 'scheduled',
         ?CarbonImmutable $now = null,
+        ?int $topicId = null,
     ): array {
         $now ??= CarbonImmutable::now();
         $todayStart = $now->startOfDay();
@@ -46,6 +49,18 @@ final class ReviewQueueService
         }
         if ($subjectId) {
             $query->whereHas('deck', fn ($q) => $q->where('subject_id', $subjectId));
+        }
+
+        if ($topicId) {
+            $topic = SubjectTopic::query()->where('user_id', $user->id)->find($topicId);
+            if ($topic) {
+                $topicScopeIds = array_merge([$topic->id], $this->topicService->descendantIds($topic));
+                $query->where(fn ($q) => $q
+                    ->whereHas('subjectTopics', fn ($tq) => $tq->whereIn('subject_topics.id', $topicScopeIds))
+                    ->orWhereHas('deck.subjectTopics', fn ($dtq) => $dtq->whereIn('subject_topics.id', $topicScopeIds)));
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         if ($examPreparationId) {

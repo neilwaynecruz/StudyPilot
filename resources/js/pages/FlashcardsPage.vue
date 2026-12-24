@@ -21,6 +21,7 @@ import ModalDialog from '@/components/ModalDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
+import TopicSelector from '@/components/TopicSelector.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -35,6 +36,7 @@ const queueSummary = ref(null);
 const analytics = ref(null);
 const subjects = ref([]);
 const reviewers = ref([]);
+const allTopics = ref([]);
 
 const showArchivedDecks = ref(false);
 const showArchivedCards = ref(false);
@@ -49,7 +51,7 @@ const deckModalOpen = ref(false);
 const editingDeckId = ref(null);
 const savingDeck = ref(false);
 const deckError = ref('');
-const deckForm = ref({ subject_id: '', name: '', description: '' });
+const deckForm = ref({ subject_id: '', name: '', description: '', topic_ids: [] });
 
 // Card modal
 const cardModalOpen = ref(false);
@@ -65,6 +67,7 @@ const cardForm = ref({
     hint: '',
     topic: '',
     notes: '',
+    topic_ids: [],
 });
 
 const deleteDeckTarget = ref(null);
@@ -75,6 +78,16 @@ const compatibleReviewers = computed(() => {
     const deck = decks.value.find((d) => Number(d.id) === Number(cardForm.value.deck_id));
     if (!deck) return reviewers.value;
     return reviewers.value.filter((r) => Number(r.subject_id) === Number(deck.subject_id));
+});
+
+const deckTopics = computed(() =>
+    allTopics.value.filter((t) => Number(t.subject_id) === Number(deckForm.value.subject_id)),
+);
+
+const cardTopics = computed(() => {
+    const deck = decks.value.find((d) => Number(d.id) === Number(cardForm.value.deck_id));
+    if (!deck) return [];
+    return allTopics.value.filter((t) => Number(t.subject_id) === Number(deck.subject_id));
 });
 
 const stateTone = (state) => {
@@ -111,16 +124,18 @@ async function fetchCards() {
 async function fetchAll() {
     loading.value = true;
     try {
-        const [subData, revRes, qRes, aRes] = await Promise.all([
+        const [subData, revRes, qRes, aRes, topRes] = await Promise.all([
             app.fetchSubjects(),
             api.get('/reviewers'),
             api.get('/reviews/queue'),
             api.get('/reviews/analytics'),
+            api.get('/topics'),
         ]);
         subjects.value = subData;
         reviewers.value = revRes.data.data;
         queueSummary.value = qRes.data;
         analytics.value = aRes.data;
+        allTopics.value = topRes.data.data || [];
         await Promise.all([fetchDecks(), fetchCards()]);
     } catch {
         app.toast('Failed to load flashcards workspace.', 'error');
@@ -132,14 +147,19 @@ async function fetchAll() {
 function openCreateDeck() {
     editingDeckId.value = null;
     deckError.value = '';
-    deckForm.value = { subject_id: subjects.value[0]?.id || '', name: '', description: '' };
+    deckForm.value = { subject_id: subjects.value[0]?.id || '', name: '', description: '', topic_ids: [] };
     deckModalOpen.value = true;
 }
 
 function openEditDeck(deck) {
     editingDeckId.value = deck.id;
     deckError.value = '';
-    deckForm.value = { subject_id: deck.subject_id, name: deck.name, description: deck.description || '' };
+    deckForm.value = {
+        subject_id: deck.subject_id,
+        name: deck.name,
+        description: deck.description || '',
+        topic_ids: (deck.topics || []).map((t) => t.id),
+    };
     deckModalOpen.value = true;
 }
 
@@ -204,6 +224,7 @@ function openCreateCard(prefillDeckId = '', prefillReviewer = null) {
         hint: '',
         topic: prefillReviewer?.topic || '',
         notes: prefillReviewer ? `Source reviewer: ${prefillReviewer.title}` : '',
+        topic_ids: (prefillReviewer?.topics || []).map((t) => t.id),
     };
     cardModalOpen.value = true;
 }
@@ -220,6 +241,7 @@ function openEditCard(card) {
         hint: card.hint || '',
         topic: card.topic || '',
         notes: card.notes || '',
+        topic_ids: (card.topics || []).map((t) => t.id),
     };
     cardModalOpen.value = true;
 }
@@ -612,6 +634,12 @@ onMounted(async () => {
                     <label class="label-text" for="deck-desc">Description (optional)</label>
                     <textarea id="deck-desc" v-model="deckForm.description" rows="2" maxlength="1000" class="input-field" />
                 </div>
+                <TopicSelector
+                    v-model="deckForm.topic_ids"
+                    :topics="deckTopics"
+                    label="Subject topics (optional)"
+                    empty-text="Add topics inside Subject details to tag this deck."
+                />
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" class="btn-secondary" @click="deckModalOpen = false">Cancel</button>
                     <button type="submit" class="btn-primary" :disabled="savingDeck">{{ savingDeck ? 'Saving...' : 'Save deck' }}</button>
@@ -680,6 +708,12 @@ onMounted(async () => {
                         <label class="label-text" for="card-notes">Notes (optional)</label>
                         <textarea id="card-notes" v-model="cardForm.notes" rows="2" maxlength="2000" class="input-field" />
                     </div>
+                    <TopicSelector
+                        v-model="cardForm.topic_ids"
+                        :topics="cardTopics"
+                        label="Subject topics (optional)"
+                        empty-text="No structured topics for this deck's subject yet."
+                    />
                 </template>
 
                 <div class="flex justify-end gap-2 pt-2">

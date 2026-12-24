@@ -17,6 +17,7 @@ final class DashboardService
         private readonly WorkloadForecastService $forecastService,
         private readonly AdaptiveSchedulerService $schedulerService,
         private readonly ReviewQueueService $reviewQueueService,
+        private readonly ?LearningIntelligenceService $learningIntelligenceService = null,
     ) {}
 
     /**
@@ -124,6 +125,8 @@ final class DashboardService
         $studyPlan = $this->studyPlanService->generateForUser($user, $subjects);
         $forecast = $this->forecastService->forecastForPeriod($user, $today, 7);
         $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
+        $learningIntelligence = ($this->learningIntelligenceService ?? app(LearningIntelligenceService::class))
+            ->compactSummaryForUser($user);
         $upcomingExamsCount = $activeTasks
             ->filter(fn ($t) => $t->task_type === 'Exam' && ($this->taskRiskService->daysUntilDue($t) ?? 99) >= 0 && ($this->taskRiskService->daysUntilDue($t) ?? 99) <= 21)
             ->count();
@@ -180,6 +183,7 @@ final class DashboardService
                 'remaining_backlog' => $reviewQueue['counts']['remaining_backlog'],
                 'upcoming_exams_count' => $upcomingExamsCount,
             ],
+            'learning_intelligence' => $learningIntelligence,
             'forecast_summary' => [
                 'classification' => $forecast['classification'],
                 'utilization_percent' => $forecast['utilization_percent'],

@@ -15,6 +15,7 @@ class ExamTopic extends Model
         'reviewed_at',
         'reviewer_id',
         'deck_id',
+        'subject_topic_id',
     ];
 
     protected function casts(): array
@@ -38,5 +39,10 @@ class ExamTopic extends Model
     public function deck(): BelongsTo
     {
         return $this->belongsTo(FlashcardDeck::class, 'deck_id');
+    }
+
+    public function subjectTopic(): BelongsTo
+    {
+        return $this->belongsTo(SubjectTopic::class, 'subject_topic_id');
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Reviewer;
+use App\Services\SubjectTopicService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,10 +17,15 @@ class ReviewerController extends Controller
     {
         $query = $request->user()
             ->reviewers()
-            ->with('subject');
+            ->with(['subject', 'subjectTopics:id,name,parent_id,archived_at']);
 
         if ($request->filled('subject_id')) {
             $query->where('subject_id', (int) $request->query('subject_id'));
+        }
+
+        if ($request->filled('topic_id')) {
+            $topicId = (int) $request->query('topic_id');
+            $query->whereHas('subjectTopics', fn ($q) => $q->where('subject_topics.id', $topicId));
         }
 
         if ($request->filled('confidence_level')) {
@@ -68,9 +74,10 @@ class ReviewerController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, SubjectTopicService $topicService): JsonResponse
     {
         $validated = $this->validateReviewer($request);
+        $topicIds = $this->extractTopicIds($request, $topicService, (int) $validated['subject_id']);
 
         $attachmentPath = null;
         $attachmentName = null;
@@ -92,7 +99,11 @@ class ReviewerController extends Controller
             'attachment_name' => $attachmentName,
         ]);
 
-        $reviewer->load('subject');
+        if ($topicIds !== null) {
+            $reviewer->subjectTopics()->sync($topicIds);
+        }
+
+        $reviewer->load(['subject', 'subjectTopics:id,name,parent_id,archived_at']);
 
         return response()->json([
             'message' => 'Reviewer created successfully.',
@@ -103,16 +114,17 @@ class ReviewerController extends Controller
     public function show(Request $request, Reviewer $reviewer): JsonResponse
     {
         abort_if($reviewer->user_id !== $request->user()->id, 404);
-        $reviewer->load('subject');
+        $reviewer->load(['subject', 'subjectTopics:id,name,parent_id,archived_at']);
 
         return response()->json(['data' => $this->formatReviewer($reviewer)]);
     }
 
-    public function update(Request $request, Reviewer $reviewer): JsonResponse
+    public function update(Request $request, Reviewer $reviewer, SubjectTopicService $topicService): JsonResponse
     {
         abort_if($reviewer->user_id !== $request->user()->id, 404);
 
         $validated = $this->validateReviewer($request);
+        $topicIds = $this->extractTopicIds($request, $topicService, (int) $validated['subject_id']);
 
         $data = [
             'subject_id' => $validated['subject_id'],
@@ -136,8 +148,14 @@ class ReviewerController extends Controller
             $data['attachment_name'] = null;
         }
 
+        $oldSubjectId = $reviewer->subject_id;
         $reviewer->update($data);
-        $reviewer->load('subject');
+        if ($topicIds !== null) {
+            $reviewer->subjectTopics()->sync($topicIds);
+        } elseif ($oldSubjectId !== $reviewer->subject_id) {
+            $reviewer->subjectTopics()->detach();
+        }
+        $reviewer->load(['subject', 'subjectTopics:id,name,parent_id,archived_at']);
 
         return response()->json([
             'message' => 'Reviewer updated successfully.',
@@ -209,7 +227,30 @@ class ReviewerController extends Controller
             'tags' => ['nullable'],
             'confidence_level' => ['required', Rule::in(array_keys(Reviewer::CONFIDENCE_LABELS))],
             'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,txt,md,png,jpg,jpeg', 'max:10240'],
+            'topic_ids' => ['nullable'],
         ]);
+    }
+
+    /**
+     * @return array<int, int>|null
+     */
+    private function extractTopicIds(Request $request, SubjectTopicService $topicService, int $subjectId): ?array
+    {
+        if (! $request->has('topic_ids')) {
+            return null;
+        }
+
+        $raw = $request->input('topic_ids');
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : array_filter(explode(',', $raw));
+        }
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return $topicService->validateTopicIdsForSubject($request->user(), $subjectId, $raw);
     }
 
     /**
@@ -251,6 +292,9 @@ class ReviewerController extends Controller
             ] : null,
             'title' => $r->title,
             'topic' => $r->topic,
+            'topics' => $r->relationLoaded('subjectTopics')
+                ? $r->subjectTopics->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'is_archived' => $t->isArchived()])->values()->all()
+                : [],
             'content' => $r->content,
             'tags' => $r->tags ?? [],
             'confidence_level' => $r->confidence_level,
