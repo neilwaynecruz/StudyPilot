@@ -13,7 +13,7 @@ import {
     LinearScale,
     Filler,
 } from 'chart.js';
-import api from '@/lib/api';
+import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
 import { formatMinutes, healthBarColor, chartThemeColors } from '@/lib/format';
@@ -157,6 +157,20 @@ async function load() {
         app.toast('Failed to load analytics.', 'error');
     } finally {
         loading.value = false;
+    }
+}
+
+async function dismissRecommendation(rec) {
+    if (!rec?.recommendation_key) return;
+    try {
+        const { data: res } = await api.post('/recommendations/state', {
+            recommendation_key: rec.recommendation_key,
+            status: 'dismissed',
+        });
+        recommendations.value = recommendations.value.filter((r) => r.recommendation_key !== rec.recommendation_key);
+        app.toast(res.message || 'Suggestion hidden.');
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not hide suggestion.'), 'error');
     }
 }
 
@@ -367,7 +381,17 @@ onMounted(load);
                             <div class="text-sm font-medium text-fg">{{ rec.title }}</div>
                             <p class="text-xs text-fg-secondary mt-0.5">{{ rec.explanation }} <span class="text-fg-muted">({{ rec.evidence }})</span></p>
                         </div>
-                        <router-link :to="rec.action_url" class="btn-secondary !py-1.5 !px-3 !text-xs shrink-0 self-start sm:self-auto">{{ rec.action_label }}</router-link>
+                        <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                            <router-link :to="rec.action_url" class="btn-secondary !py-1.5 !px-3 !text-xs">{{ rec.action_label }}</router-link>
+                            <button
+                                v-if="rec.recommendation_key"
+                                type="button"
+                                class="btn-ghost !text-xs"
+                                @click="dismissRecommendation(rec)"
+                            >
+                                Hide
+                            </button>
+                        </div>
                     </li>
                 </ul>
             </section>

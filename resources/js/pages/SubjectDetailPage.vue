@@ -50,6 +50,8 @@ const defaultParentId = ref(null);
 const selectedTopic = ref(null);
 const archiveTarget = ref(null);
 const archivingTopic = ref(false);
+const deleteTopicTarget = ref(null);
+const deletingTopic = ref(false);
 
 let searchTimer;
 
@@ -164,6 +166,25 @@ async function restoreTopic(node) {
         await loadTopics();
     } catch (e) {
         app.toast(extractErrorMessage(e, 'Could not restore topic.'), 'error');
+    }
+}
+
+async function confirmDeleteTopic() {
+    if (!deleteTopicTarget.value) return;
+    deletingTopic.value = true;
+    try {
+        const { data } = await api.delete(`/topics/${deleteTopicTarget.value.id}`);
+        app.toast(data.message || 'Topic deleted.');
+        if (selectedTopic.value?.id === deleteTopicTarget.value.id) {
+            selectedTopic.value = null;
+        }
+        deleteTopicTarget.value = null;
+        await loadTopics();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not delete topic.'), 'error');
+        deleteTopicTarget.value = null;
+    } finally {
+        deletingTopic.value = false;
     }
 }
 
@@ -301,6 +322,7 @@ onMounted(load);
                             @link="openEditTopic($event, 'links')"
                             @archive="archiveTarget = $event"
                             @restore="restoreTopic"
+                            @delete="deleteTopicTarget = $event"
                         >
                             <template #badge="{ node }">
                                 <MasteryBadge v-if="node.mastery && !node.is_archived" :mastery="node.mastery" compact />
@@ -411,6 +433,16 @@ onMounted(load);
                 :loading="archivingTopic"
                 @cancel="archiveTarget = null"
                 @confirm="confirmArchiveTopic"
+            />
+
+            <ConfirmDialog
+                :open="Boolean(deleteTopicTarget)"
+                title="Delete topic?"
+                :message="deleteTopicTarget ? `Delete '${deleteTopicTarget.name}'? Topics with recorded learning history cannot be deleted and must be archived instead.` : ''"
+                confirm-label="Delete topic"
+                :loading="deletingTopic"
+                @cancel="deleteTopicTarget = null"
+                @confirm="confirmDeleteTopic"
             />
         </template>
     </div>

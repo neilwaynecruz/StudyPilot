@@ -304,7 +304,7 @@ onMounted(fetchAll);
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <select v-model="topicForm.subject_topic_id" aria-label="Link structured subject topic" class="input-field !py-2 text-xs">
-                                <option value="">Subject topic (optional)</option>
+                                <option value="">Topic (optional)</option>
                                 <option v-for="st in compatibleSubjectTopics" :key="st.id" :value="st.id">{{ st.name }}</option>
                             </select>
                             <select v-model="topicForm.reviewer_id" aria-label="Link study note" class="input-field !py-2 text-xs">

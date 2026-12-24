@@ -26,6 +26,7 @@ const form = ref({
     name: '',
     description: '',
     parent_id: '',
+    display_order: 0,
 });
 
 const selectedDeckIds = ref([]);
@@ -50,6 +51,7 @@ watch(
                 name: props.topic.name || '',
                 description: props.topic.description || '',
                 parent_id: props.topic.parent_id ? String(props.topic.parent_id) : '',
+                display_order: Number(props.topic.display_order ?? 0),
             };
             loadingLinks.value = true;
             try {
@@ -69,6 +71,7 @@ watch(
                 name: '',
                 description: '',
                 parent_id: props.defaultParentId ? String(props.defaultParentId) : '',
+                display_order: props.existingTopics.length + 1,
             };
             selectedDeckIds.value = [];
             selectedCardIds.value = [];
@@ -96,6 +99,7 @@ async function save() {
                     name: form.value.name.trim(),
                     description: form.value.description.trim() || null,
                     parent_id: form.value.parent_id ? Number(form.value.parent_id) : null,
+                    display_order: Math.max(0, Number(form.value.display_order) || 0),
                 });
             }
             await api.put(`/topics/${props.topic.id}/links`, {
@@ -109,6 +113,7 @@ async function save() {
                 name: form.value.name.trim(),
                 description: form.value.description.trim() || null,
                 parent_id: form.value.parent_id ? Number(form.value.parent_id) : null,
+                display_order: Math.max(0, Number(form.value.display_order) || 0),
                 deck_ids: selectedDeckIds.value,
                 flashcard_ids: selectedCardIds.value,
                 reviewer_ids: selectedReviewerIds.value,
@@ -169,14 +174,27 @@ async function save() {
                     />
                 </div>
 
-                <div>
-                    <label for="topic-parent-select" class="block text-xs font-medium text-fg-secondary mb-1">Parent topic (optional)</label>
-                    <select id="topic-parent-select" v-model="form.parent_id" class="input-field">
-                        <option value="">Top-level topic</option>
-                        <option v-for="p in parentOptions" :key="p.id" :value="String(p.id)">
-                            {{ p.name }}
-                        </option>
-                    </select>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label for="topic-parent-select" class="block text-xs font-medium text-fg-secondary mb-1">Parent topic (optional)</label>
+                        <select id="topic-parent-select" v-model="form.parent_id" class="input-field">
+                            <option value="">Top-level topic</option>
+                            <option v-for="p in parentOptions" :key="p.id" :value="String(p.id)">
+                                {{ p.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="topic-order-input" class="block text-xs font-medium text-fg-secondary mb-1">Order</label>
+                        <input
+                            id="topic-order-input"
+                            v-model.number="form.display_order"
+                            type="number"
+                            min="0"
+                            max="65000"
+                            class="input-field font-mono"
+                        />
+                    </div>
                 </div>
 
                 <div>

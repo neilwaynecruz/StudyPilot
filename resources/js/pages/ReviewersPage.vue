@@ -66,6 +66,11 @@ const formTopics = computed(() =>
     allTopics.value.filter((t) => Number(t.subject_id) === Number(form.value.subject_id)),
 );
 
+const filterTopics = computed(() => {
+    if (!filters.value.subject_id) return allTopics.value;
+    return allTopics.value.filter((t) => Number(t.subject_id) === Number(filters.value.subject_id));
+});
+
 function openCreate() {
     editingId.value = null;
     selectedFile.value = null;
@@ -242,16 +247,20 @@ onMounted(async () => {
             </div>
         </section>
 
-        <div class="panel p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
-            <div class="relative">
+        <div class="panel p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center">
+            <div class="relative min-w-0">
                 <Search class="w-4 h-4 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <input v-model="filters.search" type="search" aria-label="Search reviewers" placeholder="Search notes or topics..." class="input-field !pl-9" />
+                <input v-model="filters.search" type="search" aria-label="Search reviewers" placeholder="Search notes..." class="input-field !pl-9" />
             </div>
-            <select v-model="filters.subject_id" aria-label="Filter by subject" class="input-field">
+            <select v-model="filters.subject_id" aria-label="Filter by subject" class="input-field min-w-0 truncate">
                 <option value="">All subjects</option>
                 <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
             </select>
-            <select v-model="filters.confidence_level" aria-label="Filter by confidence" class="input-field">
+            <select v-model="filters.topic_id" aria-label="Filter by topic" class="input-field min-w-0 truncate">
+                <option value="">All topics</option>
+                <option v-for="t in filterTopics" :key="t.id" :value="String(t.id)">{{ t.subject?.code ? `${t.subject.code} · ` : '' }}{{ t.name }}</option>
+            </select>
+            <select v-model="filters.confidence_level" aria-label="Filter by confidence" class="input-field min-w-0 truncate">
                 <option value="">All confidence levels</option>
                 <option v-for="opt in CONFIDENCE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
             </select>

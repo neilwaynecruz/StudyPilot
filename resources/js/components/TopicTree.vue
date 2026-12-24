@@ -7,6 +7,7 @@ import {
     Pencil,
     Archive,
     RotateCcw,
+    Trash2,
     Link2,
     Layers,
     FileText,
@@ -21,7 +22,7 @@ const props = defineProps({
     selectedId: { type: Number, default: null },
 });
 
-const emit = defineEmits(['select', 'add-child', 'edit', 'link', 'archive', 'restore']);
+const emit = defineEmits(['select', 'add-child', 'edit', 'link', 'archive', 'restore', 'delete']);
 
 const collapsed = ref(new Set());
 
@@ -174,6 +175,15 @@ function toggle(id) {
                             <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
                             Restore
                         </button>
+                        <button
+                            type="button"
+                            class="p-1.5 rounded-lg text-fg-muted hover:text-[var(--tone-danger-fg)] hover:bg-subtle transition"
+                            :title="`Delete ${node.name}`"
+                            :aria-label="`Delete ${node.name}`"
+                            @click="emit('delete', node)"
+                        >
+                            <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
                     </div>
                 </div>
             </div>
@@ -190,6 +200,7 @@ function toggle(id) {
                 @link="emit('link', $event)"
                 @archive="emit('archive', $event)"
                 @restore="emit('restore', $event)"
+                @delete="emit('delete', $event)"
             >
                 <template #badge="slotProps">
                     <slot name="badge" v-bind="slotProps" />

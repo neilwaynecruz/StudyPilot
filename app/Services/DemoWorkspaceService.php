@@ -99,8 +99,8 @@ final class DemoWorkspaceService
         $deck = FlashcardDeck::create([
             'user_id' => $user->id,
             'subject_id' => $dbms->id,
-            'name' => 'Normalization Recall',
-            'description' => 'Sample demo deck (isolated to your session).',
+            'name' => 'Normalization & Relational Keys',
+            'description' => 'Core 1NF–BCNF dependencies, candidate keys, and referential integrity rules.',
         ]);
 
         $c1 = Flashcard::create([
@@ -259,7 +259,7 @@ final class DemoWorkspaceService
         $prep = ExamPreparation::create([
             'user_id' => $user->id,
             'task_id' => $examTask->id,
-            'notes' => 'Sample isolated exam workspace.',
+            'notes' => 'Closed-notes practical covering ERD-to-schema mapping, 3NF/BCNF decomposition, and foreign-key constraints.',
             'target_recall_percent' => 80,
         ]);
         $prep->topics()->create([
@@ -276,7 +276,7 @@ final class DemoWorkspaceService
             'task_id' => $examTask->id,
             'duration_minutes' => 50,
             'session_date' => $today->toDateString(),
-            'notes' => 'Sample demo study session.',
+            'notes' => 'Decomposed clinic appointment schema into 3NF and verified transitive dependencies.',
             'focus_rating' => 4,
         ]);
 

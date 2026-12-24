@@ -43,6 +43,7 @@ const showArchivedCards = ref(false);
 const deckFilterSubject = ref('');
 const deckSearch = ref('');
 const cardFilterDeck = ref('');
+const cardFilterTopic = ref('');
 const cardFilterState = ref('');
 const cardSearch = ref('');
 
@@ -113,6 +114,7 @@ async function fetchCards() {
         params: {
             archived: showArchivedCards.value ? 1 : 0,
             deck_id: cardFilterDeck.value || undefined,
+            topic_id: cardFilterTopic.value || undefined,
             state: cardFilterState.value || undefined,
             search: cardSearch.value || undefined,
             per_page: 60,
@@ -441,6 +443,13 @@ onMounted(async () => {
                                 <span class="font-display font-semibold text-sm text-fg">{{ d.name }}</span>
                                 <span v-if="d.subject" class="font-mono text-[11px] text-fg-muted">{{ d.subject.code }}</span>
                                 <span v-if="d.is_archived" class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold tone-neutral">Archived</span>
+                                <span
+                                    v-for="t in d.topics || []"
+                                    :key="`dt-${t.id}`"
+                                    class="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium tone-info"
+                                >
+                                    {{ t.name }}
+                                </span>
                             </div>
                             <p v-if="d.description" class="text-xs text-fg-secondary mt-0.5 line-clamp-1">{{ d.description }}</p>
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-fg-muted mt-1.5">
@@ -490,6 +499,10 @@ onMounted(async () => {
                         <option value="">All decks</option>
                         <option v-for="d in decks" :key="d.id" :value="d.id">{{ d.name }}</option>
                     </select>
+                    <select v-if="allTopics.length" v-model="cardFilterTopic" @change="fetchCards" aria-label="Filter cards by topic" class="input-field !w-auto !py-2 text-xs">
+                        <option value="">All topics</option>
+                        <option v-for="t in allTopics" :key="t.id" :value="t.id">{{ t.subject?.code ? `${t.subject.code} · ` : '' }}{{ t.name }}</option>
+                    </select>
                     <select v-model="cardFilterState" @change="fetchCards" aria-label="Filter cards by state" class="input-field !w-auto !py-2 text-xs">
                         <option value="">All states</option>
                         <option value="new">New</option>
@@ -526,6 +539,13 @@ onMounted(async () => {
                             <span v-if="c.topic" class="text-[11px] text-fg-muted">· {{ c.topic }}</span>
                             <span v-if="c.due_date" class="font-mono text-[10px] text-fg-muted">Due {{ c.due_date }}</span>
                             <span v-if="c.interval_days > 0" class="font-mono text-[10px] text-fg-muted">· {{ c.interval_days }}d</span>
+                            <span
+                                v-for="t in c.topics || []"
+                                :key="`ct-${t.id}`"
+                                class="rounded-md px-1.5 py-0.5 text-[10px] font-medium tone-info"
+                            >
+                                {{ t.name }}
+                            </span>
                         </div>
                         <p class="text-sm font-medium text-fg whitespace-pre-line break-words">{{ c.front }}</p>
                         <p class="text-xs text-fg-secondary line-clamp-2 whitespace-pre-line break-words">{{ c.back }}</p>
