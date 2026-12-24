@@ -83,3 +83,18 @@
 ### Not Tested in Phase 6B Browser Pass
 - Completing a scheduled review session end-to-end and verifying `interval-v1` DB updates via UI (covered by `SpacedRepetitionServiceTest` & `LearningPhase6BTest`).
 - Triggering `409 Conflict` on stale `expected_version` and reload-recovery mid-session in browser (covered by `LearningPhase6BTest`).
+
+## 8. Phase 6C Live Browser QA (`http://127.0.0.1:8000`)
+- **Viewports:** `1280×800` desktop & `390×844` mobile (`/scenarios`)
+- **Themes:** Light & Dark modes
+- **Console / Network:** `0` console errors; `1` pre-login `401` on `/api/me` before sign-in (`0` failed requests afterward).
+
+### Verified Phase 6C Flows
+- `/scenarios` (Light & Dark `1280×800`, mobile `390×844`): Non-mutation banner, added `"QA Hypothetical Lab"` (`4h`, due `2026-12-28`) → required time `13h 48m → 17h 48m` (`+4h`), shortfall `+4h`, deadline shortfalls `6 → 7` (`+1`); `Reset` returned deltas to `0m`; Dark mode contrast crisp; zero horizontal overflow on `390×844` — **PASS**
+- `/analytics` (Dark `1280×800`): `Study behavior & consistency` (`14/30/90` selector), 28-day study activity heatmap, historical effort-estimation insights, `Actionable recommendations`; switching `30d → 14d` updated consistency (`40% → 50%`) and unlinked time (`18h 25m → 11h 15m`) — **PASS**
+- `/weekly-review` (Light `1280×800`): Academic, Study, Planning, Learning (`Scheduled reviews: 9`, `Free practice (separate): 0`), Upcoming week outlook, Private reflection; `Previous week` / `This week` navigation worked; saved/reloaded/cleared reflection (`reflections=0` after cleanup) — **PASS**
+- `/dashboard` & `/study-plan`: `Simulator` and `Weekly review` links visible on Dashboard; `Simulate` button aligned cleanly on single desktop row on `/study-plan` — **PASS**
+
+### Phase 6C QA Fixes Applied
+- `WeeklyReviewPage.vue`: added space between `"ahead."` and `"flashcard(s)"`.
+- `BehaviorAnalyticsService.php`: fetched dedicated 28-day slice for heatmap so switching to `Last 14 days` never truncates the 28-cell grid count.

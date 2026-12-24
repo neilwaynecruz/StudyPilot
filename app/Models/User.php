@@ -107,4 +107,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(ExamPreparation::class);
     }
+
+    public function weeklyReflections(): HasMany
+    {
+        return $this->hasMany(WeeklyReflection::class);
+    }
 }

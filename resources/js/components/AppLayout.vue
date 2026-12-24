@@ -10,6 +10,8 @@ import {
     GraduationCap,
     Clock,
     ListOrdered,
+    SlidersHorizontal,
+    ClipboardCheck,
     CalendarDays,
     BarChart3,
     Timer,
@@ -83,7 +85,14 @@ const navGroups = [
         items: [
             { name: 'Study Plan', to: '/study-plan', icon: ListOrdered },
             { name: 'Exam Prep', to: '/exam-prep', icon: GraduationCap },
+            { name: 'Simulator', to: '/scenarios', icon: SlidersHorizontal },
+        ],
+    },
+    {
+        label: 'Insights',
+        items: [
             { name: 'Analytics', to: '/analytics', icon: BarChart3 },
+            { name: 'Weekly Review', to: '/weekly-review', icon: ClipboardCheck },
         ],
     },
     {

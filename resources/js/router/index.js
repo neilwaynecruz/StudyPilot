@@ -16,8 +16,10 @@ const FlashcardPracticePage = () => import('@/pages/FlashcardPracticePage.vue');
 const ExamPrepPage = () => import('@/pages/ExamPrepPage.vue');
 const StudySessionsPage = () => import('@/pages/StudySessionsPage.vue');
 const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
+const ScenarioSimulatorPage = () => import('@/pages/ScenarioSimulatorPage.vue');
 const TimelinePage = () => import('@/pages/TimelinePage.vue');
 const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
+const WeeklyReviewPage = () => import('@/pages/WeeklyReviewPage.vue');
 const FocusModePage = () => import('@/pages/FocusModePage.vue');
 const SettingsPage = () => import('@/pages/SettingsPage.vue');
 
@@ -41,8 +43,10 @@ const routes = [
             { path: 'exam-prep', name: 'exam-prep', component: ExamPrepPage },
             { path: 'study-sessions', name: 'study-sessions', component: StudySessionsPage },
             { path: 'study-plan', name: 'study-plan', component: StudyPlanPage },
+            { path: 'scenarios', name: 'scenarios', component: ScenarioSimulatorPage },
             { path: 'timeline', name: 'timeline', component: TimelinePage },
             { path: 'analytics', name: 'analytics', component: AnalyticsPage },
+            { path: 'weekly-review', name: 'weekly-review', component: WeeklyReviewPage },
             { path: 'focus', name: 'focus', component: FocusModePage },
             { path: 'settings', name: 'settings', component: SettingsPage },
         ],

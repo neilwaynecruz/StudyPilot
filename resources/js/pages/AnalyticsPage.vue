@@ -26,6 +26,9 @@ ChartJS.register(Title, Tooltip, Legend, BarElement, LineElement, PointElement, 
 const app = useAppStore();
 const { isDark } = useTheme();
 const data = ref(null);
+const behavior = ref(null);
+const recommendations = ref([]);
+const behaviorDays = ref(30);
 const loading = ref(true);
 
 const iconMap = {
@@ -129,11 +132,33 @@ const stackedOpts = computed(() => ({
     },
 }));
 
+async function loadBehavior() {
+    try {
+        const res = await api.get('/analytics/behavior', { params: { days: behaviorDays.value } });
+        behavior.value = res.data;
+    } catch {
+        // leave existing view intact
+    }
+}
+
+function heatCellClass(minutes) {
+    if (minutes >= 90) return 'bg-accent';
+    if (minutes >= 45) return 'bg-accent/65';
+    if (minutes > 0) return 'bg-accent/30';
+    return 'bg-muted';
+}
+
 async function load() {
     loading.value = true;
     try {
-        const res = await api.get('/analytics');
-        data.value = res.data;
+        const [aRes, bRes, rRes] = await Promise.all([
+            api.get('/analytics'),
+            api.get('/analytics/behavior', { params: { days: behaviorDays.value } }),
+            api.get('/recommendations'),
+        ]);
+        data.value = aRes.data;
+        behavior.value = bRes.data;
+        recommendations.value = rRes.data.data || [];
     } catch {
         app.toast('Failed to load analytics.', 'error');
     } finally {
@@ -258,6 +283,99 @@ onMounted(load);
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.total_active_cards }}</div>
                     </div>
                 </div>
+            </section>
+
+            <!-- Phase 6C Behavioral Analytics, Heatmap & Effort Estimation -->
+            <section v-if="behavior" class="panel p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-display text-base font-semibold text-fg">Study behavior & consistency</h2>
+                        <p class="text-xs text-fg-muted mt-0.5">Observable records only — no inferred personality or grade predictions.</p>
+                    </div>
+                    <select v-model.number="behaviorDays" @change="loadBehavior" aria-label="Behavior reporting period" class="input-field !w-auto !py-1.5 text-xs">
+                        <option :value="14">Last 14 days</option>
+                        <option :value="30">Last 30 days</option>
+                        <option :value="90">Last 90 days</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm pt-2 border-t border-line">
+                    <div>
+                        <div class="text-xs text-fg-muted">Study consistency</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ behavior.consistency.consistency_percent }}%</div>
+                        <div class="text-[11px] text-fg-muted">{{ behavior.consistency.active_study_days }} / {{ behavior.consistency.elapsed_days }} active days</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">On-time completion</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">
+                            {{ behavior.completion_patterns.on_time_rate_percent === null ? 'Insufficient data' : `${behavior.completion_patterns.on_time_rate_percent}%` }}
+                        </div>
+                        <div class="text-[11px] text-fg-muted">{{ behavior.completion_patterns.within_24h_count }} finished ≤24h before due</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Planned vs actual (linked)</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">
+                            {{ behavior.planned_vs_actual.ratio_percent === null ? 'Insufficient data' : `${behavior.planned_vs_actual.ratio_percent}%` }}
+                        </div>
+                        <div class="text-[11px] text-fg-muted">{{ formatMinutes(behavior.planned_vs_actual.actual_linked_minutes) }} linked · {{ formatMinutes(behavior.planned_vs_actual.unlinked_minutes) }} unlinked</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Weekly goal attainment</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">
+                            {{ behavior.consistency.weekly_goal_attainment_percent === null ? '—' : `${behavior.consistency.weekly_goal_attainment_percent}%` }}
+                        </div>
+                        <div class="text-[11px] text-fg-muted">{{ formatMinutes(behavior.consistency.week_minutes) }} this week</div>
+                    </div>
+                </div>
+
+                <!-- 28-day study activity heatmap -->
+                <div class="space-y-2 pt-2">
+                    <div class="flex items-center justify-between text-xs text-fg-muted">
+                        <span>28-day study activity</span>
+                        <span>{{ behavior.consistency.heatmap_28d.filter((d) => d.minutes > 0).length }} active day(s)</span>
+                    </div>
+                    <div class="grid grid-cols-14 sm:grid-cols-28 gap-1" role="img" :aria-label="`28-day study activity heatmap showing ${behavior.consistency.heatmap_28d.filter((d) => d.minutes > 0).length} active days`">
+                        <div
+                            v-for="cell in behavior.consistency.heatmap_28d"
+                            :key="cell.date"
+                            class="h-4 rounded-[3px] transition-colors"
+                            :class="heatCellClass(cell.minutes)"
+                            :title="`${cell.label}: ${formatMinutes(cell.minutes)}`"
+                        />
+                    </div>
+                </div>
+
+                <!-- Effort-estimation insights -->
+                <div class="pt-3 border-t border-line space-y-1.5 text-xs">
+                    <div class="font-semibold text-fg">Historical effort-estimation insights</div>
+                    <p v-if="!behavior.effort_estimation.has_sufficient_data" class="text-fg-muted">
+                        Insufficient data — at least {{ behavior.effort_estimation.min_sample_size }} comparable completed tasks with effort estimates and linked study sessions are required per task type (currently {{ behavior.effort_estimation.comparable_tasks_total }} total).
+                    </p>
+                    <ul v-else class="list-disc pl-5 space-y-0.5 text-fg-secondary">
+                        <li v-for="g in behavior.effort_estimation.by_task_type" :key="g.task_type">{{ g.suggestion }}</li>
+                    </ul>
+                </div>
+
+                <ul v-if="behavior.patterns?.length" class="pt-2 border-t border-line list-disc pl-5 space-y-0.5 text-xs text-fg-secondary">
+                    <li v-for="(pat, i) in behavior.patterns" :key="i">{{ pat }}</li>
+                </ul>
+            </section>
+
+            <!-- Centralized Recommendations -->
+            <section v-if="recommendations.length" class="panel p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-display text-base font-semibold text-fg">Actionable recommendations</h2>
+                    <router-link to="/weekly-review" class="text-xs font-medium text-accent hover:underline">Open weekly review</router-link>
+                </div>
+                <ul class="divide-y divide-line">
+                    <li v-for="rec in recommendations" :key="`${rec.type}-${rec.title}`" class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-sm font-medium text-fg">{{ rec.title }}</div>
+                            <p class="text-xs text-fg-secondary mt-0.5">{{ rec.explanation }} <span class="text-fg-muted">({{ rec.evidence }})</span></p>
+                        </div>
+                        <router-link :to="rec.action_url" class="btn-secondary !py-1.5 !px-3 !text-xs shrink-0 self-start sm:self-auto">{{ rec.action_label }}</router-link>
+                    </li>
+                </ul>
             </section>
 
             <section class="panel p-5">

@@ -228,6 +228,9 @@ onMounted(fetchAll);
                     <option :value="7">Next 7 days</option>
                     <option :value="14">Next 14 days</option>
                 </select>
+                <router-link to="/scenarios" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0">
+                    Simulate
+                </router-link>
                 <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="subjects.length === 0" @click="openAddBlock">
                     <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add block
                 </button>

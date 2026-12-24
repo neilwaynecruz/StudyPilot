@@ -308,6 +308,8 @@ onMounted(load);
                         </span>
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
+                        <router-link to="/scenarios" class="text-fg-secondary hover:text-fg font-medium">Simulator</router-link>
+                        <router-link to="/weekly-review" class="text-fg-secondary hover:text-fg font-medium">Weekly review</router-link>
                         <router-link v-if="data.learning.upcoming_exams_count > 0" to="/exam-prep" class="text-fg-secondary hover:text-fg font-medium">Exam prep</router-link>
                         <router-link to="/flashcards/practice" class="text-accent hover:underline font-medium">Start recall</router-link>
                     </div>

@@ -2,11 +2,11 @@
 
 ## 1. High-Level Architecture
 Single-repository **Laravel 13 API + Vue 3 SPA**:
-- **Backend:** 89 REST API routes under `/api/*` (`routes/api.php`), Sanctum personal access token auth (7-day expiry, revoked on logout and other tokens revoked on password change), controllers in `app/Http/Controllers/Api/`, domain & learning logic in `app/Services/`.
+- **Backend:** 94 REST API routes under `/api/*` (`routes/api.php`), Sanctum personal access token auth (7-day expiry, revoked on logout and other tokens revoked on password change), controllers in `app/Http/Controllers/Api/`, domain, planning, learning & decision-support logic in `app/Services/`.
 - **Frontend:** Vue 3 (`<script setup>`, Composition API), Pinia (`auth` & `app` stores), Vue Router 4 with **route-level lazy loading**, Axios interceptor (`Authorization: Bearer`), Tailwind CSS v4 (`@theme inline` + Light/Dark semantic tokens in `resources/css/app.css`), Chart.js via `vue-chartjs`.
 - **SPA Hosting:** `routes/web.php` serves `resources/views/app.blade.php` (with pre-paint theme script) for all non-`/api`, non-`/up` routes.
 
-## 2. Database Schema & Relationships (MySQL 8.4 — 16 Migrations)
+## 2. Database Schema & Relationships (MySQL 8.4 — 17 Migrations)
 Core tables:
 - `users` 1:N `subjects`, `tasks`, `reviewers`, `study_sessions`, `notifications`, `achievements`, `personal_access_tokens`
 - `subjects` (`archived_at` nullable, indexed `(user_id, archived_at)`) 1:N `tasks`, `reviewers`, `study_sessions`, `study_blocks`
@@ -30,6 +30,9 @@ Phase 6B learning tables:
 - `study_preferences` extended with `daily_new_cards_limit`, `daily_review_limit`, `estimated_minutes_per_card`
 
 See [PLANNING_ARCHITECTURE.md](PLANNING_ARCHITECTURE.md) and [LEARNING_ARCHITECTURE.md](LEARNING_ARCHITECTURE.md) for details.
+
+Phase 6C decision-support table:
+- `weekly_reflections` — optional private per-user weekly reflections (`unique(user_id, week_start_date)`). Simulations are stateless and in-memory (`ScenarioSimulationService`).
 
 ## 3. Request & Data Flow
 1. Vue page dispatches Axios call via `resources/js/lib/api.js` (attaches Bearer token; clears session & redirects to `/login` on `401`).

@@ -8,12 +8,12 @@
   - **SQLite `:memory:`** (default `phpunit.xml` configuration)
 - **Timezone:** `Asia/Manila` (`config/app.php`)
 
-## 2. Automated Test Suite Results (Phase 6B)
+## 2. Automated Test Suite Results (Phase 6C)
 Command executed against real **MySQL 8.4** (`studypilot_test`):
 ```powershell
 $env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --no-ansi
 ```
-Result: **`passed — 27 tests, 203 assertions, 7.91s`**
+Result: **`passed — 30 tests, 233 assertions, 9.24s`**
 
 ### Unit Tests (`tests/Unit/SmartServicesTest.php` & `tests/Unit/SpacedRepetitionServiceTest.php`)
 - `SpacedRepetitionService` (`interval-v1`): `new/learning/review/relearning` × `again/hard/good/easy`, graduation at midnight, lapse increment, `1–90d` caps, late-review anchoring to `today` — **PASS**
@@ -43,13 +43,17 @@ Result: **`passed — 27 tests, 203 assertions, 7.91s`**
   - Idempotent review submission, `409 Conflict` stale `expected_version`, free-practice schedule isolation, analytics `Insufficient data` threshold — **PASS**
   - Exam preparation coverage/flashcard/backlog indicators & adaptive planner scheduling independent `review` blocks — **PASS**
   - Cross-user flashcard, deck, and exam preparation isolation (`404`) — **PASS**
+- **Phase 6C (`DecisionSupportPhase6CTest`):**
+  - What-if scenario simulation: non-mutation check, zero-capacity `null` utilization, overload delta, cross-user `task_overrides` rejection (`422`) — **PASS**
+  - Scheduler SHA-256 fingerprint detects due-card `[id, version]` changes even with unchanged total due count — **PASS**
+  - Behavioral analytics: `min 5` comparable tasks median effort ratio (`1.25×` without overwriting `estimated_hours`), on-time completion, planned-vs-actual strictly linked cohort — **PASS**
+  - Weekly review reflection upsert uniqueness, cross-user privacy isolation, empty-user recommendations — **PASS**
 
 ## 3. Additional Verification Commands
-- `php artisan db:seed --no-ansi` (MySQL `studypilot`): demo student data preserved (idempotent), 3 decks / 9 cards / 1 exam prep workspace seeded (**PASS**)
+- `php artisan migrate --no-ansi` (MySQL `studypilot`): `weekly_reflections` applied cleanly (`118.83ms`, `17` total migrations)
 - `php vendor/bin/pint --test --no-ansi`: **`passed`**
-- `composer audit --no-interaction`: `No security vulnerability advisories found.` (Phase 4 check — not re-run in 6B; no Composer dependencies changed)
-- `npm run build`: succeeded in `2.20s`, zero Vite chunk warnings (`app-C0G9k_CE.js` `190.12 kB` / `70.91 kB` gzip; `FlashcardsPage` `27.25 kB` / `7.19 kB` gzip; `FlashcardPracticePage` `10.33 kB` / `3.62 kB` gzip; `ExamPrepPage` `10.84 kB` / `3.65 kB` gzip; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
-- Route count: `89` API routes (`php artisan route:list --path=api`).
+- `npm run build`: succeeded in `1.96s`, zero Vite chunk warnings (`app-Bkwbd40m.js` `190.57 kB` / `71.08 kB` gzip; `ScenarioSimulatorPage` `15.88 kB`; `WeeklyReviewPage` `10.29 kB`; `AnalyticsPage` `16.84 kB`; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
+- Route count: `94` API routes (`php artisan route:list --path=api`).
 
 ## 4. Browser Verification Summary
 See [BROWSER_TEST_REPORT.md](BROWSER_TEST_REPORT.md) for live Chromium QA results across Phase 5 and Phase 6A (including light/dark modes and `390×844` mobile layout).

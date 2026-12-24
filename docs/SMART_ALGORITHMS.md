@@ -74,6 +74,11 @@ For availability-aware scheduling across multi-day horizons (7/14 days), workloa
 - [SPACED_REPETITION_ALGORITHM.md](SPACED_REPETITION_ALGORITHM.md)
 - [LEARNING_ANALYTICS.md](LEARNING_ANALYTICS.md)
 - [EXAM_PREPARATION.md](EXAM_PREPARATION.md)
+- [SCENARIO_SIMULATION.md](SCENARIO_SIMULATION.md)
+- [BEHAVIORAL_ANALYTICS.md](BEHAVIORAL_ANALYTICS.md)
+- [PLANNING_PERFORMANCE.md](PLANNING_PERFORMANCE.md)
+- [WEEKLY_REVIEW.md](WEEKLY_REVIEW.md)
+- [RECOMMENDATION_ENGINE.md](RECOMMENDATION_ENGINE.md)
 
 ## 6. Notifications, Achievements & Archived Subjects
 - **Idempotency:** `notifications` uses unique `(user_id, dedupe_key)`; `achievements` uses unique `(user_id, slug)`.

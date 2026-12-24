@@ -311,7 +311,7 @@ final class AdaptiveSchedulerService
             'replace_unlocked' => $replaceUnlocked,
             'replaced_ids' => $replacedBlockIds,
             'preserved_ids' => $preservedBlocks->pluck('id')->all(),
-            'due_review_total' => $reviewQueue['counts']['total_due'],
+            'due_review_cards' => array_map(fn ($c) => [$c['id'], $c['version']], $reviewQueue['cards']),
             'blocks' => array_map(fn ($b) => [
                 $b['task_id'],
                 $b['block_type'],

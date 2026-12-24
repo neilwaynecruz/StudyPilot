@@ -5,10 +5,12 @@ use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExamPrepController;
 use App\Http\Controllers\Api\FlashcardController;
+use App\Http\Controllers\Api\InsightsController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlannerController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ReviewerController;
+use App\Http\Controllers\Api\ScenarioController;
 use App\Http\Controllers\Api\StudySessionController;
 use App\Http\Controllers\Api\SubjectController;
 use App\Http\Controllers\Api\TaskController;
@@ -106,6 +108,13 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/exam-preparations/{prep}/topics', [ExamPrepController::class, 'storeTopic']);
     Route::put('/exam-preparations/{prep}/topics/{topic}', [ExamPrepController::class, 'updateTopic']);
     Route::delete('/exam-preparations/{prep}/topics/{topic}', [ExamPrepController::class, 'destroyTopic']);
+
+    // Academic decision support, what-if simulator, behavioral analytics & weekly review (Phase 6C)
+    Route::post('/scenarios/simulate', [ScenarioController::class, 'simulate'])->middleware('throttle:30,1');
+    Route::get('/analytics/behavior', [InsightsController::class, 'behavior']);
+    Route::get('/weekly-review', [InsightsController::class, 'weeklyReview']);
+    Route::put('/weekly-review/reflection', [InsightsController::class, 'saveReflection']);
+    Route::get('/recommendations', [InsightsController::class, 'recommendations']);
 
     // Study sessions
     Route::apiResource('study-sessions', StudySessionController::class)->except(['show']);
