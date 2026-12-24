@@ -61,6 +61,12 @@ Every academic table enforces strict `user_id` ownership so students can only vi
 - **Typography:** `Bricolage Grotesque` display headings paired with `DM Sans` body copy and `JetBrains Mono` for subject codes, scores, and timers.
 - **Usability:** Responsive sidebar/drawer layout, theme-reactive Chart.js charts, clear empty states, shimmer loading skeletons, inline validation feedback, and confirmation dialogs before destructive or archiving actions.
 
+### Brand identity
+
+The Guided Monogram uses a continuous S with two angled terminals, echoing the product’s role in helping students choose their next academic task. I selected it after comparing a waypoint-based navigation mark and a folded-page study mark. Its continuous silhouette held up at browser-tab size and worked in both application themes. The outlined Bricolage Grotesque wordmark shares the visual language of the existing interface.
+
+The identity appears in the landing and authentication headers, the shared workspace navigation, the browser favicon, and the app icon. The [brand presentation](docs/brand/index.html) shows the comparison, final system, and production-build screenshots.
+
 ## 10. Development Process
 1. **MVP Phase:** Authentication, Subjects, Tasks, basic Dashboard, filtering, and notifications.
 2. **Smart Engine Phase:** Dedicated service classes (`TaskRiskService`, `SubjectHealthService`, `StudyLoadService`, `AcademicRiskService`).

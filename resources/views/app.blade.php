@@ -4,8 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#F4F1EA">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23176A58'/%3E%3Cpath d='M16 7l-6.5 6.5 3.2.8L16 11l3.3 3.3 3.2-.8L16 7zm-3.8 11.2L16 15l3.8 3.2M16 15v9.5' stroke='%23fff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
-    <title>StudyPilot — Smart Student Productivity</title>
+    <meta name="application-name" content="StudyPilot">
+    <meta name="description" content="Plan study time, track academic priorities, and organize your learning in one workspace.">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="16x16 32x32 48x48">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('brand/favicon.svg') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('brand/apple-touch-icon.png') }}" sizes="180x180">
+    <title>StudyPilot — Smart Student Productivity System</title>
     <script>
         (function () {
             try {

@@ -51,7 +51,7 @@ const capabilities = [
     <div class="min-h-screen bg-canvas text-fg flex flex-col">
         <header class="sticky top-0 z-30 h-14 bg-canvas/90 backdrop-blur-md border-b border-line">
             <div class="max-w-6xl mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-4">
-                <BrandLogo />
+                <BrandLogo class="max-[380px]:[&_.brand-wordmark]:hidden" />
                 <nav aria-label="Landing navigation" class="hidden md:flex items-center gap-6 text-sm text-fg-secondary">
                     <a href="#preview" class="hover:text-fg transition">Preview</a>
                     <a href="#how-it-works" class="hover:text-fg transition">How it works</a>
@@ -211,7 +211,7 @@ const capabilities = [
 
         <footer class="border-t border-line py-7">
             <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-fg-muted">
-                <BrandLogo />
+                <BrandLogo :size="26" />
                 <div>StudyPilot · Laravel 13, Vue 3, Tailwind CSS v4, Chart.js & MySQL</div>
             </div>
         </footer>

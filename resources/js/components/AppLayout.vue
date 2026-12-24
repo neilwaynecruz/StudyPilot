@@ -193,8 +193,8 @@ onBeforeUnmount(() => {
             :class="app.sidebarOpen ? 'flex' : 'hidden lg:flex'"
         >
             <div class="h-14 px-4 flex items-center justify-between border-b border-line">
-                <router-link to="/dashboard" @click="app.sidebarOpen = false" class="focus-visible:outline-none">
-                    <BrandLogo />
+                <router-link to="/dashboard" @click="app.sidebarOpen = false" class="rounded-sm">
+                    <BrandLogo :size="26" />
                 </router-link>
                 <button
                     type="button"

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>StudyPilot · Brand identity</title>
+    <link rel="icon" href="../../public/brand/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+    <style>
+        :root { color-scheme: light; --linen:#f4f1ea; --ivory:#fcfbfa; --ink:#181b18; --green:#176a58; --graphite:#141517; --sage:#73b38d; --paper:#efeee9; --line:#d0c9bc }
+        * { box-sizing:border-box }
+        body { margin:0; background:var(--linen); color:var(--ink); font:400 1rem/1.55 "DM Sans",system-ui,sans-serif }
+        h1,h2,h3,p,figure { margin:0 }
+        h1,h2,h3 { font-family:"Bricolage Grotesque",system-ui,sans-serif; font-weight:650; line-height:1.05; letter-spacing:-.035em }
+        h1 { font-size:clamp(2.85rem,7vw,6rem) }
+        h2 { font-size:clamp(2rem,4vw,3.5rem) }
+        h3 { font-size:1.25rem }
+        p { max-width:57ch }
+        a { color:inherit; text-underline-offset:.22em }
+        a:focus-visible { outline:2px solid currentColor; outline-offset:4px }
+        img { display:block; max-width:100%; height:auto }
+        .shell { width:min(1192px,100% - 2 * clamp(18px,5vw,64px)); margin-inline:auto }
+        .masthead { padding:22px 0; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); gap:14px; flex-wrap:wrap }
+        .masthead img { width:128px }
+        .masthead nav { display:flex; gap:18px; flex-wrap:wrap; font-size:.86rem }
+        .intro { display:grid; grid-template-columns:1fr .7fr; align-items:end; gap:28px; padding:clamp(45px,9vw,115px) 0 clamp(28px,5vw,55px) }
+        .intro p { margin-bottom:.15em }
+        section { padding-block:clamp(42px,7vw,82px); border-bottom:1px solid var(--line); scroll-margin-top:12px }
+        section:first-of-type { padding-top:0 }
+        .section-head { display:flex; align-items:end; justify-content:space-between; gap:22px; margin-bottom:24px; flex-wrap:wrap }
+        .section-head p { font-size:.94rem; max-width:39ch }
+        .hero { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line) }
+        .panel { display:grid; place-items:center; min-width:0; min-height:clamp(150px,26vw,322px); padding:18px; position:relative }
+        .panel.night, .night { background:var(--graphite); color:var(--paper) }
+        .panel img { width:min(95%,385px) }
+        .panel figcaption { position:absolute; bottom:12px; left:16px; font-size:.79rem }
+        .concepts { display:grid; grid-template-columns:repeat(3,1fr); border-block:1px solid var(--line) }
+        .concept { padding:20px clamp(12px,2vw,25px) 24px; min-width:0 }
+        .concept + .concept { border-left:1px solid var(--line) }
+        .concept-preview { min-height:134px; display:flex; align-items:center; gap:17px; flex-wrap:wrap }
+        .concept h3 { margin:9px 0 }
+        .concept p { font-size:.91rem }
+        .selected { color:var(--green); font-size:.83rem; font-weight:700; margin-top:10px }
+        .variants { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line) }
+        .variants figure { display:grid; grid-template-rows:1fr auto; align-items:center; min-height:182px; padding:15px; background:var(--ivory) }
+        .variants figure.night { background:var(--graphite) }
+        .variants img { justify-self:center; width:min(80%,200px) }
+        .variants figcaption { font-size:.8rem }
+        .variants .solo img { width:68px }
+        .variants .stacked img { width:min(65%,140px) }
+        .variants .app img { width:74px; border-radius:17px }
+        .proof { display:grid; grid-template-columns:1fr 1fr; gap:24px }
+        .diagram, .favicon-proof { border:1px solid var(--line); background:var(--ivory); padding:clamp(14px,3vw,30px) }
+        .diagram > div { display:flex; justify-content:center; margin:16px; position:relative }
+        .diagram-grid { width:140px; height:140px; background-size:17.5px 17.5px; background-image:linear-gradient(to right,#e4dfd5 1px,transparent 1px),linear-gradient(to bottom,#e4dfd5 1px,transparent 1px); outline:1px dashed #686f68; outline-offset:9px }
+        .diagram-grid img { width:140px }
+        .diagram p,.favicon-proof p { font-size:.86rem; margin-top:13px }
+        .tab-proof { display:flex; gap:clamp(8px,2vw,23px); flex-wrap:wrap; align-items:end; padding:12px; margin-top:14px; background:var(--linen) }
+        .tab-proof.night { background:var(--graphite) }
+        .tab-proof figure { display:grid; justify-items:center; gap:8px }
+        .tab-proof figcaption { font:400 .75rem "JetBrains Mono",monospace }
+        .palette { display:grid; grid-template-columns:repeat(5,1fr); border:1px solid var(--line); margin-bottom:15px }
+        .swatch { min-width:0; background:var(--chip); color:var(--label,var(--ink)); padding:12px; min-height:116px; display:flex; flex-direction:column; justify-content:end; font-size:.87rem; line-height:1.25 }
+        .swatch code { margin-top:5px; font:.76rem "JetBrains Mono",monospace }
+        .types { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; margin-top:25px }
+        .types b { display:block; margin-bottom:.4em; font-weight:600; font-size:clamp(1.1rem,2.6vw,2rem) }
+        .types > div { border-top:1px solid var(--line); padding-top:13px }
+        .display-sample b { font-family:"Bricolage Grotesque",system-ui,sans-serif }
+        .mono-sample b { font-family:"JetBrains Mono",monospace; font-size:clamp(1rem,2vw,1.55rem) }
+        .types p, .screens figcaption { font-size:.86rem }
+        .screens { display:grid; grid-template-columns:1fr 1fr; gap:20px }
+        .screens img { border:1px solid var(--line) }
+        .screens figcaption { padding-top:6px }
+        .screens .mobile img { width:min(100%,260px) }
+        footer { padding:27px 0 44px; display:flex; gap:18px; flex-wrap:wrap; font-size:.89rem }
+        @media(max-width:760px) {
+            .intro,.proof { grid-template-columns:1fr }
+            .hero,.screens { grid-template-columns:1fr }
+            .variants { grid-template-columns:repeat(2,1fr) }
+            .palette { grid-template-columns:repeat(3,1fr) }
+        }
+        @media(max-width:490px) {
+            .concepts,.types { grid-template-columns:1fr }
+            .concept + .concept { border-left:0; border-top:1px solid var(--line) }
+            .variants figure { min-height:125px }
+            .concept-preview { min-height:95px }
+        }
+        @media print {
+            body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+            .masthead nav { display:none }
+            section,figure { break-inside:avoid }
+            section { padding-block:24px }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header class="masthead">
+            <img src="../../public/brand/studypilot-logo-light.svg" width="313" height="64" alt="StudyPilot">
+            <nav aria-label="Presentation"><a href="#concepts">Concepts</a><a href="#system">Logo system</a><a href="#applications">In the app</a></nav>
+        </header>
+        <main>
+            <div class="intro">
+                <h1>StudyPilot<br>brand identity</h1>
+                <p>One continuous S connects two turns. Its angled ends give the symbol direction, echoing how StudyPilot turns a set of academic priorities into a next step.</p>
+            </div>
+            <section aria-label="Primary logos">
+                <div class="hero">
+                    <figure class="panel"><img src="../../public/brand/studypilot-logo-light.svg" width="313" height="64" alt="StudyPilot primary logo in Study Green and Warm Ink"><figcaption>Warm Linen</figcaption></figure>
+                    <figure class="panel night"><img src="../../public/brand/studypilot-logo-dark.svg" width="313" height="64" alt="StudyPilot primary logo in Sage Emerald and Soft Off-white"><figcaption>Graphite Base</figcaption></figure>
+                </div>
+            </section>
+            <section id="concepts">
+                <div class="section-head"><h2>Three directions</h2><p>Each study uses the same 64-unit field and one color, with a second view at 24 pixels.</p></div>
+                <div class="concepts">
+                    <article class="concept">
+                        <div class="concept-preview"><img src="concepts/guided-monogram.svg" width="96" height="96" alt=""><img src="concepts/guided-monogram.svg" width="24" height="24" alt=""></div>
+                        <h3>Guided Monogram</h3><p>Two rounded turns and cut ends give the name a continuous reading. The silhouette remains intact in either theme and at tab size.</p><p class="selected">Selected and refined</p>
+                    </article>
+                    <article class="concept">
+                        <div class="concept-preview"><img src="concepts/academic-navigator.svg" width="96" height="96" alt=""><img src="concepts/academic-navigator.svg" width="24" height="24" alt=""></div>
+                        <h3>Academic Navigator</h3><p>A detached waypoint interrupts an open orbit. The gap gives the mark direction, but the orbit can suggest refresh and the pointer softens at small sizes.</p>
+                    </article>
+                    <article class="concept">
+                        <div class="concept-preview"><img src="concepts/learning-path.svg" width="96" height="96" alt=""><img src="concepts/learning-path.svg" width="24" height="24" alt=""></div>
+                        <h3>Learning Path</h3><p>Two page folds step upward. It reads as learning quickly, with a busier silhouette and narrow gaps that become delicate in a browser tab.</p>
+                    </article>
+                </div>
+            </section>
+            <section id="system">
+                <div class="section-head"><h2>The logo system</h2><p>Use the horizontal lockup in navigation, the stacked lockup for centered compositions, and the symbol where space is tight.</p></div>
+                <div class="variants">
+                    <figure class="solo"><img src="../../public/brand/studypilot-symbol-light.svg" width="64" height="64" alt="Guided Monogram in Study Green"><figcaption>Standalone symbol</figcaption></figure>
+                    <figure class="stacked night"><img src="../../public/brand/studypilot-logo-stacked-dark.svg" width="241" height="128" alt="Stacked StudyPilot logo on graphite"><figcaption>Stacked lockup</figcaption></figure>
+                    <figure><img src="../../public/brand/studypilot-wordmark-light.svg" width="241" height="64" alt="StudyPilot wordmark"><figcaption>Wordmark</figcaption></figure>
+                    <figure><img src="../../public/brand/studypilot-monochrome-dark.svg" width="313" height="64" alt="StudyPilot in Warm Ink"><figcaption>Dark monochrome</figcaption></figure>
+                    <figure class="night"><img src="../../public/brand/studypilot-monochrome-light.svg" width="313" height="64" alt="StudyPilot in Soft Off-white"><figcaption>Light monochrome</figcaption></figure>
+                    <figure class="app"><img src="../../public/brand/app-icon.svg" width="64" height="64" alt="White monogram on a Study Green square"><figcaption>Application icon</figcaption></figure>
+                </div>
+            </section>
+            <section aria-labelledby="construction">
+                <div class="section-head"><h2 id="construction">Construction and scale</h2></div>
+                <div class="proof">
+                    <div class="diagram">
+                        <h3>64-unit construction grid</h3>
+                        <div><div class="diagram-grid"><img src="../../public/brand/studypilot-symbol-light.svg" width="64" height="64" alt="Monogram over an eight-by-eight construction grid"></div></div>
+                        <p>The silhouette spans 50 × 50 units. Leave at least 10 units around the visible mark or lockup, measured in the same grid at any scale.</p>
+                        <p>Minimum web sizes are a 117 × 24 px horizontal box, a 128 × 68 px stacked box, and a 24 px standalone symbol. Use the favicon tile in browser tabs.</p>
+                    </div>
+                    <div class="favicon-proof">
+                        <h3>Browser favicon at actual size</h3>
+                        <div class="tab-proof" aria-label="Light favicon sizes">
+                            <figure><img src="favicon-proof/light-16.png" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+                            <figure><img src="favicon-proof/light-24.png" width="24" height="24" alt=""><figcaption>24 px</figcaption></figure>
+                            <figure><img src="favicon-proof/light-32.png" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+                            <figure><img src="favicon-proof/light-48.png" width="48" height="48" alt=""><figcaption>48 px</figcaption></figure>
+                            <figure><img src="favicon-proof/light-64.png" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+                        </div>
+                        <div class="tab-proof night" aria-label="Dark favicon sizes">
+                            <figure><img src="favicon-proof/dark-16.png" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+                            <figure><img src="favicon-proof/dark-24.png" width="24" height="24" alt=""><figcaption>24 px</figcaption></figure>
+                            <figure><img src="favicon-proof/dark-32.png" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+                            <figure><img src="favicon-proof/dark-48.png" width="48" height="48" alt=""><figcaption>48 px</figcaption></figure>
+                            <figure><img src="favicon-proof/dark-64.png" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+                        </div>
+                        <p>The tile improves separation from browser chrome. The same monogram is used in both themes.</p>
+                    </div>
+                </div>
+            </section>
+            <section aria-labelledby="color-type">
+                <div class="section-head"><h2 id="color-type">Color and type</h2><p>Warm editorial surfaces and a low-glare dark palette. Both palettes use the same outlined artwork.</p></div>
+                <div class="palette" aria-label="Light palette">
+                    <div class="swatch" style="--chip:#176A58;--label:white">Study Green<code>#176A58</code></div>
+                    <div class="swatch" style="--chip:#181B18;--label:white">Warm Ink<code>#181B18</code></div>
+                    <div class="swatch" style="--chip:#F4F1EA">Warm Linen<code>#F4F1EA</code></div>
+                    <div class="swatch" style="--chip:#FCFBFA">Soft Ivory<code>#FCFBFA</code></div>
+                    <div class="swatch" style="--chip:#FFFFFF">White<code>#FFFFFF</code></div>
+                </div>
+                <div class="palette" aria-label="Dark palette">
+                    <div class="swatch" style="--chip:#73B38D">Sage Emerald<code>#73B38D</code></div>
+                    <div class="swatch" style="--chip:#EFEEE9">Soft Off-white<code>#EFEEE9</code></div>
+                    <div class="swatch" style="--chip:#141517;--label:white">Graphite Base<code>#141517</code></div>
+                    <div class="swatch" style="--chip:#191B1E;--label:white">Navigation Surface<code>#191B1E</code></div>
+                    <div class="swatch" style="--chip:#1E2024;--label:white">Content Surface<code>#1E2024</code></div>
+                </div>
+                <div class="types">
+                    <div class="display-sample"><b>Bricolage Grotesque</b><p>Outlined wordmark and application display typography.</p></div>
+                    <div><b>DM Sans</b><p>Interface labels and body copy.</p></div>
+                    <div class="mono-sample"><b>JetBrains Mono</b><p>Subject codes, timers, and compact data.</p></div>
+                </div>
+            </section>
+            <section id="applications">
+                <div class="section-head"><h2>In the app</h2><p>Chromium screenshots of the integrated landing page, sign-in, registration, desktop dashboard, and mobile drawer.</p></div>
+                <div class="screens">
+                    <figure><a href="screenshots/landing-light.png"><img src="screenshots/landing-light.png" width="1440" height="900" loading="lazy" alt="Landing page in Light Mode"></a><figcaption>Landing page in Light Mode</figcaption></figure>
+                    <figure><a href="screenshots/landing-dark.png"><img src="screenshots/landing-dark.png" width="1440" height="900" loading="lazy" alt="Landing page in Dark Mode"></a><figcaption>Landing page in Dark Mode</figcaption></figure>
+                    <figure><a href="screenshots/login-light.png"><img src="screenshots/login-light.png" width="1440" height="900" loading="lazy" alt="Sign-in in Light Mode"></a><figcaption>Sign-in in Light Mode</figcaption></figure>
+                    <figure><a href="screenshots/registration-dark.png"><img src="screenshots/registration-dark.png" width="1440" height="900" loading="lazy" alt="Registration in Dark Mode"></a><figcaption>Registration in Dark Mode</figcaption></figure>
+                    <figure><a href="screenshots/dashboard-dark.png"><img src="screenshots/dashboard-dark.png" width="1440" height="900" loading="lazy" alt="Desktop dashboard and sidebar"></a><figcaption>Desktop dashboard and sidebar</figcaption></figure>
+                    <figure class="mobile"><a href="screenshots/mobile-drawer-dark.png"><img src="screenshots/mobile-drawer-dark.png" width="390" height="844" loading="lazy" alt="Mobile navigation drawer"></a><figcaption>Mobile navigation drawer</figcaption></figure>
+                </div>
+            </section>
+        </main>
+        <footer><a href="../BRAND_IDENTITY.md">Brand guidelines</a><a href="studypilot-master.svg">Editable vector master</a><a href="../../public/brand/app-icon.svg">Application icon source</a></footer>
+    </div>
+</body>
+</html>
+

@@ -37,6 +37,10 @@ Semantic status classes: `.tone-danger`, `.tone-warn`, `.tone-orange`, `.tone-sa
 - `matchMedia('(prefers-color-scheme: dark)')` listener updates dynamically when `system` is active.
 - Chart.js colors, gridlines, ticks, legends, and tooltips pull directly from `chartThemeColors()` reactive to `isDark`.
 
+## Brand assets
+
+The Guided Monogram pairs a continuous, directional S with an outlined StudyPilot wordmark. The horizontal logo in navigation, auth screens, and the sidebar uses the accent and foreground tokens. See the [brand guidelines](BRAND_IDENTITY.md) for the editable master, usage rules, and downloadable assets.
+
 ## 5. Core Components & Patterns
 - `.panel` / `.panel-interactive`: restrained `12px` radius, hairline `1px` border, minimal elevation.
 - `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.input-field`: unified `9px` radius and visible `:focus-visible` accent rings.

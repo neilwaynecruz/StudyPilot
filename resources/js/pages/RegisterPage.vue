@@ -49,7 +49,7 @@ async function submit() {
 <template>
     <div class="min-h-screen bg-canvas text-fg flex flex-col">
         <header class="h-14 px-5 sm:px-8 flex items-center justify-between">
-            <router-link to="/"><BrandLogo /></router-link>
+            <router-link to="/" class="rounded-sm"><BrandLogo /></router-link>
             <button
                 type="button"
                 @click="cycleTheme"

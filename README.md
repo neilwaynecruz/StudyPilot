@@ -1,5 +1,12 @@
 # StudyPilot: Smart Student Productivity System
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/studypilot-logo-dark.svg">
+  <img alt="" src="public/brand/studypilot-logo-light.svg" width="240">
+</picture>
+
+[Brand guidelines](docs/BRAND_IDENTITY.md) · [Visual presentation](docs/brand/index.html)
+
 A portfolio-grade full-stack student productivity web application built with **Laravel**, **Vue 3**, **Tailwind CSS**, **Chart.js**, and **MySQL**.
 
 Instead of being just another to-do list, StudyPilot acts as an **academic command center** that uses transparent, rule-based analysis to answer:
