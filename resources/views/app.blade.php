@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#F4F1EA">
+    <meta name="theme-color" content="#EAF2EC">
     <meta name="application-name" content="StudyPilot">
     <meta name="description" content="Plan study time, track academic priorities, and organize your learning in one workspace.">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="16x16 32x32 48x48">
@@ -21,7 +21,7 @@
                 root.classList.toggle('reduce-motion', localStorage.getItem('studypilot_reduce_motion') === '1');
                 root.style.colorScheme = isDark ? 'dark' : 'light';
                 var meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', isDark ? '#141517' : '#F4F1EA');
+                if (meta) meta.setAttribute('content', isDark ? '#0F1614' : '#EAF2EC');
             } catch (e) {}
         })();
     </script>

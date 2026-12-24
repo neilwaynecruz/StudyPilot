@@ -1,34 +1,38 @@
-# StudyPilot — Design System (Phase 5)
+# StudyPilot — Design System (Phase 8: Botanical Academic)
 
 ## 1. Visual Direction
-**Editorial Academic Workspace** — calm, warm, disciplined software inspired by the clarity of modern productivity tools without decorative AI-style noise.
-- **Light Mode:** Warm linen canvas (`#F4F1EA`), crisp ivory rail (`#FCFBFA`), pure white working surfaces (`#FFFFFF`), deep warm ink (`#181B18`), deep study-green accent (`#176A58`).
-- **Dark Mode:** Low-glare charcoal-graphite (`#141517` base, `#191B1E` rail, `#1E2024` surface, `#26292F` subtle), warm off-white text (`#EFEEE9`), muted sage-emerald accent (`#73B38D`). No pure black, no neon, no heavy glows.
+**Botanical Academic + Editorial Productivity** — calm, refreshing, layered academic software combining soft mint-sage atmospheric depth, warm ivory floating surfaces, deep forest accents, and restrained warm amber/violet/coral semantic highlights.
+- **Light Mode:** Soft mint-sage-to-warm-ivory atmospheric canvas (`#EAF2EC` base with radial `#D7ECE0` / `#F5F0E5` mist), translucent warm ivory rail (`rgba(252, 250, 245, 0.88)` + `backdrop-blur-md`), elevated ivory surfaces (`#FCFBF8`), deep forest ink (`#162922`), deep forest accent (`#226853`).
+- **Dark Mode:** First-class deep botanical forest-charcoal (`#0F1614` base, `rgba(19, 28, 25, 0.90)` rail, `#17221E` surface, `#1F2D28` subtle), warm off-white text (`#EEF3EF`), luminous sage accent (`#7CC49E`). No pure black, no neon glare.
 
 ## 2. Semantic CSS Tokens (`resources/css/app.css`)
 Integrated with Tailwind CSS v4 via `@custom-variant dark (&:where(.dark, .dark *));` and `@theme inline`.
 
 | Role | Light | Dark | Utility |
 | --- | --- | --- | --- |
-| Canvas | `#F4F1EA` | `#141517` | `bg-canvas` |
-| Sidebar | `#FCFBFA` | `#191B1E` | `bg-sidebar` |
-| Surface | `#FFFFFF` | `#1E2024` | `bg-surface` |
-| Subtle / Hover | `#EFECE4` | `#26292F` | `bg-subtle` |
-| Muted / Track | `#E3DED3` | `#32363D` | `bg-muted` |
-| Border | `#E4DFD5` | `#2B2F36` | `border-line` |
-| Border Strong | `#D0C9BC` | `#3B4049` | `border-line-strong` |
-| Text Primary | `#181B18` | `#EFEEE9` | `text-fg` |
-| Text Secondary | `#4D544E` | `#B7B8B1` | `text-fg-secondary` |
-| Text Muted | `#686F68` | `#8E9089` | `text-fg-muted` |
-| Brand Accent | `#176A58` | `#73B38D` | `bg-accent` / `text-accent` |
+| Canvas | `#EAF2EC` (+ radial mint/ivory) | `#0F1614` (+ radial pine) | `bg-canvas` |
+| Sidebar | `rgba(252, 250, 245, 0.88)` | `rgba(19, 28, 25, 0.90)` | `bg-sidebar` |
+| Surface | `#FCFBF8` | `#17221E` | `bg-surface` |
+| Subtle / Hover | `#EFF4F0` | `#1F2D28` | `bg-subtle` |
+| Muted / Track | `#DDE7E0` | `#293A34` | `bg-muted` |
+| Border | `#D7E3DC` | `#253630` | `border-line` |
+| Border Strong | `#BDD1C6` | `#354C44` | `border-line-strong` |
+| Text Primary | `#162922` | `#EEF3EF` | `text-fg` |
+| Text Secondary | `#435A51` | `#B1C0B8` | `text-fg-secondary` |
+| Text Muted | `#657C73` | `#82968C` | `text-fg-muted` |
+| Brand Accent | `#226853` | `#7CC49E` | `bg-accent` / `text-accent` |
+| Secondary Highlights | Apricot `#EAA16B` · Gold `#EBCB6C` · Violet `#8A82B8` · Coral `#D98985` | `#E8A66E` · `#E8C96D` · `#A39AD4` · `#E3948F` | `.tone-*` & charts |
 
-Semantic status classes: `.tone-danger`, `.tone-warn`, `.tone-orange`, `.tone-safe`, `.tone-info`, `.tone-review`, `.tone-neutral` (all verified with readable foreground/background contrast in both themes).
+## 3. Original Botanical Motifs (`BotanicalHorizon.vue`)
+- Pure inline SVG (`0.99 kB` gzip) driven entirely by theme CSS custom properties (`--botanical-sky-*`, `--botanical-hill-*`, `--botanical-tree-*`, `--botanical-sun`):
+  - `variant="hero"` — soft rising sun + layered hills + minimalist pines framing the Dashboard hero and Landing hero.
+  - `variant="focus"` — calm deep-pine horizon framing the Focus Mode timer stage.
 
-## 3. Typography
-- **Display / Headings:** `Bricolage Grotesque` (selective use on page titles, hero, key metrics)
+## 4. Typography & Motion
+- **Display / Headings:** `Bricolage Grotesque` (subtle animated sage-forest-apricot `.dashboard-greeting-name` selectively on Dashboard greeting, disabled under `prefers-reduced-motion` and `.reduce-motion`)
 - **Body / UI:** `DM Sans`
-- **Monospace:** `JetBrains Mono` (timers, subject codes, raw points, dates/counts)
-- No ALL-CAPS tracked eyebrow clutter above headings. Active-voice, sentence-case UI copy throughout.
+- **Monospace:** `JetBrains Mono` (timers, subject codes, raw points, counts)
+- Elevated panels use `16px` radius (`.panel`, `.panel-glass`, `.panel-interactive`), `20px` hero containers (`.botanical-hero`), and `10px` inputs/buttons with `:focus-visible` accent rings.
 
 ## 4. Theme Architecture (`useTheme.js` + `app.blade.php`)
 - Preferences: `light` | `dark` | `system` persisted in `localStorage` (`studypilot_theme`).

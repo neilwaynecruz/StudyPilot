@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="min-h-screen flex bg-canvas text-fg">
+    <div class="min-h-screen flex bg-transparent text-fg">
         <a href="#main-content" class="skip-link">Skip to content</a>
         <aside
             v-if="app.celebration && !['focus', 'flashcards-practice'].includes(route.name)"
@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
 
         <!-- Sidebar (always visible on lg+, clean overlay drawer on mobile) -->
         <aside
-            class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[238px] bg-sidebar border-r border-line flex-col shrink-0 lg:flex"
+            class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[248px] bg-sidebar backdrop-blur-md border-r border-line flex-col shrink-0 lg:flex"
             :class="app.sidebarOpen ? 'flex' : 'hidden lg:flex'"
         >
             <div class="h-14 px-4 flex items-center justify-between border-b border-line">
@@ -250,10 +250,10 @@ onBeforeUnmount(() => {
                                 :to="item.to"
                                 :aria-current="isActive(item.to) ? 'page' : undefined"
                                 @click="app.sidebarOpen = false"
-                                class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13.5px] transition-colors"
+                                class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13.5px] transition-all"
                                 :class="isActive(item.to)
-                                    ? 'bg-accent-soft text-accent font-semibold'
-                                    : 'text-fg-secondary hover:bg-subtle/70 hover:text-fg font-medium'"
+                                    ? 'bg-surface text-accent font-semibold shadow-xs border border-line'
+                                    : 'text-fg-secondary hover:bg-surface/65 hover:text-fg font-medium border border-transparent'"
                             >
                                 <component
                                     :is="item.icon"
@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
 
         <!-- Content column -->
         <div class="flex-1 min-w-0 flex flex-col">
-            <header class="sticky top-0 z-30 h-14 bg-canvas/90 backdrop-blur-md border-b border-line px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+            <header class="sticky top-0 z-30 h-14 bg-sidebar/80 backdrop-blur-md border-b border-line px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <button
                         type="button"

@@ -47,7 +47,7 @@ async function submit() {
 </script>
 
 <template>
-    <div class="min-h-screen bg-canvas text-fg flex flex-col">
+    <div class="min-h-screen bg-transparent text-fg flex flex-col">
         <header class="h-14 px-5 sm:px-8 flex items-center justify-between">
             <router-link to="/" class="rounded-sm"><BrandLogo /></router-link>
             <button

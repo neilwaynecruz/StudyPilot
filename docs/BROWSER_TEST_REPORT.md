@@ -105,6 +105,20 @@
 - **`/settings` Privacy & data:** `Export JSON` (`GET /api/account/export`) returned `200`; `Delete my account` (`DELETE /api/account`) deleted the ephemeral workspace (`200`) and redirected to `/` — **PASS**
 - **Console / Network:** `0` console errors, `0` HTTP `>= 400` responses across all steps.
 
+## 10. Phase 8 Botanical Academic Visual & Responsive QA (`http://127.0.0.1:8000`)
+- **Viewports:** `1280×800` desktop, `390×844` mobile, and `320×568` compact mobile
+- **Themes:** Light & Dark modes
+- **Console / Network:** `0` console errors, `0` HTTP `>= 400` responses across all tested views.
+
+### Verified Phase 8 Views
+- Landing (`/` Light): Botanical hero, frosted workspace preview, isolated demo CTA — **PASS**
+- Dashboard (`/dashboard` Light & Dark, `1280×800`, `390×844`, `320×568`): Botanical hero banner + `"Good evening, Maya."` subtle gradient greeting + floating translucent `"Up next"` panel + Weekly study goal circular ring (`37%`) + 7-day study rhythm bars + 3-tile ivory botanical glance strip + Today's next steps + Subject progress + Workload outlook — **PASS** (`0` horizontal overflow even at `320×568`)
+- Focus Mode (`/focus` Light & Dark): Serene botanical pine horizon stage, translucent mode tabs, tabular monospace timer — **PASS**
+- Milestones (`/milestones` Dark), Study Plan (`/study-plan`), Flashcards (`/flashcards`), Simulator (`/scenarios`), Settings (`/settings`): Consistent Botanical Academic tokens, readable contrast, zero horizontal overflow — **PASS**
+
+### Post-Critique Visual Polish Applied
+- Lowered & softened center-left pine silhouettes in `BotanicalHorizon.vue` (`opacity="0.46"`, shifted down below hero copy line) to keep subtitle legibility crisp across desktop widths.
+
 ## Phase 7.5 Chromium verification
 
 Chromium used the Vite production bundle and a dedicated local MySQL 8.4.3 database. Sixteen authenticated modules loaded in Light Mode at 1440 px and Dark Mode at 390 px. The dashboard and milestone pages were also checked at 320, 360, 390, 768, 1024, 1280, 1440, and 1920 px. No horizontal overflow was observed in those checks.

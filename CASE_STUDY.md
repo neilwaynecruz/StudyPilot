@@ -55,11 +55,11 @@ Build a complete, realistic, solo-achievable productivity platform that moves be
 Every academic table enforces strict `user_id` ownership so students can only view and modify their own records.
 
 ## 9. UI/UX Design Direction
-- **Identity:** Editorial Academic Workspace with full **Light, Dark, and System Default** dual-theme support (`useTheme.js` + pre-paint anti-flash script).
-- **Light Mode:** Warm linen canvas (`#F4F1EA`), crisp ivory rail (`#FCFBFA`), pure white surfaces (`#FFFFFF`), deep warm ink (`#181B18`), deep study-green accent (`#176A58`).
-- **Dark Mode:** Low-glare charcoal-graphite (`#141517` base, `#191B1E` rail, `#1E2024` surface), warm off-white text (`#EFEEE9`), muted sage-emerald accent (`#73B38D`).
-- **Typography:** `Bricolage Grotesque` display headings paired with `DM Sans` body copy and `JetBrains Mono` for subject codes, scores, and timers.
-- **Usability:** Responsive sidebar/drawer layout, theme-reactive Chart.js charts, clear empty states, shimmer loading skeletons, inline validation feedback, and confirmation dialogs before destructive or archiving actions.
+- **Identity:** Botanical Academic + Editorial Productivity with full **Light, Dark, and System Default** dual-theme support (`useTheme.js` + pre-paint anti-flash script).
+- **Light Mode:** Atmospheric mint-sage-to-warm-ivory canvas (`#EAF2EC` / `#D7ECE0` / `#F5F0E5`), translucent ivory navigation rail, elevated `#FCFBF8` surfaces, deep forest ink (`#162922`), deep forest accent (`#226853`), and restrained apricot/gold/violet/coral semantic highlights.
+- **Dark Mode:** First-class deep forest-charcoal (`#0F1614` base, `#17221E` surfaces), warm off-white text (`#EEF3EF`), luminous sage accent (`#7CC49E`).
+- **Original Motifs & Typography:** Lightweight inline SVG `BotanicalHorizon` artwork (`0.99 kB` gzip) on the Dashboard hero, Landing hero, and Focus Mode stage; `Bricolage Grotesque` display headings paired with `DM Sans` body copy and `JetBrains Mono` for subject codes, scores, and timers.
+- **Usability:** Asymmetric Dashboard hero with floating `"Up next"` panel and circular Weekly Goal ring + 7-day study rhythm chart, responsive sidebar/drawer layout, theme-reactive Chart.js charts, clear empty states, loading skeletons, and confirmation dialogs before destructive or archiving actions.
 
 ### Brand identity
 
@@ -75,6 +75,8 @@ The identity appears in the landing and authentication headers, the shared works
 5. **Design System & Dual Theme (Phase 5):** Editorial Academic Workspace tokens, Light/Dark/System themes, live Chromium QA across pages & mobile.
 6. **Adaptive Planning (Phase 6A):** Safe subject archiving, availability & preferences, deadline-aware workload forecasting, greedy adaptive scheduling with SHA-256 plan fingerprinting, minimal-disruption rescheduling, and Focus Mode block linking.
 7. **Intelligent Learning & Exam Prep (Phase 6B):** Flashcard decks, active recall practice with `interval-v1` spaced repetition, idempotent & version-locked review logs, self-rated recall analytics, combined weak-topic detection, and exam preparation workspaces bound to authoritative `Exam` tasks.
+8. **Academic Decision Support (Phase 6C):** Stateless in-memory What-If Scenario Simulator, observable behavioral analytics & 28-day heatmap, strictly linked planned-vs-actual time, median effort-estimation insights, Monday–Sunday weekly reviews with optional private reflections, and centralized recommendations.
+9. **Security Hardening & Botanical Academic Launch Polish (Phases 7–8):** Global security headers, isolated ephemeral public demo workspaces (`POST /api/demo/start` + `demo:prune`), self-service JSON export & password-confirmed deletion, GitHub Actions CI, MySQL backup/restore rehearsal, and the Botanical Academic visual transformation.
 
 ## 11. Challenges and Solutions
 - **Avoiding notification spam:** Solved by adding a per-user unique `dedupe_key` column so repeated dashboard loads update awareness without duplicating alerts.
@@ -91,8 +93,8 @@ The identity appears in the landing and authentication headers, the shared works
 - Interactive drag-and-drop calendar rescheduling
 
 ## 14. Links
-- **GitHub Repository:** `https://github.com/<your-username>/StudyPilot`
-- **Live Demo:** `https://<your-deployment-url>`
+- **GitHub Repository:** `https://github.com/neilwaynecruz/StudyPilot`
+- **Live Demo:** *(Ready for public deployment — see `docs/DEPLOYMENT_GUIDE.md`)*
 
 ## Phase 7.5 product experience
 

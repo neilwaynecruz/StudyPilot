@@ -8,12 +8,12 @@
   - **SQLite `:memory:`** (default `phpunit.xml` configuration)
 - **Timezone:** `Asia/Manila` (`config/app.php`)
 
-## 2. Automated Test Suite Results (Phase 7 — Final Release Candidate)
+## 2. Automated Test Suite Results (Phase 8 — Botanical Academic Release Candidate)
 Command executed against real **MySQL 8.4** (`studypilot_test`):
 ```powershell
 $env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --no-ansi
 ```
-Result: **`passed — 33 tests, 264 assertions, 9.73s`**
+Result: **`passed — 38 tests, 367 assertions, 11.93s`**
 
 ### Unit Tests (`tests/Unit/SmartServicesTest.php` & `tests/Unit/SpacedRepetitionServiceTest.php`)
 - `SpacedRepetitionService` (`interval-v1`): `new/learning/review/relearning` × `again/hard/good/easy`, graduation at midnight, lapse increment, `1–90d` caps, late-review anchoring to `today` — **PASS**
@@ -59,7 +59,7 @@ Result: **`passed — 33 tests, 264 assertions, 9.73s`**
 - `php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan optimize:clear`: **PASS**
 - MySQL backup-and-restore rehearsal (`mysqldump` → `studypilot_restore_test`): `1/5/12/9 === 1/5/12/9` (**PASS**)
 - `php vendor/bin/pint --test --no-ansi`: **`passed`**
-- `npm run build`: succeeded in `1.92s`, zero Vite chunk warnings (`app-CPKnwjwY.js` `190.95 kB` / `71.26 kB` gzip; `SettingsPage` `19.29 kB`; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
+- `npm run build`: succeeded in `2.15s`, zero Vite chunk warnings (`app-Bx1RT8QW.js` `193.79 kB` / `72.33 kB` gzip; `BotanicalHorizon` `0.99 kB` gzip; `DashboardPage` `21.00 kB`; `FocusModePage` `14.27 kB`; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
 - Route count: `97` API routes (`php artisan route:list --path=api`).
 
 ## 4. Browser Verification Summary

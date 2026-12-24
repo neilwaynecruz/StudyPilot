@@ -7,6 +7,7 @@ import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
+import BotanicalHorizon from '@/components/BotanicalHorizon.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -345,9 +346,10 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <!-- Signature calm timer stage (PomodoroFocus-inspired) -->
-        <section class="panel px-6 py-10 sm:py-14 flex flex-col items-center text-center">
-            <div role="tablist" aria-label="Timer mode" class="inline-flex flex-wrap justify-center gap-1 rounded-full border border-line bg-canvas p-1">
+        <!-- Signature serene botanical timer stage -->
+        <section class="botanical-hero px-6 pt-9 pb-24 sm:pt-12 sm:pb-28 flex flex-col items-center text-center">
+            <BotanicalHorizon variant="focus" />
+            <div role="tablist" aria-label="Timer mode" class="relative z-10 inline-flex flex-wrap justify-center gap-1 rounded-full border border-line bg-surface/90 backdrop-blur-sm p-1 shadow-xs">
                 <button
                     v-for="tab in [
                         { id: 'focus', label: 'Focus' },
@@ -362,33 +364,33 @@ onBeforeUnmount(() => {
                     @click="switchPhase(tab.id)"
                     class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition"
                     :class="phase === tab.id
-                        ? 'bg-accent text-accent-fg font-semibold'
+                        ? 'bg-accent text-accent-fg font-semibold shadow-xs'
                         : 'text-fg-secondary hover:text-fg'"
                 >
                     {{ tab.label }}
                 </button>
             </div>
 
-            <div class="mt-6 text-xs text-fg-muted max-w-md truncate">
+            <div class="relative z-10 mt-5 text-xs text-fg-secondary font-medium max-w-md truncate bg-surface/75 backdrop-blur-xs border border-line/70 rounded-full px-3.5 py-1">
                 <template v-if="isBreak">Take a short breather — break time is not added to study hours.</template>
                 <template v-else-if="selectedType === 'task' && activeTask">
-                    <span class="font-mono">{{ activeTask.subject?.code }}</span> · {{ activeTask.title }}
+                    <span class="font-mono text-accent">{{ activeTask.subject?.code }}</span> · {{ activeTask.title }}
                 </template>
                 <template v-else-if="selectedType === 'reviewer' && activeReviewer">
-                    <span class="font-mono">{{ activeReviewer.subject?.code }}</span> · {{ activeReviewer.topic }}
+                    <span class="font-mono text-accent">{{ activeReviewer.subject?.code }}</span> · {{ activeReviewer.topic }}
                 </template>
                 <template v-else>Select a task or reviewer below</template>
             </div>
 
-            <div class="font-mono font-bold text-6xl sm:text-[88px] leading-none tracking-tight text-fg tabular-nums my-7 sm:my-9 select-none">
+            <div class="relative z-10 font-mono font-bold text-6xl sm:text-[88px] leading-none tracking-tight text-fg tabular-nums my-7 sm:my-9 select-none">
                 {{ displayTime }}
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="relative z-10 flex items-center gap-3">
                 <button
                     type="button"
                     @click="running ? pauseTimer() : startTimer()"
-                    class="inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-accent-fg font-semibold px-8 py-3 text-sm transition"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-accent-fg font-semibold px-8 py-3 text-sm shadow-sm transition"
                 >
                     <Pause v-if="running" class="w-4 h-4" aria-hidden="true" />
                     <Play v-else class="w-4 h-4" aria-hidden="true" />
@@ -397,7 +399,7 @@ onBeforeUnmount(() => {
                 <button
                     type="button"
                     @click="resetTimer"
-                    class="inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface hover:bg-subtle text-fg font-medium px-6 py-3 text-sm transition"
+                    class="inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface/92 backdrop-blur-sm hover:bg-surface text-fg font-medium px-6 py-3 text-sm transition"
                 >
                     <RotateCcw class="w-4 h-4" aria-hidden="true" />
                     Reset

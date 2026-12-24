@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { ArrowRight, Sun, Moon, Monitor, Play } from 'lucide-vue-next';
 import BrandLogo from '@/components/BrandLogo.vue';
+import BotanicalHorizon from '@/components/BotanicalHorizon.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useTheme } from '@/composables/useTheme';
 
@@ -48,8 +49,8 @@ const capabilities = [
 </script>
 
 <template>
-    <div class="min-h-screen bg-canvas text-fg flex flex-col">
-        <header class="sticky top-0 z-30 h-14 bg-canvas/90 backdrop-blur-md border-b border-line">
+    <div class="min-h-screen bg-transparent text-fg flex flex-col">
+        <header class="sticky top-0 z-30 h-14 bg-sidebar/85 backdrop-blur-md border-b border-line">
             <div class="max-w-6xl mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-4">
                 <BrandLogo class="max-[380px]:[&_.brand-wordmark]:hidden" />
                 <nav aria-label="Landing navigation" class="hidden md:flex items-center gap-6 text-sm text-fg-secondary">
@@ -81,33 +82,34 @@ const capabilities = [
         </header>
 
         <main class="flex-1">
-            <!-- Hero -->
-            <section class="subtle-paper-grid border-b border-line">
-                <div class="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <!-- Botanical Academic Hero -->
+            <section class="relative overflow-hidden border-b border-line">
+                <BotanicalHorizon variant="hero" class="opacity-55" />
+                <div class="relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                     <div class="lg:col-span-6 space-y-5">
                         <h1 class="font-display text-3xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-fg max-w-xl">
                             Plan smarter, study calmly, stay ahead of deadlines.
                         </h1>
                         <p class="text-[15px] sm:text-base text-fg-secondary leading-relaxed max-w-lg">
-                            StudyPilot keeps your subjects, tasks, reviewers, and study sessions in one organized workspace — with transparent rules that point out what needs your focus today.
+                            StudyPilot brings subjects, adaptive scheduling, active recall flashcards, exam preparation, and weekly reflection into one calm academic workspace.
                         </p>
                         <div class="flex flex-wrap items-center gap-3 pt-1">
                             <router-link :to="auth.isAuthenticated ? '/dashboard' : '/register'" class="btn-primary !px-5 !py-2.5">
                                 {{ auth.isAuthenticated ? 'Go to Dashboard' : 'Create free account' }}
                                 <ArrowRight class="w-4 h-4" aria-hidden="true" />
                             </router-link>
-                            <router-link to="/login" class="btn-secondary !px-4 !py-2.5">
-                                Explore demo data
+                            <router-link to="/login" class="btn-secondary !px-4 !py-2.5 bg-surface/90 backdrop-blur-sm">
+                                Try isolated demo
                             </router-link>
                         </div>
                         <p class="text-xs text-fg-muted">
-                            Built for college schoolwork. See why StudyPilot suggests a task.
+                            Transparent, rule-based academic analysis — every suggestion explains why it matters.
                         </p>
                     </div>
 
-                    <!-- Authentic flat workspace preview -->
+                    <!-- Authentic layered workspace preview -->
                     <div id="preview" class="lg:col-span-6">
-                        <div class="panel overflow-hidden">
+                        <div class="panel-glass overflow-hidden">
                             <div class="px-5 py-4 border-b border-line flex items-end justify-between gap-4">
                                 <div>
                                     <div class="text-xs text-fg-muted">Sample workspace view</div>

@@ -43,7 +43,7 @@ function applyTheme(disableTransitions = false) {
     root.style.colorScheme = isDark ? 'dark' : 'light';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-        meta.setAttribute('content', isDark ? '#141517' : '#F4F1EA');
+        meta.setAttribute('content', isDark ? '#0F1614' : '#EAF2EC');
     }
     if (disableTransitions) {
         // Force style flush so all CSS variables snap atomically with zero mid-transition contrast glitch

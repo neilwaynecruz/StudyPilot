@@ -1,6 +1,15 @@
 # StudyPilot — Deployment Guide
 
-## 1. Requirements
+## 1. Hosting Recommendation & Comparison (Laravel 13 + MySQL 8.4)
+| Option | Typical Cost | MySQL 8 | Scheduler / Cron | Pros / Fit |
+| --- | --- | --- | --- | --- |
+| **Laravel Cloud** *(Recommended for fastest zero-ops)* | Usage / Sandbox tier | Managed MySQL / Postgres | Native scheduled tasks | First-party Laravel builds, zero Nginx/PHP-FPM config, TLS automatic |
+| **DigitalOcean / Hetzner VPS + Laravel Forge (or manual Nginx)** | ~$5–$12/mo | Local or Managed MySQL 8 | System `crontab` | Full control, predictable flat cost, easy `mysqldump` backups |
+| **Railway / Render** | ~$5–$15/mo | Managed MySQL plugin | Cron / worker service | Fast GitHub deploys, Docker/Nixpacks |
+
+*Note: No paid hosting account or public domain has been provisioned automatically — choose one option above and authorize deployment when ready.*
+
+## 2. Requirements
 - PHP `8.4` (`mbstring`, `pdo_mysql`, `bcmath`, `curl`, `xml`, `zip`)
 - MySQL `8.0+` (tested on `8.4.3`)
 - Composer `2.x` & Node.js `20/22`
