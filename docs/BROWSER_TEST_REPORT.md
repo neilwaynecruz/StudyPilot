@@ -61,3 +61,25 @@
 - Submitting a stale plan acceptance (`409 Conflict`) in browser UI (covered by PHPUnit `PlanningPhase6ATest`).
 - Editing a study block's time/duration manually via API/UI after creation.
 - Demo DB restored after QA (`VLSM Subnetting Lab Worksheet` → `In Progress` 35%, 5 active subjects, 6 availability windows, 0 temporary QA plans/blocks).
+
+## 7. Phase 6B Live Browser QA (`http://127.0.0.1:8000`)
+- **Viewports:** `1280×800` desktop & `390×844` mobile (`/flashcards/practice`)
+- **Themes:** Light & Dark modes
+- **Console / Network:** `0` console errors; `1` transient `401` on `/api/me` during initial tab navigation to `/flashcards/practice?mode=free` before re-sign-in (`0` failed requests on all pages after login).
+
+### Verified Phase 6B Flows
+- `/dashboard` (Light): Compact learning strip (`8 flashcards in daily queue`, `3 overdue`, `1 upcoming exam`, `Exam prep`, `Start recall`) below 7-day forecast — **PASS**
+- `/flashcards`: 3 seeded decks + top daily queue summary (`Due today 8`, `Overdue 3`, `New quota left 20 / 20`, `Est. duration 8m`), `Cards` tab (9 cards with state badges & actions), `Retention` tab (`66.7%` self-rated recall, states, rating distribution, formula, weak topics), `New card` modal w/ `Preview` toggle — **PASS**
+- `/reviewers`: `+ Card` action present on all 7 reviewer cards — **PASS**
+- `/flashcards/practice?mode=free`: Hint toggle, `Show answer`, 4 rating buttons, `Good` logged `"Recorded as practice — scheduled review date unchanged."`, Dark mode (`1280×800`), mobile (`390×844`, 2×2 buttons, zero overflow), `End session & save` summary — **PASS**
+- `/exam-prep` (Dark): `Cryptography Midterm Exam` with 3 coverage topics, 5 transparent indicators (`33%`, `67%`, `—`, `3 / 0`, `9h 37m`), preparation notes — **PASS**
+- `/analytics` (Light): `Recall & retention (30d)` section directly below `Planning execution` — **PASS**
+- `/settings#availability`: `New cards / day` (`20`), `Review target / day` (`60`), `Est. min / card` (`1`) — **PASS**
+
+### Minor Observation & Cleanup
+- `Cards` tab rows open card preview via the `Edit` modal's `Preview` toggle rather than a separate per-row preview button.
+- Temporary free-practice QA session removed after testing (`free_sessions_removed: 1`; `decks: 3`, `cards: 9`, `scheduled_reviews: 6`, `exams: 1`).
+
+### Not Tested in Phase 6B Browser Pass
+- Completing a scheduled review session end-to-end and verifying `interval-v1` DB updates via UI (covered by `SpacedRepetitionServiceTest` & `LearningPhase6BTest`).
+- Triggering `409 Conflict` on stale `expected_version` and reload-recovery mid-session in browser (covered by `LearningPhase6BTest`).
