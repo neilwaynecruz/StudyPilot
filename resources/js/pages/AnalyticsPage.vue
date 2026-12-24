@@ -1,0 +1,257 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue';
+import { Bar, Line } from 'vue-chartjs';
+import {
+    Chart as ChartJS,
+    Title,
+    Tooltip,
+    Legend,
+    BarElement,
+    LineElement,
+    PointElement,
+    CategoryScale,
+    LinearScale,
+    Filler,
+} from 'chart.js';
+import { Trophy, CheckCircle2, Flame, ShieldCheck, BookOpen, Sparkles, Lock } from 'lucide-vue-next';
+import api from '@/lib/api';
+import { useAppStore } from '@/stores/app';
+import { useTheme } from '@/composables/useTheme';
+import { formatMinutes, healthBarColor, chartThemeColors } from '@/lib/format';
+import StatusBadge from '@/components/StatusBadge.vue';
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
+
+ChartJS.register(Title, Tooltip, Legend, BarElement, LineElement, PointElement, CategoryScale, LinearScale, Filler);
+
+const app = useAppStore();
+const { isDark } = useTheme();
+const data = ref(null);
+const loading = ref(true);
+
+const iconMap = {
+    'check-circle': CheckCircle2,
+    trophy: Trophy,
+    flame: Flame,
+    'shield-check': ShieldCheck,
+    'book-open': BookOpen,
+    sparkles: Sparkles,
+};
+
+const palette = computed(() => chartThemeColors(isDark.value));
+
+const weeklyHoursChart = computed(() => {
+    const items = data.value?.weekly_trend || [];
+    const c = palette.value;
+    return {
+        labels: items.map((w) => w.label),
+        datasets: [
+            {
+                label: 'Study hours',
+                data: items.map((w) => w.hours),
+                borderColor: c.accent,
+                backgroundColor: c.accentSoft,
+                fill: true,
+                tension: 0.35,
+                pointBackgroundColor: c.accent,
+                pointRadius: 3.5,
+            },
+        ],
+    };
+});
+
+const overdueTrendChart = computed(() => {
+    const items = data.value?.weekly_trend || [];
+    const c = palette.value;
+    return {
+        labels: items.map((w) => w.label),
+        datasets: [
+            {
+                label: 'Overdue tasks',
+                data: items.map((w) => w.overdue_count),
+                backgroundColor: c.danger,
+                borderRadius: 5,
+                maxBarThickness: 28,
+            },
+        ],
+    };
+});
+
+const tasksBySubjectChart = computed(() => {
+    const items = data.value?.tasks_by_subject || [];
+    const c = palette.value;
+    return {
+        labels: items.map((s) => s.code),
+        datasets: [
+            { label: 'Completed', data: items.map((s) => s.completed_tasks), backgroundColor: c.accent, borderRadius: 4 },
+            { label: 'Pending', data: items.map((s) => s.pending_tasks), backgroundColor: c.muted, borderRadius: 4 },
+        ],
+    };
+});
+
+const hoursBySubjectChart = computed(() => {
+    const items = data.value?.tasks_by_subject || [];
+    return {
+        labels: items.map((s) => s.code),
+        datasets: [
+            {
+                label: 'Hours',
+                data: items.map((s) => s.study_hours),
+                backgroundColor: items.map((s) => s.color),
+                borderRadius: 5,
+                maxBarThickness: 32,
+            },
+        ],
+    };
+});
+
+const baseAxisOpts = computed(() => {
+    const c = palette.value;
+    return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: c.text } },
+            tooltip: { backgroundColor: c.tooltipBg, titleColor: c.tooltipFg, bodyColor: c.tooltipFg, padding: 9, cornerRadius: 8 },
+        },
+        scales: {
+            y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.tick, font: { size: 11 } }, border: { display: false } },
+            x: { grid: { display: false }, ticks: { color: c.tick, font: { size: 11 } }, border: { display: false } },
+        },
+    };
+});
+
+const stackedOpts = computed(() => ({
+    ...baseAxisOpts.value,
+    scales: {
+        ...baseAxisOpts.value.scales,
+        x: { ...baseAxisOpts.value.scales.x, stacked: true },
+        y: { ...baseAxisOpts.value.scales.y, stacked: true },
+    },
+}));
+
+async function load() {
+    loading.value = true;
+    try {
+        const res = await api.get('/analytics');
+        data.value = res.data;
+    } catch {
+        app.toast('Failed to load analytics.', 'error');
+    } finally {
+        loading.value = false;
+    }
+}
+
+onMounted(load);
+</script>
+
+<template>
+    <div class="space-y-5">
+        <div>
+            <h1 class="font-display text-2xl font-bold text-fg">Analytics</h1>
+            <p class="text-sm text-fg-secondary mt-0.5">Measured study activity alongside rule-based academic health indicators.</p>
+        </div>
+
+        <LoadingSkeleton v-if="loading" :rows="3" />
+
+        <template v-else-if="data">
+            <div class="panel px-5 py-4 grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y lg:divide-y-0 lg:divide-x divide-line">
+                <div class="lg:pr-5">
+                    <div class="text-xs text-fg-muted">Completion rate</div>
+                    <div class="font-display text-2xl font-bold text-fg mt-0.5">{{ data.summary.completion_rate }}%</div>
+                    <div class="text-[11px] text-fg-muted">{{ data.summary.completed_tasks }}/{{ data.summary.total_tasks }} tasks</div>
+                </div>
+                <div class="pt-3 lg:pt-0 lg:px-5">
+                    <div class="text-xs text-fg-muted">Study time (week)</div>
+                    <div class="font-display text-2xl font-bold text-fg mt-0.5">{{ data.summary.weekly_study_hours }}h</div>
+                    <div class="text-[11px] text-fg-muted">Avg {{ formatMinutes(data.summary.avg_daily_minutes_week) }}/day</div>
+                </div>
+                <div class="pt-3 lg:pt-0 lg:px-5">
+                    <div class="text-xs text-fg-muted">Weak topics</div>
+                    <div class="font-display text-2xl font-bold mt-0.5" :class="data.summary.weak_topics_count > 0 ? 'text-[var(--tone-review-fg)]' : 'text-accent'">
+                        {{ data.summary.weak_topics_count }}
+                    </div>
+                    <div class="text-[11px] text-fg-muted">of {{ data.summary.reviewers_count }} reviewers</div>
+                </div>
+                <div class="pt-3 lg:pt-0 lg:pl-5">
+                    <div class="text-xs text-fg-muted">Academic risk</div>
+                    <div class="mt-1.5"><StatusBadge :label="data.academic_risk.level" /></div>
+                    <div class="font-mono text-[11px] text-fg-muted mt-1">{{ data.academic_risk.score }}/100 (rule-based)</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <section class="lg:col-span-7 panel p-5">
+                    <h2 class="font-display text-base font-semibold text-fg">Study hours per week</h2>
+                    <p class="text-xs text-fg-muted mt-0.5 mb-4">Six-week logged trend.</p>
+                    <div class="h-60"><Line :data="weeklyHoursChart" :options="baseAxisOpts" /></div>
+                </section>
+
+                <section class="lg:col-span-5 panel p-5">
+                    <h2 class="font-display text-base font-semibold text-fg">Hours by subject</h2>
+                    <p class="text-xs text-fg-muted mt-0.5 mb-4">All-time distribution.</p>
+                    <div class="h-60 flex items-center justify-center">
+                        <Bar v-if="data.summary.total_study_hours > 0" :data="hoursBySubjectChart" :options="{ ...baseAxisOpts, plugins: { ...baseAxisOpts.plugins, legend: { display: false } } }" />
+                        <span v-else class="text-xs text-fg-muted">Log study sessions to populate chart.</span>
+                    </div>
+                </section>
+
+                <section class="lg:col-span-6 panel p-5">
+                    <h2 class="font-display text-base font-semibold text-fg">Tasks by subject</h2>
+                    <p class="text-xs text-fg-muted mt-0.5 mb-4">Completed vs pending.</p>
+                    <div class="h-60"><Bar :data="tasksBySubjectChart" :options="stackedOpts" /></div>
+                </section>
+
+                <section class="lg:col-span-6 panel p-5">
+                    <h2 class="font-display text-base font-semibold text-fg">Overdue trend</h2>
+                    <p class="text-xs text-fg-muted mt-0.5 mb-4">Tasks missed or finished past due date.</p>
+                    <div class="h-60"><Bar :data="overdueTrendChart" :options="baseAxisOpts" /></div>
+                </section>
+            </div>
+
+            <section class="panel p-5">
+                <h2 class="font-display text-base font-semibold text-fg mb-4">Subject health</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <router-link v-for="s in data.subject_health" :key="s.id" :to="`/subjects/${s.id}`" class="rounded-[10px] border border-line bg-canvas p-4 hover:border-line-strong transition">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-xs text-fg-muted">{{ s.code }}</span>
+                            <StatusBadge :label="s.health.label" />
+                        </div>
+                        <div class="font-display font-semibold text-sm text-fg mt-1 truncate">{{ s.name }}</div>
+                        <div class="mt-2.5 flex items-center gap-2">
+                            <div class="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                                <div class="h-full rounded-full" :style="{ width: `${s.health.score ?? 0}%`, backgroundColor: healthBarColor(s.health.label) }" />
+                            </div>
+                            <span class="font-mono text-xs font-semibold text-fg">{{ s.health.score === null ? '—' : `${s.health.score}%` }}</span>
+                        </div>
+                    </router-link>
+                </div>
+            </section>
+
+            <section class="panel p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-display text-base font-semibold text-fg">Milestones</h2>
+                    <span class="font-mono text-xs text-fg-muted">{{ data.achievements.filter((a) => a.unlocked).length }}/{{ data.achievements.length }} unlocked</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div
+                        v-for="ach in data.achievements"
+                        :key="ach.slug"
+                        class="rounded-[10px] border p-3.5 flex items-start gap-3"
+                        :class="ach.unlocked ? 'border-accent-border bg-accent-soft/50' : 'border-line bg-canvas opacity-65'"
+                    >
+                        <div
+                            class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                            :class="ach.unlocked ? 'bg-accent text-accent-fg' : 'bg-subtle text-fg-muted'"
+                        >
+                            <component :is="ach.unlocked ? (iconMap[ach.icon] || Trophy) : Lock" class="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-fg">{{ ach.title }}</div>
+                            <p class="text-xs text-fg-secondary mt-0.5">{{ ach.description }}</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </template>
+    </div>
+</template>

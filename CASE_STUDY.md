@@ -1,0 +1,81 @@
+# StudyPilot — Portfolio Case Study
+
+## 1. Project Overview
+**StudyPilot: Smart Student Productivity System** is a full-stack web application designed to help university and college students manage their subjects, tasks, deadlines, reviewers, and study sessions in one calm, intelligent workspace. Built as a solo portfolio project with Laravel, Vue 3, Tailwind CSS, Chart.js, and MySQL.
+
+## 2. Problem Statement
+Most student planners and to-do apps are passive lists. When five subjects all assign work during midterm week, students waste mental energy trying to figure out what is truly urgent, which course is slipping, and which exam topics they are weakest on.
+
+## 3. Project Goal
+Build a complete, realistic, solo-achievable productivity platform that moves beyond basic CRUD by adding **transparent, rule-based academic analysis** — without over-engineering or relying on opaque machine learning models.
+
+## 4. Target Users
+- College and university students balancing 4–8 subjects per semester
+- Self-directed learners who want clear priority rankings and measurable study balance
+- Students preparing for quizzes, midterms, and capstone deadlines
+
+## 5. Main Features
+- Secure student authentication (register, login, logout, profile, password)
+- Subject management with course metadata and color tags
+- Task & deadline tracker with subtasks, progress sliders, search, filtering, and sorting
+- Reviewer organizer with confidence levels, tags, and validated file attachments
+- Study session tracker with live Focus Mode timer (Pomodoro & stopwatch)
+- Academic Timeline & Monthly Calendar views
+- Analytics dashboard with Chart.js visualizations and subtle achievement badges
+- In-app smart notifications center with unread tracking
+
+## 6. Smart Features
+1. **Task Risk Level** (`Overdue`, `Critical`, `Needs Attention`, `Safe`) with plain-English explanations
+2. **Study Load Analysis** — deterministic point-scoring algorithm ranking active tasks by urgency
+3. **Subject Health Score** (`0–100%`) synthesizing overdue load, progress, deadlines, study time, and weak topics
+4. **Weak Topic Detection** — surfaces low-confidence reviewer topics right ahead of assessments
+5. **Study Time Balance** — highlights most-studied and neglected subjects each week
+6. **Today's Study Plan Generator** — creates focused, time-boxed study blocks automatically
+7. **Academic Risk Meter** — weekly risk score (`Low Risk` → `Critical Week`) with recommendations
+
+## 7. Tech Stack
+- **Frontend:** Vue 3 (Composition API), Vite, Tailwind CSS v4, Pinia, Vue Router, Axios, Chart.js, Lucide Icons
+- **Backend:** Laravel 13, Laravel Sanctum, Eloquent ORM, Service Layer architecture
+- **Database:** MySQL (with SQLite support for automated feature testing)
+
+## 8. Database Design Summary
+- `users` — student accounts, program, active semester, weekly study goal
+- `subjects` — courses with difficulty, color tag, semester, instructor, schedule
+- `tasks` — deadlines with type, priority, difficulty, estimated hours, progress, status
+- `task_subtasks` — checklist steps belonging to a task
+- `reviewers` — study notes, JSON tags, confidence level, optional attachment metadata, last reviewed timestamp
+- `study_sessions` — duration in minutes, session date, focus rating, optional task/reviewer links
+- `notifications` — idempotent smart alerts with `dedupe_key` unique per user
+- `achievements` — milestone badges unlocked automatically per user
+
+Every academic table enforces strict `user_id` ownership so students can only view and modify their own records.
+
+## 9. UI/UX Design Direction
+- **Identity:** Editorial Academic Cockpit — warm paper canvas (`#F7F6F2`), deep slate-forest ink (`#14231F`), and deep teal-emerald brand accent (`#0F6E5C`).
+- **Typography:** `Bricolage Grotesque` display headings paired with `DM Sans` body copy and `JetBrains Mono` for subject codes, scores, and timers.
+- **Semantic Color System:** Green (safe/healthy/completed), Amber (needs attention/focus), Orange (high priority), Red (critical/overdue), Blue (normal info), Purple (reviewers/weak topics).
+- **Usability:** Responsive sidebar/drawer layout, clear empty states, shimmer loading skeletons, inline validation feedback, and confirmation dialogs before destructive actions.
+
+## 10. Development Process
+1. **MVP Phase:** Authentication, Subjects, Tasks, basic Dashboard, filtering, and notifications.
+2. **Smart Engine Phase:** Dedicated service classes (`TaskRiskService`, `SubjectHealthService`, `StudyLoadService`, `AcademicRiskService`).
+3. **Student Tools Phase:** Reviewers with Weak Topic Detection, Study Sessions with Balance Insights, Study Plan Generator, Timeline/Calendar, and Focus Mode.
+4. **Polish Phase:** Chart.js analytics, achievements, demo seed data, feature tests, and documentation.
+
+## 11. Challenges and Solutions
+- **Avoiding notification spam:** Solved by adding a per-user unique `dedupe_key` column so repeated dashboard loads update awareness without duplicating alerts.
+- **Keeping smart logic testable & clean:** Isolated all scoring formulas inside single-purpose `app/Services/` classes instead of bloating controllers or Vue components.
+- **Handling dynamic overdue status:** Tasks past their due date are computed consistently in `TaskRiskService` even before a manual status update occurs, ensuring risk scores and filters stay accurate.
+
+## 12. Screenshots
+*(Attach screenshots from your running deployment: Landing Page, Dashboard, Subject Health Details, Study Plan, Focus Mode, Analytics.)*
+
+## 13. Future Enhancements
+- Spaced-repetition reminders for weak reviewer topics
+- Exportable weekly PDF progress reports
+- Email / web-push deadline reminders
+- Interactive drag-and-drop calendar rescheduling
+
+## 14. Links
+- **GitHub Repository:** `https://github.com/<your-username>/StudyPilot`
+- **Live Demo:** `https://<your-deployment-url>`

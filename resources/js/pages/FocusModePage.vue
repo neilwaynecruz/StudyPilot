@@ -1,0 +1,496 @@
+<script setup>
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { Play, Pause, RotateCcw, CheckCircle2, Circle, Save } from 'lucide-vue-next';
+import api from '@/lib/api';
+import { useAppStore } from '@/stores/app';
+import { useAuthStore } from '@/stores/auth';
+import { todayIso } from '@/lib/format';
+import StatusBadge from '@/components/StatusBadge.vue';
+
+const route = useRoute();
+const router = useRouter();
+const app = useAppStore();
+const auth = useAuthStore();
+
+// Scope persisted timer state to the signed-in user so accounts never leak state
+const storageKey = computed(() => `studypilot_focus_timer_v1_${auth.user?.id || 'guest'}`);
+
+const subjects = ref([]);
+const tasks = ref([]);
+const reviewers = ref([]);
+
+const phase = ref('focus'); // focus | break | long_break | stopwatch
+const durations = ref({
+    focus: Number(route.query.minutes) || 25,
+    break: 5,
+    long_break: 15,
+});
+
+const remainingSeconds = ref(durations.value.focus * 60);
+const focusElapsedSeconds = ref(0);
+const phaseElapsedSeconds = ref(0);
+const running = ref(false);
+let startedAtMs = null;
+let accumulatedPhaseSeconds = 0;
+let accumulatedFocusSeconds = 0;
+let intervalId = null;
+let completionNotified = false;
+
+const selectedType = ref(route.query.reviewer_id ? 'reviewer' : 'task');
+const selectedTaskId = ref(route.query.task_id ? Number(route.query.task_id) : '');
+const selectedReviewerId = ref(route.query.reviewer_id ? Number(route.query.reviewer_id) : '');
+const notes = ref('');
+const focusRating = ref(4);
+const saving = ref(false);
+
+const activeTask = computed(() => tasks.value.find((t) => Number(t.id) === Number(selectedTaskId.value)) || null);
+const activeReviewer = computed(() => reviewers.value.find((r) => Number(r.id) === Number(selectedReviewerId.value)) || null);
+
+const isBreak = computed(() => phase.value === 'break' || phase.value === 'long_break');
+
+const targetSeconds = computed(() => {
+    if (phase.value === 'stopwatch') return 0;
+    return Math.max(1, Number(durations.value[phase.value]) || 25) * 60;
+});
+
+const displayTime = computed(() => {
+    const secs = phase.value === 'stopwatch' ? phaseElapsedSeconds.value : remainingSeconds.value;
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+});
+
+const resolvedSubjectId = computed(() => {
+    if (selectedType.value === 'task' && activeTask.value) return activeTask.value.subject_id;
+    if (selectedType.value === 'reviewer' && activeReviewer.value) return activeReviewer.value.subject_id;
+    return subjects.value[0]?.id || '';
+});
+
+function persistTimer() {
+    try {
+        localStorage.setItem(storageKey.value, JSON.stringify({
+            phase: phase.value,
+            durations: durations.value,
+            accumulatedPhaseSeconds,
+            accumulatedFocusSeconds,
+            startedAtMs: running.value ? startedAtMs : null,
+            running: running.value,
+            selectedType: selectedType.value,
+            selectedTaskId: selectedTaskId.value,
+            selectedReviewerId: selectedReviewerId.value,
+            notes: notes.value,
+        }));
+    } catch {
+        // storage unavailable
+    }
+}
+
+function syncFromClock() {
+    const live = running.value && startedAtMs ? Math.floor((Date.now() - startedAtMs) / 1000) : 0;
+    phaseElapsedSeconds.value = accumulatedPhaseSeconds + live;
+    // Break time is intentionally excluded from logged study seconds
+    focusElapsedSeconds.value = isBreak.value ? accumulatedFocusSeconds : accumulatedFocusSeconds + live;
+
+    if (phase.value !== 'stopwatch') {
+        const left = Math.max(0, targetSeconds.value - phaseElapsedSeconds.value);
+        remainingSeconds.value = left;
+        if (left === 0 && running.value) {
+            pauseTimer();
+            if (!completionNotified) {
+                completionNotified = true;
+                app.toast(isBreak.value ? 'Break complete. Ready to focus again.' : 'Focus block complete. Save your session below.');
+            }
+        }
+    }
+}
+
+function switchPhase(next) {
+    pauseTimer();
+    phase.value = next;
+    accumulatedPhaseSeconds = 0;
+    phaseElapsedSeconds.value = 0;
+    completionNotified = false;
+    if (next !== 'stopwatch') {
+        remainingSeconds.value = Math.max(1, Number(durations.value[next]) || 25) * 60;
+    }
+    persistTimer();
+}
+
+function updateDuration(key, raw) {
+    const clean = Math.min(180, Math.max(1, Number(raw) || 1));
+    durations.value[key] = clean;
+    if (phase.value === key && !running.value) {
+        accumulatedPhaseSeconds = 0;
+        phaseElapsedSeconds.value = 0;
+        remainingSeconds.value = clean * 60;
+    }
+    persistTimer();
+}
+
+function startTimer() {
+    if (running.value) return;
+    if (phase.value !== 'stopwatch' && remainingSeconds.value === 0) {
+        accumulatedPhaseSeconds = 0;
+        remainingSeconds.value = targetSeconds.value;
+    }
+    completionNotified = false;
+    running.value = true;
+    startedAtMs = Date.now();
+    persistTimer();
+    intervalId = setInterval(syncFromClock, 500);
+}
+
+function pauseTimer() {
+    if (running.value && startedAtMs) {
+        const delta = Math.floor((Date.now() - startedAtMs) / 1000);
+        accumulatedPhaseSeconds += delta;
+        if (!isBreak.value) {
+            accumulatedFocusSeconds += delta;
+        }
+    }
+    startedAtMs = null;
+    running.value = false;
+    if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+    }
+    syncFromClock();
+    persistTimer();
+}
+
+function resetTimer() {
+    if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+    }
+    running.value = false;
+    startedAtMs = null;
+    accumulatedPhaseSeconds = 0;
+    phaseElapsedSeconds.value = 0;
+    if (!isBreak.value) {
+        accumulatedFocusSeconds = 0;
+        focusElapsedSeconds.value = 0;
+    }
+    remainingSeconds.value = phase.value === 'stopwatch' ? 0 : targetSeconds.value;
+    completionNotified = false;
+    localStorage.removeItem(storageKey.value);
+}
+
+async function toggleSubtask(st) {
+    if (!activeTask.value) return;
+    try {
+        const { data } = await api.patch(`/tasks/${activeTask.value.id}/subtasks/${st.id}`, {
+            is_completed: !st.is_completed,
+        });
+        st.is_completed = data.data.is_completed;
+    } catch {
+        app.toast('Could not update subtask.', 'error');
+    }
+}
+
+async function finishAndSave() {
+    if (saving.value) return;
+    pauseTimer();
+    const subjectId = resolvedSubjectId.value;
+    if (!subjectId) {
+        app.toast('Add a subject before saving a session.', 'error');
+        return;
+    }
+    if (focusElapsedSeconds.value < 60 && (phase.value === 'stopwatch' || isBreak.value)) {
+        app.toast('Complete at least 1 minute of focus time before saving.', 'error');
+        return;
+    }
+    const mins = phase.value === 'focus' && focusElapsedSeconds.value === 0
+        ? durations.value.focus
+        : Math.max(1, Math.round(focusElapsedSeconds.value / 60));
+
+    saving.value = true;
+    try {
+        await api.post('/study-sessions', {
+            subject_id: subjectId,
+            task_id: selectedType.value === 'task' && activeTask.value ? activeTask.value.id : null,
+            reviewer_id: selectedType.value === 'reviewer' && activeReviewer.value ? activeReviewer.value.id : null,
+            duration_minutes: mins,
+            session_date: todayIso(),
+            focus_rating: focusRating.value,
+            notes: notes.value || null,
+        });
+        app.toast(`Saved ${mins}-minute study session.`);
+        notes.value = '';
+        accumulatedFocusSeconds = 0;
+        focusElapsedSeconds.value = 0;
+        resetTimer();
+        router.push('/study-sessions');
+    } catch {
+        app.toast('Could not save session.', 'error');
+    } finally {
+        saving.value = false;
+    }
+}
+
+function restoreTimer() {
+    try {
+        const raw = localStorage.getItem(storageKey.value);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (!saved) return false;
+        const incomingFocusQuery = Boolean(route.query.task_id || route.query.reviewer_id);
+        if (incomingFocusQuery && Number(route.query.task_id || 0) !== Number(saved.selectedTaskId || 0) && Number(route.query.reviewer_id || 0) !== Number(saved.selectedReviewerId || 0)) {
+            return false;
+        }
+        phase.value = saved.phase || 'focus';
+        if (saved.durations) durations.value = { ...durations.value, ...saved.durations };
+        accumulatedPhaseSeconds = Number(saved.accumulatedPhaseSeconds) || 0;
+        accumulatedFocusSeconds = Number(saved.accumulatedFocusSeconds) || 0;
+        selectedType.value = saved.selectedType || selectedType.value;
+        if (saved.selectedTaskId) selectedTaskId.value = saved.selectedTaskId;
+        if (saved.selectedReviewerId) selectedReviewerId.value = saved.selectedReviewerId;
+        notes.value = saved.notes || '';
+        if (saved.running && saved.startedAtMs) {
+            startedAtMs = Number(saved.startedAtMs);
+            running.value = true;
+            syncFromClock();
+            if (running.value && !intervalId) intervalId = setInterval(syncFromClock, 500);
+        } else {
+            syncFromClock();
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+onMounted(async () => {
+    // Restore synchronously before network requests so reload immediately shows saved state
+    restoreTimer();
+
+    try {
+        const [subData, tRes, rRes] = await Promise.all([
+            app.fetchSubjects(),
+            api.get('/tasks'),
+            api.get('/reviewers'),
+        ]);
+        subjects.value = subData;
+        tasks.value = tRes.data.data.filter((t) => t.status !== 'Completed');
+        reviewers.value = rRes.data.data;
+
+        if (!selectedTaskId.value && selectedType.value === 'task' && tasks.value.length) {
+            selectedTaskId.value = tasks.value[0].id;
+        }
+        if (!selectedReviewerId.value && selectedType.value === 'reviewer' && reviewers.value.length) {
+            selectedReviewerId.value = reviewers.value[0].id;
+        }
+    } catch {
+        app.toast('Failed to load focus items.', 'error');
+    }
+});
+
+onBeforeUnmount(() => {
+    if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+    }
+});
+</script>
+
+<template>
+    <div class="max-w-4xl mx-auto space-y-6">
+        <div class="flex items-baseline justify-between gap-4">
+            <div>
+                <h1 class="font-display text-2xl font-bold text-fg">Focus mode</h1>
+                <p class="text-sm text-fg-secondary mt-0.5">Quiet study timer tied directly to your coursework.</p>
+            </div>
+        </div>
+
+        <!-- Signature calm timer stage (PomodoroFocus-inspired) -->
+        <section class="panel px-6 py-10 sm:py-14 flex flex-col items-center text-center">
+            <div role="tablist" aria-label="Timer mode" class="inline-flex flex-wrap justify-center gap-1 rounded-full border border-line bg-canvas p-1">
+                <button
+                    v-for="tab in [
+                        { id: 'focus', label: 'Focus' },
+                        { id: 'break', label: 'Break' },
+                        { id: 'long_break', label: 'Long break' },
+                        { id: 'stopwatch', label: 'Stopwatch' },
+                    ]"
+                    :key="tab.id"
+                    type="button"
+                    role="tab"
+                    :aria-selected="phase === tab.id"
+                    @click="switchPhase(tab.id)"
+                    class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition"
+                    :class="phase === tab.id
+                        ? 'bg-accent text-accent-fg font-semibold'
+                        : 'text-fg-secondary hover:text-fg'"
+                >
+                    {{ tab.label }}
+                </button>
+            </div>
+
+            <div class="mt-6 text-xs text-fg-muted max-w-md truncate">
+                <template v-if="isBreak">Take a short breather — break time is not added to study hours.</template>
+                <template v-else-if="selectedType === 'task' && activeTask">
+                    <span class="font-mono">{{ activeTask.subject?.code }}</span> · {{ activeTask.title }}
+                </template>
+                <template v-else-if="selectedType === 'reviewer' && activeReviewer">
+                    <span class="font-mono">{{ activeReviewer.subject?.code }}</span> · {{ activeReviewer.topic }}
+                </template>
+                <template v-else>Select a task or reviewer below</template>
+            </div>
+
+            <div class="font-mono font-bold text-6xl sm:text-[88px] leading-none tracking-tight text-fg tabular-nums my-7 sm:my-9 select-none">
+                {{ displayTime }}
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button
+                    type="button"
+                    @click="running ? pauseTimer() : startTimer()"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-accent-fg font-semibold px-8 py-3 text-sm transition"
+                >
+                    <Pause v-if="running" class="w-4 h-4" aria-hidden="true" />
+                    <Play v-else class="w-4 h-4" aria-hidden="true" />
+                    {{ running ? 'Pause' : 'Start' }}
+                </button>
+                <button
+                    type="button"
+                    @click="resetTimer"
+                    class="inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface hover:bg-subtle text-fg font-medium px-6 py-3 text-sm transition"
+                >
+                    <RotateCcw class="w-4 h-4" aria-hidden="true" />
+                    Reset
+                </button>
+            </div>
+
+            <!-- Duration inputs (PomodoroFocus bottom controls) -->
+            <div class="mt-9 pt-6 border-t border-line w-full max-w-md grid grid-cols-3 gap-4 text-center">
+                <label class="space-y-1.5">
+                    <span class="block text-[11px] text-fg-muted">Focus</span>
+                    <div class="flex items-center justify-center gap-1.5">
+                        <input
+                            type="number"
+                            min="1"
+                            max="180"
+                            :value="durations.focus"
+                            @change="updateDuration('focus', $event.target.value)"
+                            class="w-16 text-center font-mono text-sm rounded-lg border border-line-strong bg-canvas py-1.5 text-fg"
+                        />
+                        <span class="text-xs text-fg-muted">min</span>
+                    </div>
+                </label>
+                <label class="space-y-1.5">
+                    <span class="block text-[11px] text-fg-muted">Break</span>
+                    <div class="flex items-center justify-center gap-1.5">
+                        <input
+                            type="number"
+                            min="1"
+                            max="60"
+                            :value="durations.break"
+                            @change="updateDuration('break', $event.target.value)"
+                            class="w-16 text-center font-mono text-sm rounded-lg border border-line-strong bg-canvas py-1.5 text-fg"
+                        />
+                        <span class="text-xs text-fg-muted">min</span>
+                    </div>
+                </label>
+                <label class="space-y-1.5">
+                    <span class="block text-[11px] text-fg-muted">Long break</span>
+                    <div class="flex items-center justify-center gap-1.5">
+                        <input
+                            type="number"
+                            min="1"
+                            max="90"
+                            :value="durations.long_break"
+                            @change="updateDuration('long_break', $event.target.value)"
+                            class="w-16 text-center font-mono text-sm rounded-lg border border-line-strong bg-canvas py-1.5 text-fg"
+                        />
+                        <span class="text-xs text-fg-muted">min</span>
+                    </div>
+                </label>
+            </div>
+
+            <p class="text-[11px] font-mono text-fg-muted mt-5">
+                Focus time logged this session: {{ Math.floor(focusElapsedSeconds / 60) }}m {{ focusElapsedSeconds % 60 }}s
+            </p>
+        </section>
+
+        <!-- Context & Session Save -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <section class="panel p-5 space-y-4">
+                <div class="flex rounded-lg bg-subtle p-1 text-xs font-medium">
+                    <button
+                        type="button"
+                        @click="selectedType = 'task'"
+                        class="flex-1 py-1.5 rounded-md transition"
+                        :class="selectedType === 'task' ? 'bg-surface text-fg shadow-xs font-semibold' : 'text-fg-secondary'"
+                    >
+                        Task
+                    </button>
+                    <button
+                        type="button"
+                        @click="selectedType = 'reviewer'"
+                        class="flex-1 py-1.5 rounded-md transition"
+                        :class="selectedType === 'reviewer' ? 'bg-surface text-fg shadow-xs font-semibold' : 'text-fg-secondary'"
+                    >
+                        Reviewer
+                    </button>
+                </div>
+
+                <div v-if="selectedType === 'task'">
+                    <label for="focus-task" class="block text-xs font-medium text-fg-secondary mb-1.5">Active task</label>
+                    <select id="focus-task" v-model="selectedTaskId" class="input-field">
+                        <option value="">Choose a task</option>
+                        <option v-for="t in tasks" :key="t.id" :value="t.id">{{ t.subject?.code }} — {{ t.title }}</option>
+                    </select>
+                    <div v-if="activeTask" class="mt-3 flex flex-wrap items-center gap-2">
+                        <StatusBadge :label="activeTask.risk_label" />
+                        <span class="text-xs text-fg-muted">{{ activeTask.progress }}% complete</span>
+                    </div>
+
+                    <ul v-if="activeTask?.subtasks?.length" class="mt-4 pt-3 border-t border-line space-y-2">
+                        <li v-for="st in activeTask.subtasks" :key="st.id">
+                            <button type="button" @click="toggleSubtask(st)" class="flex items-start gap-2.5 text-left text-xs w-full">
+                                <CheckCircle2 v-if="st.is_completed" class="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                                <Circle v-else class="w-4 h-4 text-fg-muted shrink-0 mt-0.5" aria-hidden="true" />
+                                <span :class="st.is_completed ? 'line-through text-fg-muted' : 'text-fg'">{{ st.title }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div v-else>
+                    <label for="focus-reviewer" class="block text-xs font-medium text-fg-secondary mb-1.5">Reviewer topic</label>
+                    <select id="focus-reviewer" v-model="selectedReviewerId" class="input-field">
+                        <option value="">Choose a reviewer</option>
+                        <option v-for="r in reviewers" :key="r.id" :value="r.id">{{ r.subject?.code }} — {{ r.topic }}</option>
+                    </select>
+                    <div v-if="activeReviewer" class="mt-3 rounded-lg bg-canvas border border-line p-3 text-xs text-fg-secondary whitespace-pre-line max-h-44 overflow-y-auto">
+                        {{ activeReviewer.content || 'No notes yet.' }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel p-5 flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                    <div>
+                        <label for="focus-notes" class="block text-xs font-medium text-fg-secondary mb-1.5">Session notes</label>
+                        <textarea id="focus-notes" v-model="notes" rows="3" placeholder="What did you cover or finish?" class="input-field" />
+                    </div>
+                    <div>
+                        <label for="focus-rating" class="block text-xs font-medium text-fg-secondary mb-1.5">Focus rating</label>
+                        <select id="focus-rating" v-model.number="focusRating" class="input-field">
+                            <option :value="5">5 — Deep focus</option>
+                            <option :value="4">4 — Good</option>
+                            <option :value="3">3 — Moderate</option>
+                            <option :value="2">2 — Distracted</option>
+                            <option :value="1">1 — Rough</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="button" :disabled="saving" @click="finishAndSave" class="btn-primary w-full !py-2.5">
+                    <Save class="w-4 h-4" aria-hidden="true" />
+                    {{ saving ? 'Saving...' : 'Save study session' }}
+                </button>
+            </section>
+        </div>
+    </div>
+</template>

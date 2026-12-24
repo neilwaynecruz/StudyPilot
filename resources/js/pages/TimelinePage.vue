@@ -1,0 +1,214 @@
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue';
+import { CalendarDays, List, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import api from '@/lib/api';
+import { useAppStore } from '@/stores/app';
+import { formatDate, formatRelativeDue, todayIso } from '@/lib/format';
+import StatusBadge from '@/components/StatusBadge.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
+
+const app = useAppStore();
+
+const items = ref([]);
+const subjects = ref([]);
+const loading = ref(true);
+const viewMode = ref('timeline');
+const subjectFilter = ref('');
+const hideCompleted = ref(true);
+const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+
+async function fetchTimeline() {
+    loading.value = true;
+    try {
+        const params = {};
+        if (subjectFilter.value) params.subject_id = subjectFilter.value;
+        if (hideCompleted.value) params.hide_completed = 1;
+        const { data } = await api.get('/timeline', { params });
+        items.value = data.items;
+    } catch {
+        app.toast('Failed to load calendar.', 'error');
+    } finally {
+        loading.value = false;
+    }
+}
+
+const groupedTimeline = computed(() => {
+    const groups = { Overdue: [], 'Today & tomorrow': [], 'Next 7 days': [], Later: [] };
+    for (const item of items.value) {
+        if (item.risk_label === 'Overdue') groups.Overdue.push(item);
+        else if (item.days_until_due !== null && item.days_until_due <= 1) groups['Today & tomorrow'].push(item);
+        else if (item.days_until_due !== null && item.days_until_due <= 7) groups['Next 7 days'].push(item);
+        else groups.Later.push(item);
+    }
+    return Object.entries(groups).filter(([, list]) => list.length > 0);
+});
+
+const monthLabel = computed(() =>
+    currentMonth.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+);
+
+const calendarDays = computed(() => {
+    const year = currentMonth.value.getFullYear();
+    const month = currentMonth.value.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = todayIso();
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        cells.push({
+            day: d,
+            iso,
+            isToday: iso === today,
+            tasks: items.value.filter((item) => item.due_date === iso),
+        });
+    }
+    return cells;
+});
+
+function shiftMonth(delta) {
+    currentMonth.value = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + delta, 1);
+}
+
+watch([subjectFilter, hideCompleted], fetchTimeline);
+
+onMounted(async () => {
+    try {
+        subjects.value = await app.fetchSubjects();
+    } catch {
+        // silent
+    }
+    await fetchTimeline();
+});
+</script>
+
+<template>
+    <div class="space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+                <h1 class="font-display text-2xl font-bold text-fg">Calendar</h1>
+                <p class="text-sm text-fg-secondary mt-0.5">Deadlines, quizzes, and exams grouped by urgency or month.</p>
+            </div>
+            <div class="inline-flex rounded-lg border border-line bg-surface p-0.5 self-start sm:self-auto" role="tablist" aria-label="View mode">
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="viewMode === 'timeline'"
+                    @click="viewMode = 'timeline'"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition"
+                    :class="viewMode === 'timeline' ? 'bg-subtle text-fg font-semibold' : 'text-fg-secondary hover:text-fg'"
+                >
+                    <List class="w-3.5 h-3.5" aria-hidden="true" /> Timeline
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="viewMode === 'calendar'"
+                    @click="viewMode = 'calendar'"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition"
+                    :class="viewMode === 'calendar' ? 'bg-subtle text-fg font-semibold' : 'text-fg-secondary hover:text-fg'"
+                >
+                    <CalendarDays class="w-3.5 h-3.5" aria-hidden="true" /> Month
+                </button>
+            </div>
+        </div>
+
+        <div class="panel p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <select v-model="subjectFilter" aria-label="Filter by subject" class="input-field max-w-xs">
+                <option value="">All subjects</option>
+                <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
+            </select>
+            <label class="inline-flex items-center gap-2 text-sm text-fg-secondary cursor-pointer">
+                <input v-model="hideCompleted" type="checkbox" class="rounded accent-[var(--brand-accent)] w-4 h-4" />
+                Hide completed
+            </label>
+        </div>
+
+        <LoadingSkeleton v-if="loading" :rows="2" />
+
+        <template v-else-if="viewMode === 'timeline'">
+            <EmptyState v-if="groupedTimeline.length === 0" :icon="CalendarDays" title="No upcoming deadlines" description="Add tasks to map them on your timeline." />
+            <div v-else class="space-y-6">
+                <section v-for="[group, list] in groupedTimeline" :key="group">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span
+                            class="w-2 h-2 rounded-full"
+                            :style="{ backgroundColor: group === 'Overdue' ? 'var(--tone-danger-fg)' : group === 'Today & tomorrow' ? 'var(--tone-orange-fg)' : group === 'Next 7 days' ? 'var(--tone-warn-fg)' : 'var(--brand-accent)' }"
+                            aria-hidden="true"
+                        />
+                        <h2 class="font-display font-semibold text-sm text-fg">{{ group }}</h2>
+                        <span class="font-mono text-xs text-fg-muted">{{ list.length }}</span>
+                    </div>
+                    <div class="panel overflow-hidden">
+                        <ul class="divide-y divide-line">
+                            <li v-for="item in list" :key="item.id">
+                                <router-link :to="`/tasks/${item.id}`" class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-subtle/40 transition">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span v-if="item.subject" class="font-mono text-[11px] text-fg-secondary">{{ item.subject.code }}</span>
+                                            <span class="text-sm font-semibold text-fg truncate">{{ item.title }}</span>
+                                            <StatusBadge kind="neutral" :label="item.task_type" />
+                                            <StatusBadge :label="item.status === 'Completed' ? 'Completed' : item.risk_label" />
+                                        </div>
+                                        <p class="text-xs text-fg-muted mt-0.5">{{ item.risk_reason }}</p>
+                                    </div>
+                                    <div class="text-left sm:text-right shrink-0">
+                                        <div class="font-mono text-xs font-medium text-fg">{{ formatDate(item.due_date) }}</div>
+                                        <div class="text-[11px] text-fg-muted">{{ formatRelativeDue(item.days_until_due) }} · {{ item.progress }}%</div>
+                                    </div>
+                                </router-link>
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+        </template>
+
+        <section v-else class="panel overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-line flex items-center justify-between">
+                <button type="button" @click="shiftMonth(-1)" class="p-1.5 rounded-lg text-fg-secondary hover:bg-subtle hover:text-fg" aria-label="Previous month">
+                    <ChevronLeft class="w-4 h-4" aria-hidden="true" />
+                </button>
+                <h2 class="font-display font-semibold text-base text-fg">{{ monthLabel }}</h2>
+                <button type="button" @click="shiftMonth(1)" class="p-1.5 rounded-lg text-fg-secondary hover:bg-subtle hover:text-fg" aria-label="Next month">
+                    <ChevronRight class="w-4 h-4" aria-hidden="true" />
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <div class="min-w-[640px]">
+                    <div class="grid grid-cols-7 bg-canvas border-b border-line text-center text-[11px] font-medium text-fg-muted py-2">
+                        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                    </div>
+                    <div class="grid grid-cols-7 divide-x divide-y divide-line">
+                        <div
+                            v-for="(cell, idx) in calendarDays"
+                            :key="idx"
+                            class="min-h-[92px] p-1.5"
+                            :class="cell ? (cell.isToday ? 'bg-accent-soft/40' : 'bg-surface') : 'bg-canvas/50'"
+                        >
+                            <template v-if="cell">
+                                <div class="text-[11px] font-mono font-semibold mb-1 px-1" :class="cell.isToday ? 'text-accent' : 'text-fg-muted'">
+                                    {{ cell.day }}
+                                </div>
+                                <div class="space-y-1">
+                                    <router-link
+                                        v-for="t in cell.tasks"
+                                        :key="t.id"
+                                        :to="`/tasks/${t.id}`"
+                                        class="block rounded px-1.5 py-0.5 text-[10.5px] font-medium text-white truncate hover:opacity-90"
+                                        :style="{ backgroundColor: t.risk_label === 'Overdue' || t.risk_label === 'Critical' ? '#B9382C' : (t.subject?.color || '#176A58') }"
+                                        :title="t.title"
+                                    >
+                                        {{ t.title }}
+                                    </router-link>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</template>

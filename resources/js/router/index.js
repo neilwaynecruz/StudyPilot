@@ -1,0 +1,74 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+
+const LandingPage = () => import('@/pages/LandingPage.vue');
+const LoginPage = () => import('@/pages/LoginPage.vue');
+const RegisterPage = () => import('@/pages/RegisterPage.vue');
+const AppLayout = () => import('@/components/AppLayout.vue');
+const DashboardPage = () => import('@/pages/DashboardPage.vue');
+const SubjectsPage = () => import('@/pages/SubjectsPage.vue');
+const SubjectDetailPage = () => import('@/pages/SubjectDetailPage.vue');
+const TasksPage = () => import('@/pages/TasksPage.vue');
+const TaskDetailPage = () => import('@/pages/TaskDetailPage.vue');
+const ReviewersPage = () => import('@/pages/ReviewersPage.vue');
+const StudySessionsPage = () => import('@/pages/StudySessionsPage.vue');
+const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
+const TimelinePage = () => import('@/pages/TimelinePage.vue');
+const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
+const FocusModePage = () => import('@/pages/FocusModePage.vue');
+const SettingsPage = () => import('@/pages/SettingsPage.vue');
+
+const routes = [
+    { path: '/', name: 'landing', component: LandingPage, meta: { public: true } },
+    { path: '/login', name: 'login', component: LoginPage, meta: { guestOnly: true } },
+    { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
+    {
+        path: '/',
+        component: AppLayout,
+        meta: { requiresAuth: true },
+        children: [
+            { path: 'dashboard', name: 'dashboard', component: DashboardPage },
+            { path: 'subjects', name: 'subjects', component: SubjectsPage },
+            { path: 'subjects/:id', name: 'subject-detail', component: SubjectDetailPage },
+            { path: 'tasks', name: 'tasks', component: TasksPage },
+            { path: 'tasks/:id', name: 'task-detail', component: TaskDetailPage },
+            { path: 'reviewers', name: 'reviewers', component: ReviewersPage },
+            { path: 'study-sessions', name: 'study-sessions', component: StudySessionsPage },
+            { path: 'study-plan', name: 'study-plan', component: StudyPlanPage },
+            { path: 'timeline', name: 'timeline', component: TimelinePage },
+            { path: 'analytics', name: 'analytics', component: AnalyticsPage },
+            { path: 'focus', name: 'focus', component: FocusModePage },
+            { path: 'settings', name: 'settings', component: SettingsPage },
+        ],
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+];
+
+const router = createRouter({
+    history: createWebHistory(),
+    routes,
+    scrollBehavior() {
+        return { top: 0 };
+    },
+});
+
+router.beforeEach(async (to) => {
+    const auth = useAuthStore();
+    if (!auth.initialized && auth.token) {
+        await auth.fetchUser();
+    } else if (!auth.initialized) {
+        auth.initialized = true;
+    }
+
+    if (to.meta.requiresAuth && !auth.isAuthenticated) {
+        return { name: 'login', query: { redirect: to.fullPath } };
+    }
+
+    if (to.meta.guestOnly && auth.isAuthenticated) {
+        return { name: 'dashboard' };
+    }
+
+    return true;
+});
+
+export default router;

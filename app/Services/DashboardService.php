@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+
+final class DashboardService
+{
+    public function __construct(
+        private readonly TaskRiskService $taskRiskService,
+        private readonly SubjectHealthService $subjectHealthService,
+        private readonly StudyLoadService $studyLoadService,
+        private readonly AcademicRiskService $academicRiskService,
+        private readonly StudyPlanService $studyPlanService,
+        private readonly NotificationService $notificationService,
+    ) {}
+
+    /**
+     * Compose the full Dashboard command center payload.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildForUser(User $user): array
+    {
+        $today = CarbonImmutable::today();
+        $weekStart = $today->startOfWeek();
+
+        // Load subjects graph once and reuse across dashboard, notifications, risk, and study plan
+        $subjects = $user->subjects()->with(['tasks.subject', 'reviewers.subject', 'studySessions'])->get();
+        $this->notificationService->syncForUser($user, $subjects);
+        $allTasks = $subjects->flatMap->tasks;
+        $activeTasks = $allTasks->where('status', '!=', 'Completed');
+        $completedTasks = $allTasks->where('status', 'Completed');
+
+        $overdueCount = $activeTasks->filter(fn ($t) => ($this->taskRiskService->daysUntilDue($t) ?? 1) < 0)->count();
+        $inProgressCount = $activeTasks->where('status', 'In Progress')->count();
+        $pendingOnlyCount = $activeTasks->count() - $overdueCount - $inProgressCount;
+
+        $totalTasks = $allTasks->count();
+        $completionRate = $totalTasks > 0 ? (int) round(($completedTasks->count() / $totalTasks) * 100) : 0;
+
+        $allSessions = $subjects->flatMap->studySessions;
+        $studyMinutesWeek = (int) $allSessions
+            ->filter(fn ($s) => $s->session_date && $s->session_date->toDateString() >= $weekStart->toDateString())
+            ->sum('duration_minutes');
+
+        // Build 7-day weekly study chart (Mon-Sun)
+        $weeklyStudy = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $weekStart->addDays($i);
+            $dayStr = $day->toDateString();
+            $mins = (int) $allSessions
+                ->filter(fn ($s) => $s->session_date && $s->session_date->toDateString() === $dayStr)
+                ->sum('duration_minutes');
+
+            $weeklyStudy[] = [
+                'date' => $dayStr,
+                'label' => $day->format('D'),
+                'minutes' => $mins,
+                'hours' => round($mins / 60, 2),
+            ];
+        }
+
+        $subjectHealth = $this->subjectHealthService->evaluateAll($subjects);
+        $atRiskSubject = $subjectHealth->first(fn ($s) => $s['health']['label'] === 'At Risk')
+            ?? $subjectHealth->first(fn ($s) => $s['health']['label'] === 'Needs Focus');
+
+        $rankedPriorities = $this->studyLoadService->rankTasks($activeTasks)->take(5)->values();
+
+        $upcomingDeadlines = $activeTasks
+            ->filter(function ($t): bool {
+                $days = $this->taskRiskService->daysUntilDue($t);
+
+                return $days !== null && $days >= -3 && $days <= 14;
+            })
+            ->sortBy('due_date')
+            ->take(6)
+            ->map(function ($task): array {
+                $risk = $this->taskRiskService->evaluate($task);
+
+                return [
+                    'id' => $task->id,
+                    'title' => $task->title,
+                    'task_type' => $task->task_type,
+                    'due_date' => $task->due_date?->toDateString(),
+                    'progress' => (int) $task->progress,
+                    'priority' => $task->priority,
+                    'status' => $task->status,
+                    'risk_label' => $risk['risk_label'],
+                    'days_until_due' => $risk['days_until_due'],
+                    'subject' => $task->subject ? [
+                        'id' => $task->subject->id,
+                        'name' => $task->subject->name,
+                        'code' => $task->subject->code,
+                        'color' => $task->subject->color,
+                    ] : null,
+                ];
+            })
+            ->values();
+
+        $recentNotifications = $user->appNotifications()
+            ->latest()
+            ->take(6)
+            ->get()
+            ->map(fn ($n) => [
+                'id' => $n->id,
+                'title' => $n->title,
+                'message' => $n->message,
+                'type' => $n->type,
+                'action_url' => $n->action_url,
+                'is_read' => (bool) $n->is_read,
+                'created_at' => $n->created_at?->toIso8601String(),
+            ])
+            ->values();
+
+        $weakTopicsCount = $subjects->flatMap->reviewers->filter(fn ($r) => $r->isWeak())->count();
+        $academicRisk = $this->academicRiskService->evaluateForUser($user, $subjects);
+        $studyPlan = $this->studyPlanService->generateForUser($user, $subjects);
+
+        return [
+            'overview' => [
+                'total_subjects' => $subjects->count(),
+                'total_tasks' => $totalTasks,
+                'pending_tasks' => $activeTasks->count(),
+                'completed_tasks' => $completedTasks->count(),
+                'overdue_tasks' => $overdueCount,
+                'upcoming_deadlines_count' => $upcomingDeadlines->count(),
+                'study_hours_this_week' => round($studyMinutesWeek / 60, 1),
+                'study_minutes_this_week' => $studyMinutesWeek,
+                'weekly_study_goal_hours' => (int) $user->weekly_study_goal_hours,
+                'completion_rate' => $completionRate,
+                'weak_topics_count' => $weakTopicsCount,
+                'subject_at_risk' => $atRiskSubject,
+            ],
+            'academic_risk' => $academicRisk,
+            'today_priorities' => $rankedPriorities,
+            'upcoming_deadlines' => $upcomingDeadlines,
+            'subject_health' => $subjectHealth,
+            'charts' => [
+                'weekly_study' => $weeklyStudy,
+                'task_status' => [
+                    'Pending' => max(0, $pendingOnlyCount),
+                    'In Progress' => $inProgressCount,
+                    'Completed' => $completedTasks->count(),
+                    'Overdue' => $overdueCount,
+                ],
+            ],
+            'study_plan_preview' => [
+                'total_minutes' => $studyPlan['total_minutes'],
+                'blocks' => array_slice($studyPlan['blocks'], 0, 4),
+            ],
+            'recent_notifications' => $recentNotifications,
+            'unread_notifications_count' => $user->appNotifications()->where('is_read', false)->count(),
+        ];
+    }
+}
