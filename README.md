@@ -24,9 +24,11 @@ Students juggle assignments, quizzes, exams, projects, reviewers, and study hour
 - **Reviewer Organizer** — Subject-linked study notes, tags, 4-level confidence rating, mark-as-reviewed tracking, validated file attachments, and **Weak Topic Detection**.
 - **Study Session Tracker** — Manual logging & live Focus Mode timer integration with **Study Time Balance** insights.
 - **Today's Study Plan Generator** — Automatically builds ordered study blocks combining top priority tasks, weak topics, and upcoming deadlines.
-- **Calendar & Deadline Timeline** — Toggle between risk-grouped Timeline and Monthly Calendar views.
-- **Analytics & Achievements** — 6-week study trends, overdue trends, tasks by subject, hours per subject, health scores, and subtle milestone badges.
-- **Distraction-Free Focus Mode** — Pomodoro countdown & stopwatch tied to any task or reviewer with live subtask checklist and auto-save.
+- **Calendar & Deadline Timeline** — Toggle between risk-grouped Timeline and Monthly Calendar views (with scheduled study block overlay).
+- **Analytics & Achievements** — 6-week study trends, overdue trends, tasks by subject, hours per subject, health scores, planning execution, recall & retention metrics, and subtle milestone badges.
+- **Distraction-Free Focus Mode** — Pomodoro countdown & stopwatch tied to any task, reviewer, or scheduled study block with live subtask checklist and refresh recovery.
+- **Flashcards, Active Recall & Spaced Repetition (Phase 6B)** — Subject-scoped decks, reviewer-linked cards, calm active recall practice (`scheduled`, `free`, and `exam` modes), deterministic `interval-v1` scheduling with idempotency & optimistic concurrency, and self-rated retention analytics.
+- **Exam Preparation Workspace (Phase 6B)** — Topic coverage checklists linked 1:1 to authoritative `Exam` tasks, linked reviewers/decks, due backlog tracking, and remaining available prep time before the deadline.
 
 ---
 

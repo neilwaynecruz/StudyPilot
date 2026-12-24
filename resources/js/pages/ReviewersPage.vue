@@ -303,6 +303,9 @@ onMounted(async () => {
                         <button type="button" @click="markReviewed(r)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-accent-soft text-accent font-medium hover:opacity-90 transition">
                             <CheckCircle2 class="w-3.5 h-3.5" aria-hidden="true" /> Mark reviewed
                         </button>
+                        <router-link :to="`/flashcards?create_from_reviewer=${r.id}`" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-line text-fg-secondary hover:text-fg hover:bg-subtle transition" :aria-label="`Create flashcard from ${r.topic}`">
+                            + Card
+                        </router-link>
                         <router-link :to="`/focus?reviewer_id=${r.id}`" class="p-1.5 rounded-md border border-line text-fg-secondary hover:text-accent hover:bg-subtle" :aria-label="`Study ${r.topic} in Focus Mode`">
                             <Timer class="w-3.5 h-3.5" aria-hidden="true" />
                         </router-link>

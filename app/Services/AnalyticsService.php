@@ -12,6 +12,7 @@ final class AnalyticsService
         private readonly AcademicRiskService $academicRiskService,
         private readonly TaskRiskService $taskRiskService,
         private readonly AchievementService $achievementService,
+        private readonly LearningAnalyticsService $learningAnalyticsService,
     ) {}
 
     /**
@@ -130,6 +131,7 @@ final class AnalyticsService
             'weekly_trend' => $weeklyTrend,
             'tasks_by_subject' => $tasksBySubject,
             'subject_health' => $subjectHealth,
+            'learning' => $this->learningAnalyticsService->buildForUser($user),
             'achievements' => $achievements,
         ];
     }

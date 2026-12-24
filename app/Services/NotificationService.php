@@ -13,6 +13,7 @@ final class NotificationService
         private readonly TaskRiskService $taskRiskService,
         private readonly SubjectHealthService $subjectHealthService,
         private readonly AchievementService $achievementService,
+        private readonly ReviewQueueService $reviewQueueService,
     ) {}
 
     /**
@@ -114,6 +115,42 @@ final class NotificationService
                 'weak_topic',
                 '/reviewers?weak=1'
             );
+        }
+
+        // 4b. Grouped flashcard review reminder (auto-resolved when zero due)
+        $queue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
+        $dueReviewTotal = (int) ($queue['counts']['overdue'] + $queue['counts']['due_learning'] + $queue['counts']['due_review']);
+        if ($dueReviewTotal > 0) {
+            $this->upsert(
+                $user,
+                "flashcards-due-{$todayStr}",
+                $dueReviewTotal === 1 ? '1 flashcard due for review' : "{$dueReviewTotal} flashcards due for review",
+                $queue['counts']['overdue'] > 0
+                    ? "{$queue['counts']['overdue']} overdue review(s) waiting in your active recall queue."
+                    : 'Keep intervals fresh with a quick active recall session today.',
+                'study_suggestion',
+                '/flashcards/practice'
+            );
+        } else {
+            $user->appNotifications()
+                ->where('is_read', false)
+                ->where('dedupe_key', 'like', 'flashcards-due-%')
+                ->update(['is_read' => true]);
+        }
+
+        // 4c. Upcoming exam preparation reminder (<= 7 days)
+        foreach ($activeTasks->where('task_type', 'Exam') as $examTask) {
+            $days = $this->taskRiskService->daysUntilDue($examTask);
+            if ($days !== null && $days >= 0 && $days <= 7) {
+                $this->upsert(
+                    $user,
+                    "exam-prep-{$examTask->id}-{$weekStart}",
+                    "Exam prep: {$examTask->title}",
+                    $days === 0 ? 'Exam is today — run a quick coverage check.' : "Exam is in {$days} day(s). Review linked topics and due flashcards.",
+                    'deadline_reminder',
+                    "/exam-prep?task_id={$examTask->id}"
+                );
+            }
         }
 
         // 5. Achievements sync & notification

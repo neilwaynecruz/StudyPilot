@@ -3,8 +3,11 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ExamPrepController;
+use App\Http\Controllers\Api\FlashcardController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlannerController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ReviewerController;
 use App\Http\Controllers\Api\StudySessionController;
 use App\Http\Controllers\Api\SubjectController;
@@ -70,6 +73,39 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/reviewers/{reviewer}/mark-reviewed', [ReviewerController::class, 'markReviewed']);
     Route::get('/reviewers/{reviewer}/attachment', [ReviewerController::class, 'downloadAttachment']);
     Route::apiResource('reviewers', ReviewerController::class);
+
+    // Flashcards, active recall & spaced repetition (Phase 6B)
+    Route::post('/flashcard-decks/{deck}/archive', [FlashcardController::class, 'archiveDeck']);
+    Route::post('/flashcard-decks/{deck}/restore', [FlashcardController::class, 'restoreDeck']);
+    Route::get('/flashcard-decks', [FlashcardController::class, 'indexDecks']);
+    Route::post('/flashcard-decks', [FlashcardController::class, 'storeDeck']);
+    Route::get('/flashcard-decks/{deck}', [FlashcardController::class, 'showDeck']);
+    Route::put('/flashcard-decks/{deck}', [FlashcardController::class, 'updateDeck']);
+    Route::delete('/flashcard-decks/{deck}', [FlashcardController::class, 'destroyDeck']);
+
+    Route::post('/flashcards/{card}/duplicate', [FlashcardController::class, 'duplicateCard']);
+    Route::post('/flashcards/{card}/archive', [FlashcardController::class, 'archiveCard']);
+    Route::post('/flashcards/{card}/restore', [FlashcardController::class, 'restoreCard']);
+    Route::get('/flashcards', [FlashcardController::class, 'indexCards']);
+    Route::post('/flashcards', [FlashcardController::class, 'storeCard']);
+    Route::put('/flashcards/{card}', [FlashcardController::class, 'updateCard']);
+    Route::delete('/flashcards/{card}', [FlashcardController::class, 'destroyCard']);
+
+    Route::get('/reviews/queue', [ReviewController::class, 'queue']);
+    Route::get('/reviews/analytics', [ReviewController::class, 'analytics']);
+    Route::get('/reviews/sessions/active', [ReviewController::class, 'activeSession']);
+    Route::post('/reviews/sessions', [ReviewController::class, 'startSession'])->middleware('throttle:30,1');
+    Route::get('/reviews/sessions/{session}', [ReviewController::class, 'showSession']);
+    Route::post('/reviews/sessions/{session}/submit', [ReviewController::class, 'submit'])->middleware('throttle:120,1');
+    Route::post('/reviews/sessions/{session}/complete', [ReviewController::class, 'complete']);
+
+    // Exam preparation workspace (Phase 6B)
+    Route::get('/exam-preparations', [ExamPrepController::class, 'index']);
+    Route::post('/exam-preparations/for-task/{task}', [ExamPrepController::class, 'ensureForTask']);
+    Route::put('/exam-preparations/{prep}', [ExamPrepController::class, 'update']);
+    Route::post('/exam-preparations/{prep}/topics', [ExamPrepController::class, 'storeTopic']);
+    Route::put('/exam-preparations/{prep}/topics/{topic}', [ExamPrepController::class, 'updateTopic']);
+    Route::delete('/exam-preparations/{prep}/topics/{topic}', [ExamPrepController::class, 'destroyTopic']);
 
     // Study sessions
     Route::apiResource('study-sessions', StudySessionController::class)->except(['show']);

@@ -57,6 +57,11 @@ class Subject extends Model
         return $this->hasMany(StudyBlock::class);
     }
 
+    public function flashcardDecks(): HasMany
+    {
+        return $this->hasMany(FlashcardDeck::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('archived_at');

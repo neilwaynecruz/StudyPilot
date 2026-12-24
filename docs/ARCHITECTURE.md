@@ -2,11 +2,11 @@
 
 ## 1. High-Level Architecture
 Single-repository **Laravel 13 API + Vue 3 SPA**:
-- **Backend:** 62 REST API routes under `/api/*` (`routes/api.php`), Sanctum personal access token auth (7-day expiry, revoked on logout and other tokens revoked on password change), controllers in `app/Http/Controllers/Api/`, domain & planning logic in `app/Services/`.
+- **Backend:** 89 REST API routes under `/api/*` (`routes/api.php`), Sanctum personal access token auth (7-day expiry, revoked on logout and other tokens revoked on password change), controllers in `app/Http/Controllers/Api/`, domain & learning logic in `app/Services/`.
 - **Frontend:** Vue 3 (`<script setup>`, Composition API), Pinia (`auth` & `app` stores), Vue Router 4 with **route-level lazy loading**, Axios interceptor (`Authorization: Bearer`), Tailwind CSS v4 (`@theme inline` + Light/Dark semantic tokens in `resources/css/app.css`), Chart.js via `vue-chartjs`.
 - **SPA Hosting:** `routes/web.php` serves `resources/views/app.blade.php` (with pre-paint theme script) for all non-`/api`, non-`/up` routes.
 
-## 2. Database Schema & Relationships (MySQL 8.4 — 14 Migrations)
+## 2. Database Schema & Relationships (MySQL 8.4 — 16 Migrations)
 Core tables:
 - `users` 1:N `subjects`, `tasks`, `reviewers`, `study_sessions`, `notifications`, `achievements`, `personal_access_tokens`
 - `subjects` (`archived_at` nullable, indexed `(user_id, archived_at)`) 1:N `tasks`, `reviewers`, `study_sessions`, `study_blocks`
@@ -23,7 +23,13 @@ Phase 6A planning tables:
 - `study_blocks` — scheduled/completed/missed/cancelled study blocks with `is_locked`, `reason`, `completed_at`
 - `study_sessions.study_block_id` — optional nullable FK (`nullOnDelete`) linking Focus sessions to planned blocks
 
-See [PLANNING_ARCHITECTURE.md](PLANNING_ARCHITECTURE.md) for planning details.
+Phase 6B learning tables:
+- `flashcard_decks`, `flashcards` — subject-scoped decks & cards with optimistic `version`, `state`, `due_at`, `archived_at`
+- `flashcard_review_sessions`, `flashcard_reviews` — append-only review log with unique `(user_id, idempotency_key)` & `is_scheduled`
+- `exam_preparations`, `exam_topics`, `exam_preparation_flashcards` — 1:1 with `Exam` tasks (reusing authoritative `due_date`)
+- `study_preferences` extended with `daily_new_cards_limit`, `daily_review_limit`, `estimated_minutes_per_card`
+
+See [PLANNING_ARCHITECTURE.md](PLANNING_ARCHITECTURE.md) and [LEARNING_ARCHITECTURE.md](LEARNING_ARCHITECTURE.md) for details.
 
 ## 3. Request & Data Flow
 1. Vue page dispatches Axios call via `resources/js/lib/api.js` (attaches Bearer token; clears session & redirects to `/login` on `401`).

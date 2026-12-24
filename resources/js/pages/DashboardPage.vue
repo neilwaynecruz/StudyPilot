@@ -293,6 +293,25 @@ onMounted(load);
                         <template v-else>No blocks scheduled today</template>
                     </span>
                 </div>
+
+                <!-- Concise active recall & exam prep strip -->
+                <div v-if="data.learning" class="mt-2.5 pt-2.5 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-secondary">
+                        <span>
+                            <strong class="text-fg font-mono">{{ data.learning.due_today }}</strong> flashcard{{ data.learning.due_today === 1 ? '' : 's' }} in daily queue
+                        </span>
+                        <span v-if="data.learning.overdue_reviews > 0" class="text-[var(--tone-danger-fg)] font-medium">
+                            {{ data.learning.overdue_reviews }} overdue
+                        </span>
+                        <span v-if="data.learning.upcoming_exams_count > 0" class="text-fg-muted">
+                            · {{ data.learning.upcoming_exams_count }} upcoming exam{{ data.learning.upcoming_exams_count === 1 ? '' : 's' }}
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <router-link v-if="data.learning.upcoming_exams_count > 0" to="/exam-prep" class="text-fg-secondary hover:text-fg font-medium">Exam prep</router-link>
+                        <router-link to="/flashcards/practice" class="text-accent hover:underline font-medium">Start recall</router-link>
+                    </div>
+                </div>
             </section>
 
             <!-- Priority Task Queue (tududi-inspired flat list) + Subject Health -->

@@ -55,6 +55,9 @@ class AvailabilityController extends Controller
                 'break_minutes' => $prefs->break_minutes,
                 'max_daily_study_minutes' => $prefs->max_daily_study_minutes,
                 'flexibility_reserve_percent' => $prefs->flexibility_reserve_percent,
+                'daily_new_cards_limit' => $prefs->daily_new_cards_limit,
+                'daily_review_limit' => $prefs->daily_review_limit,
+                'estimated_minutes_per_card' => $prefs->estimated_minutes_per_card,
             ],
         ]);
     }
@@ -160,6 +163,9 @@ class AvailabilityController extends Controller
             'break_minutes' => ['required', 'integer', 'min:0', 'max:60'],
             'max_daily_study_minutes' => ['required', 'integer', 'min:30', 'max:720'],
             'flexibility_reserve_percent' => ['required', 'integer', 'min:0', 'max:50'],
+            'daily_new_cards_limit' => ['sometimes', 'integer', 'min:0', 'max:200'],
+            'daily_review_limit' => ['sometimes', 'integer', 'min:5', 'max:500'],
+            'estimated_minutes_per_card' => ['sometimes', 'integer', 'min:1', 'max:15'],
         ]);
 
         $prefs = $service->preferencesFor($request->user());

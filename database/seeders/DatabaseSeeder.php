@@ -2,6 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\ExamPreparation;
+use App\Models\Flashcard;
+use App\Models\FlashcardDeck;
+use App\Models\FlashcardReview;
+use App\Models\FlashcardReviewSession;
 use App\Models\Reviewer;
 use App\Models\StudySession;
 use App\Models\Subject;
@@ -44,6 +49,10 @@ class DatabaseSeeder extends Seeder
                 'start_time' => '10:00:00',
                 'end_time' => '13:00:00',
             ]);
+        }
+
+        if ($student->flashcardDecks()->doesntExist() && $student->subjects()->exists()) {
+            $this->seedLearningDemoData($student, $today);
         }
 
         if ($student->subjects()->exists()) {
@@ -457,7 +466,124 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
+        // Seed Phase 6B learning fixtures
+        $this->seedLearningDemoData($student, $today);
+
         // Generate smart notifications and achievements immediately
         app(NotificationService::class)->syncForUser($student);
+    }
+
+    private function seedLearningDemoData(User $student, CarbonImmutable $today): void
+    {
+        $subjectsByCode = $student->subjects()->get()->keyBy('code');
+        $reviewersByTopic = $student->reviewers()->get()->keyBy('topic');
+        if ($subjectsByCode->isEmpty()) {
+            return;
+        }
+
+        $deckSpecs = [
+            ['IT 301', 'Database Normalization & SQL', 'Core normalization rules, keys, and indexing flashcards.'],
+            ['IT 304', 'VLSM & OSI Networking', 'Subnetting math, OSI layers, and transport protocols.'],
+            ['IT 310', 'CIA Triad & Cryptography', 'Midterm security governance and cryptography recall cards.'],
+        ];
+
+        $decks = [];
+        foreach ($deckSpecs as [$code, $name, $desc]) {
+            if (! isset($subjectsByCode[$code])) {
+                continue;
+            }
+            $decks[$code] = FlashcardDeck::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjectsByCode[$code]->id,
+                'name' => $name,
+                'description' => $desc,
+            ]);
+        }
+
+        $cardRows = [
+            ['IT 301', 'Normalization', 'What condition must a table satisfy to be in 2NF?', 'It must be in 1NF and have no partial dependencies on a composite primary key.', 'Think about composite keys.', 'review', 7, 1, 2, 0, $today->addDays(2)],
+            ['IT 301', 'Normalization', 'What distinguishes 3NF from 2NF?', 'No non-key attribute depends transitively on the primary key.', null, 'review', 3, 0, 1, 0, $today->subDay()],
+            ['IT 301', 'SQL Indexing', 'When can a composite B-tree index on (a, b) be used for lookup?', 'When the query filters on column a alone, or both a and b (leftmost prefix rule).', 'Leftmost prefix.', 'new', 0, 0, 0, 0, null],
+            ['IT 304', 'IPv4 Subnetting', 'How many usable host addresses exist in a /26 subnet?', '62 usable hosts (2^6 - 2 = 64 - 2).', 'Subtract network and broadcast.', 'relearning', 0, 0, 4, 2, $today->subHour()],
+            ['IT 304', 'IPv4 Subnetting', 'What is the subnet mask for CIDR /28?', '255.255.255.240', null, 'review', 1, 0, 2, 1, $today->subDays(2)],
+            ['IT 304', 'OSI Model', 'Which OSI layer handles logical addressing and routing?', 'Layer 3 — Network Layer (e.g., IPv4, IPv6).', null, 'learning', 0, 1, 1, 0, $today->subMinutes(5)],
+            ['IT 310', 'CIA Triad', 'What are the three pillars of the CIA Triad?', 'Confidentiality, Integrity, and Availability.', null, 'review', 3, 0, 2, 0, $today->subDay()],
+            ['IT 310', 'Cryptography', 'How does asymmetric encryption differ from symmetric encryption?', 'Asymmetric uses a public/private key pair; symmetric uses one shared secret key.', null, 'review', 1, 0, 1, 0, $today],
+            ['IT 310', 'Cryptography', 'What property ensures a message hash cannot feasibly match two different inputs?', 'Collision resistance.', null, 'new', 0, 0, 0, 0, null],
+        ];
+
+        $seededCards = [];
+        foreach ($cardRows as [$code, $topic, $front, $back, $hint, $state, $interval, $step, $reps, $lapses, $due]) {
+            if (! isset($decks[$code])) {
+                continue;
+            }
+            $reviewer = $reviewersByTopic->first(fn ($r) => str_contains(strtolower($r->topic), strtolower(explode(' ', $topic)[0])));
+            $seededCards[] = Flashcard::create([
+                'user_id' => $student->id,
+                'deck_id' => $decks[$code]->id,
+                'reviewer_id' => $reviewer && $reviewer->subject_id === $decks[$code]->subject_id ? $reviewer->id : null,
+                'front' => $front,
+                'back' => $back,
+                'hint' => $hint,
+                'topic' => $topic,
+                'state' => $state,
+                'interval_days' => $interval,
+                'learning_step' => $step,
+                'repetition_count' => $reps,
+                'lapse_count' => $lapses,
+                'due_at' => $due,
+                'last_reviewed_at' => $reps > 0 ? $today->subDays(2) : null,
+                'version' => max(1, $reps + 1),
+            ]);
+        }
+
+        // One completed historical review session with 6 scheduled reviews so Retention tab shows real data
+        if (isset($decks['IT 310']) && count($seededCards) >= 6) {
+            $session = FlashcardReviewSession::create([
+                'user_id' => $student->id,
+                'deck_id' => $decks['IT 310']->id,
+                'mode' => 'scheduled',
+                'status' => 'completed',
+                'started_at' => $today->subDays(2)->setTime(19, 30),
+                'completed_at' => $today->subDays(2)->setTime(19, 39),
+                'duration_seconds' => 540,
+                'cards_reviewed' => 6,
+            ]);
+            $sampleRatings = ['good', 'easy', 'again', 'hard', 'good', 'good'];
+            foreach (array_slice($seededCards, 0, 6) as $i => $c) {
+                FlashcardReview::create([
+                    'user_id' => $student->id,
+                    'flashcard_id' => $c->id,
+                    'review_session_id' => $session->id,
+                    'idempotency_key' => "demo-seed-{$c->id}-{$i}",
+                    'is_scheduled' => true,
+                    'rating' => $sampleRatings[$i],
+                    'prev_state' => 'learning',
+                    'next_state' => $c->state,
+                    'prev_interval_days' => 0,
+                    'next_interval_days' => $c->interval_days,
+                    'prev_due_at' => $today->subDays(3),
+                    'next_due_at' => $c->due_at,
+                    'reviewed_at' => $today->subDays(2)->setTime(19, 30 + $i),
+                    'algorithm_version' => 'interval-v1',
+                ]);
+            }
+        }
+
+        // Attach ExamPreparation workspace to the seeded Cryptography Midterm Exam task
+        $examTask = $student->tasks()->where('task_type', 'Exam')->first();
+        if ($examTask && isset($decks['IT 310'])) {
+            $prep = ExamPreparation::firstOrCreate(
+                ['task_id' => $examTask->id],
+                ['user_id' => $student->id, 'notes' => 'Closed-notes exam covering CIA Triad, symmetric vs asymmetric crypto, and hashing.', 'target_recall_percent' => 80]
+            );
+            if ($prep->topics()->doesntExist()) {
+                $prep->topics()->createMany([
+                    ['title' => 'CIA Triad & Threat Modeling', 'is_reviewed' => true, 'reviewed_at' => $today->subDay(), 'deck_id' => $decks['IT 310']->id],
+                    ['title' => 'Symmetric vs Asymmetric Encryption', 'is_reviewed' => false, 'deck_id' => $decks['IT 310']->id],
+                    ['title' => 'Hash Functions & Collision Resistance', 'is_reviewed' => false, 'deck_id' => $decks['IT 310']->id],
+                ]);
+            }
+        }
     }
 }

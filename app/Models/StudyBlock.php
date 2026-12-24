@@ -11,7 +11,7 @@ class StudyBlock extends Model
 {
     public const STATUSES = ['scheduled', 'completed', 'missed', 'cancelled'];
 
-    public const TYPES = ['task', 'reviewer', 'recovery', 'manual'];
+    public const TYPES = ['task', 'reviewer', 'review', 'recovery', 'manual'];
 
     protected $fillable = [
         'user_id',

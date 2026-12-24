@@ -345,8 +345,9 @@ onMounted(fetchAll);
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-mono text-xs font-semibold text-fg">{{ formatTimeRange(b.scheduled_start, b.scheduled_end) }}</span>
-                                            <span class="text-sm font-semibold text-fg truncate">{{ b.task?.title || b.reviewer?.topic || b.subject?.name }}</span>
+                                            <span class="text-sm font-semibold text-fg truncate">{{ b.block_type === 'review' ? `${b.subject?.code} Flashcard Review` : (b.task?.title || b.reviewer?.topic || b.subject?.name) }}</span>
                                             <StatusBadge v-if="b.block_type === 'recovery'" label="Overdue" />
+                                            <span v-else-if="b.block_type === 'review'" class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold tone-review">Recall</span>
                                             <StatusBadge v-if="b.status === 'completed'" label="Completed" />
                                             <StatusBadge v-else-if="b.status === 'missed'" label="Critical" />
                                             <span v-if="b.is_locked" class="inline-flex items-center gap-1 text-[10.5px] font-medium text-fg-muted">
@@ -361,7 +362,15 @@ onMounted(fetchAll);
 
                                 <div class="flex items-center gap-1 shrink-0 pl-4 sm:pl-0">
                                     <router-link
-                                        v-if="b.status === 'scheduled'"
+                                        v-if="b.status === 'scheduled' && b.block_type === 'review'"
+                                        :to="`/flashcards/practice?study_block_id=${b.id}&mode=scheduled`"
+                                        class="btn-secondary !py-1 !px-2.5 !text-xs"
+                                        :aria-label="`Start flashcard review for ${b.subject?.code}`"
+                                    >
+                                        <Play class="w-3 h-3 text-accent" aria-hidden="true" /> Review
+                                    </router-link>
+                                    <router-link
+                                        v-else-if="b.status === 'scheduled'"
                                         :to="focusLink(b)"
                                         class="btn-secondary !py-1 !px-2.5 !text-xs"
                                         :aria-label="`Start focus session for ${b.task?.title || b.subject?.name}`"

@@ -14,6 +14,9 @@ class StudyPreference extends Model
         'break_minutes' => 10,
         'max_daily_study_minutes' => 240,
         'flexibility_reserve_percent' => 15,
+        'daily_new_cards_limit' => 20,
+        'daily_review_limit' => 60,
+        'estimated_minutes_per_card' => 1,
     ];
 
     protected $fillable = [
@@ -24,6 +27,9 @@ class StudyPreference extends Model
         'break_minutes',
         'max_daily_study_minutes',
         'flexibility_reserve_percent',
+        'daily_new_cards_limit',
+        'daily_review_limit',
+        'estimated_minutes_per_card',
     ];
 
     protected function casts(): array
@@ -35,6 +41,9 @@ class StudyPreference extends Model
             'break_minutes' => 'integer',
             'max_daily_study_minutes' => 'integer',
             'flexibility_reserve_percent' => 'integer',
+            'daily_new_cards_limit' => 'integer',
+            'daily_review_limit' => 'integer',
+            'estimated_minutes_per_card' => 'integer',
         ];
     }
 

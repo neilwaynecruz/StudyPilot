@@ -125,6 +125,9 @@ onMounted(load);
                                 <Timer class="w-4 h-4 text-accent" aria-hidden="true" />
                                 Start Focus
                             </router-link>
+                            <router-link v-if="task.task_type === 'Exam'" :to="`/exam-prep?task_id=${task.id}`" class="btn-secondary">
+                                Exam prep workspace
+                            </router-link>
                         </div>
 
                         <div class="mt-6 rounded-[10px] bg-canvas border border-line p-4 flex items-start gap-3">

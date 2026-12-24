@@ -11,6 +11,9 @@ const SubjectDetailPage = () => import('@/pages/SubjectDetailPage.vue');
 const TasksPage = () => import('@/pages/TasksPage.vue');
 const TaskDetailPage = () => import('@/pages/TaskDetailPage.vue');
 const ReviewersPage = () => import('@/pages/ReviewersPage.vue');
+const FlashcardsPage = () => import('@/pages/FlashcardsPage.vue');
+const FlashcardPracticePage = () => import('@/pages/FlashcardPracticePage.vue');
+const ExamPrepPage = () => import('@/pages/ExamPrepPage.vue');
 const StudySessionsPage = () => import('@/pages/StudySessionsPage.vue');
 const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
 const TimelinePage = () => import('@/pages/TimelinePage.vue');
@@ -33,6 +36,9 @@ const routes = [
             { path: 'tasks', name: 'tasks', component: TasksPage },
             { path: 'tasks/:id', name: 'task-detail', component: TaskDetailPage },
             { path: 'reviewers', name: 'reviewers', component: ReviewersPage },
+            { path: 'flashcards', name: 'flashcards', component: FlashcardsPage },
+            { path: 'flashcards/practice', name: 'flashcards-practice', component: FlashcardPracticePage },
+            { path: 'exam-prep', name: 'exam-prep', component: ExamPrepPage },
             { path: 'study-sessions', name: 'study-sessions', component: StudySessionsPage },
             { path: 'study-plan', name: 'study-plan', component: StudyPlanPage },
             { path: 'timeline', name: 'timeline', component: TimelinePage },

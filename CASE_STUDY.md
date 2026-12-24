@@ -68,6 +68,7 @@ Every academic table enforces strict `user_id` ownership so students can only vi
 4. **Stabilization & Audit (Phase 4):** MySQL 8.4 migration, security/ownership hardening, deterministic tie-breakers, route-level lazy loading, automated tests.
 5. **Design System & Dual Theme (Phase 5):** Editorial Academic Workspace tokens, Light/Dark/System themes, live Chromium QA across pages & mobile.
 6. **Adaptive Planning (Phase 6A):** Safe subject archiving, availability & preferences, deadline-aware workload forecasting, greedy adaptive scheduling with SHA-256 plan fingerprinting, minimal-disruption rescheduling, and Focus Mode block linking.
+7. **Intelligent Learning & Exam Prep (Phase 6B):** Flashcard decks, active recall practice with `interval-v1` spaced repetition, idempotent & version-locked review logs, self-rated recall analytics, combined weak-topic detection, and exam preparation workspaces bound to authoritative `Exam` tasks.
 
 ## 11. Challenges and Solutions
 - **Avoiding notification spam:** Solved by adding a per-user unique `dedupe_key` column so repeated dashboard loads update awareness without duplicating alerts.

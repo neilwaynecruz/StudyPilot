@@ -57,6 +57,11 @@ class Reviewer extends Model
         return $this->hasMany(StudySession::class);
     }
 
+    public function flashcards(): HasMany
+    {
+        return $this->hasMany(Flashcard::class);
+    }
+
     public function scopeOwnedBy(Builder $query, int $userId): Builder
     {
         return $query->where('user_id', $userId);

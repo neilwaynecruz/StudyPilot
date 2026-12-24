@@ -1,0 +1,229 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Flashcard;
+use App\Models\FlashcardDeck;
+use App\Models\Reviewer;
+use App\Models\StudyAvailability;
+use App\Models\Subject;
+use App\Models\Task;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class LearningPhase6BTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeSubject(User $user, string $code = 'CS 101'): Subject
+    {
+        return Subject::create([
+            'user_id' => $user->id,
+            'name' => "Subject {$code}",
+            'code' => $code,
+            'difficulty_level' => 'Moderate',
+            'color' => '#176A58',
+            'semester' => '1st Semester 2026-2027',
+        ]);
+    }
+
+    public function test_deck_card_crud_subject_compatibility_and_archive_preservation(): void
+    {
+        $user = User::factory()->create();
+        $subA = $this->makeSubject($user, 'IT 301');
+        $subB = $this->makeSubject($user, 'IT 304');
+        $revB = Reviewer::create([
+            'user_id' => $user->id,
+            'subject_id' => $subB->id,
+            'title' => 'OSI',
+            'topic' => 'OSI Layers',
+            'content' => 'Notes',
+            'confidence_level' => 'little',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $deckRes = $this->postJson('/api/flashcard-decks', [
+            'subject_id' => $subA->id,
+            'name' => 'SQL Basics',
+        ])->assertCreated();
+        $deckId = $deckRes->json('data.id');
+
+        // Reject cross-subject reviewer linkage
+        $this->postJson('/api/flashcards', [
+            'deck_id' => $deckId,
+            'reviewer_id' => $revB->id,
+            'front' => 'Q?',
+            'back' => 'A.',
+        ])->assertStatus(422);
+
+        $cardRes = $this->postJson('/api/flashcards', [
+            'deck_id' => $deckId,
+            'front' => 'What is 3NF?',
+            'back' => 'No transitive dependencies.',
+            'topic' => 'Normalization',
+        ])->assertCreated();
+        $cardId = $cardRes->json('data.id');
+
+        // Archive deck excludes it from active queue while preserving card
+        $this->postJson("/api/flashcard-decks/{$deckId}/archive")->assertOk();
+        $this->assertSame(0, $this->getJson('/api/reviews/queue')->json('counts.total_eligible'));
+        $this->assertDatabaseHas('flashcards', ['id' => $cardId, 'deck_id' => $deckId]);
+
+        // Restore re-exposes card
+        $this->postJson("/api/flashcard-decks/{$deckId}/restore")->assertOk();
+        $this->assertSame(1, $this->getJson('/api/reviews/queue')->json('counts.total_eligible'));
+    }
+
+    public function test_idempotency_stale_version_conflict_and_free_practice_isolation(): void
+    {
+        $user = User::factory()->create();
+        $sub = $this->makeSubject($user);
+        $deck = FlashcardDeck::create(['user_id' => $user->id, 'subject_id' => $sub->id, 'name' => 'Deck 1']);
+        $card = Flashcard::create([
+            'user_id' => $user->id,
+            'deck_id' => $deck->id,
+            'front' => 'Front',
+            'back' => 'Back',
+            'state' => 'review',
+            'interval_days' => 3,
+            'due_at' => CarbonImmutable::today()->subDay(),
+            'version' => 1,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        // Free practice logs event without changing schedule or version
+        $freeSess = $this->postJson('/api/reviews/sessions', ['mode' => 'free', 'deck_id' => $deck->id])->assertCreated()->json('session.id');
+        $this->postJson("/api/reviews/sessions/{$freeSess}/submit", [
+            'flashcard_id' => $card->id,
+            'rating' => 'again',
+            'idempotency_key' => 'free-1',
+        ])->assertOk()->assertJsonPath('review.is_scheduled', false);
+
+        $card->refresh();
+        $this->assertSame('review', $card->state);
+        $this->assertSame(3, $card->interval_days);
+        $this->assertSame(1, $card->version);
+
+        // Scheduled review advances state once; repeating same idempotency_key does not double-advance
+        $schedSess = $this->postJson('/api/reviews/sessions', ['mode' => 'scheduled', 'deck_id' => $deck->id])->assertCreated()->json('session.id');
+        $this->postJson("/api/reviews/sessions/{$schedSess}/submit", [
+            'flashcard_id' => $card->id,
+            'rating' => 'good',
+            'idempotency_key' => 'sched-1',
+            'expected_version' => 1,
+        ])->assertOk()->assertJsonPath('card.interval_days', 7)->assertJsonPath('duplicate', false);
+
+        $this->postJson("/api/reviews/sessions/{$schedSess}/submit", [
+            'flashcard_id' => $card->id,
+            'rating' => 'good',
+            'idempotency_key' => 'sched-1',
+            'expected_version' => 1,
+        ])->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('card.interval_days', 7);
+
+        // Stale expected_version returns 409 Conflict
+        $this->postJson("/api/reviews/sessions/{$schedSess}/submit", [
+            'flashcard_id' => $card->id,
+            'rating' => 'easy',
+            'idempotency_key' => 'sched-stale',
+            'expected_version' => 1,
+        ])->assertStatus(409);
+
+        // Analytics separates scheduled (1) from free practice (1) and flags < 3 as Insufficient data
+        $analytics = $this->getJson('/api/reviews/analytics')->assertOk()->json();
+        $this->assertSame(1, $analytics['scheduled_reviews_30d']);
+        $this->assertSame(1, $analytics['free_practice_reviews_30d']);
+        $this->assertNull($analytics['recall_success_rate']);
+    }
+
+    public function test_exam_prep_indicators_and_planner_review_block_integration(): void
+    {
+        $user = User::factory()->create();
+        $sub = $this->makeSubject($user, 'IT 310');
+        $examTask = Task::create([
+            'user_id' => $user->id,
+            'subject_id' => $sub->id,
+            'title' => 'Security Midterm Exam',
+            'task_type' => 'Exam',
+            'priority' => 'High',
+            'difficulty' => 'Hard',
+            'due_date' => CarbonImmutable::today()->addDays(4)->toDateString(),
+            'estimated_hours' => 1.0,
+            'progress' => 0,
+            'status' => 'Pending',
+        ]);
+
+        $deck = FlashcardDeck::create(['user_id' => $user->id, 'subject_id' => $sub->id, 'name' => 'Crypto Deck']);
+        Flashcard::create([
+            'user_id' => $user->id,
+            'deck_id' => $deck->id,
+            'front' => 'CIA?',
+            'back' => 'Confidentiality, Integrity, Availability',
+            'state' => 'review',
+            'interval_days' => 1,
+            'due_at' => CarbonImmutable::today()->subDay(),
+            'last_reviewed_at' => CarbonImmutable::now()->subDays(2),
+        ]);
+
+        // Plenty of availability so both exam task + independent review block fit
+        for ($d = 1; $d <= 7; $d++) {
+            StudyAvailability::create(['user_id' => $user->id, 'day_of_week' => $d, 'start_time' => '18:00:00', 'end_time' => '21:00:00']);
+        }
+
+        Sanctum::actingAs($user);
+
+        $prep = $this->postJson("/api/exam-preparations/for-task/{$examTask->id}")->assertOk()->json('data');
+        $prepId = $prep['id'];
+
+        $topicRes = $this->postJson("/api/exam-preparations/{$prepId}/topics", [
+            'title' => 'CIA Triad',
+            'deck_id' => $deck->id,
+        ])->assertCreated()->json('data');
+
+        $topicId = $topicRes['topics'][0]['id'];
+        $updated = $this->putJson("/api/exam-preparations/{$prepId}/topics/{$topicId}", [
+            'is_reviewed' => true,
+        ])->assertOk()->json('data');
+
+        $this->assertSame(100, $updated['indicators']['coverage_reviewed_percent']);
+        $this->assertSame(100, $updated['indicators']['flashcard_coverage_percent']);
+        $this->assertSame(1, $updated['indicators']['due_backlog']);
+
+        // Adaptive planner includes an independent 'review' block without displacing exam task
+        $preview = $this->postJson('/api/planner/preview', ['days' => 7])->assertOk()->json();
+        $types = collect($preview['proposed_blocks'])->pluck('block_type')->all();
+        $this->assertContains('task', $types);
+        $this->assertContains('review', $types);
+    }
+
+    public function test_cross_user_flashcard_and_exam_isolation(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $sub = $this->makeSubject($owner);
+        $deck = FlashcardDeck::create(['user_id' => $owner->id, 'subject_id' => $sub->id, 'name' => 'Private']);
+        $card = Flashcard::create(['user_id' => $owner->id, 'deck_id' => $deck->id, 'front' => 'Secret', 'back' => 'Data']);
+        $task = Task::create([
+            'user_id' => $owner->id,
+            'subject_id' => $sub->id,
+            'title' => 'Owner Exam',
+            'task_type' => 'Exam',
+            'priority' => 'High',
+            'difficulty' => 'Hard',
+            'due_date' => CarbonImmutable::today()->addDays(5)->toDateString(),
+            'estimated_hours' => 2,
+            'progress' => 0,
+            'status' => 'Pending',
+        ]);
+
+        Sanctum::actingAs($other);
+
+        $this->getJson("/api/flashcard-decks/{$deck->id}")->assertNotFound();
+        $this->putJson("/api/flashcards/{$card->id}", ['deck_id' => $deck->id, 'front' => 'Hack', 'back' => 'Hack'])->assertNotFound();
+        $this->postJson("/api/exam-preparations/for-task/{$task->id}")->assertNotFound();
+    }
+}

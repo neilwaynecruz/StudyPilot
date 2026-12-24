@@ -67,10 +67,13 @@ Generates a **suggested daily workload** excluding archived subjects:
 3. 1 additional task (preferring a subject not yet included, capped at `30m`).
 4. Optional `10m` deadline check-in wrap-up when active tasks exist.
 
-For availability-aware scheduling across multi-day horizons (7/14 days), workload forecasting, and minimal-disruption rescheduling, see Phase 6A docs:
+For availability-aware scheduling across multi-day horizons (7/14 days), workload forecasting, minimal-disruption rescheduling, and Phase 6B spaced repetition / exam prep:
 - [PLANNING_ARCHITECTURE.md](PLANNING_ARCHITECTURE.md)
 - [SCHEDULING_ALGORITHM.md](SCHEDULING_ALGORITHM.md)
 - [WORKLOAD_FORECASTING.md](WORKLOAD_FORECASTING.md)
+- [SPACED_REPETITION_ALGORITHM.md](SPACED_REPETITION_ALGORITHM.md)
+- [LEARNING_ANALYTICS.md](LEARNING_ANALYTICS.md)
+- [EXAM_PREPARATION.md](EXAM_PREPARATION.md)
 
 ## 6. Notifications, Achievements & Archived Subjects
 - **Idempotency:** `notifications` uses unique `(user_id, dedupe_key)`; `achievements` uses unique `(user_id, slug)`.

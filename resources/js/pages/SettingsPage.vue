@@ -36,6 +36,9 @@ const prefs = ref({
     break_minutes: 10,
     max_daily_study_minutes: 240,
     flexibility_reserve_percent: 15,
+    daily_new_cards_limit: 20,
+    daily_review_limit: 60,
+    estimated_minutes_per_card: 1,
 });
 const prefsSaving = ref(false);
 const availError = ref('');
@@ -294,6 +297,18 @@ onMounted(() => {
                     <div>
                         <label for="pref-res" class="block text-[11px] text-fg-muted mb-1">Flexibility buffer (%)</label>
                         <input id="pref-res" v-model.number="prefs.flexibility_reserve_percent" type="number" min="0" max="50" class="input-field" />
+                    </div>
+                    <div>
+                        <label for="pref-new-cards" class="block text-[11px] text-fg-muted mb-1">New cards / day</label>
+                        <input id="pref-new-cards" v-model.number="prefs.daily_new_cards_limit" type="number" min="0" max="200" class="input-field" />
+                    </div>
+                    <div>
+                        <label for="pref-rev-cards" class="block text-[11px] text-fg-muted mb-1">Review target / day</label>
+                        <input id="pref-rev-cards" v-model.number="prefs.daily_review_limit" type="number" min="5" max="500" class="input-field" />
+                    </div>
+                    <div>
+                        <label for="pref-min-card" class="block text-[11px] text-fg-muted mb-1">Est. min / card</label>
+                        <input id="pref-min-card" v-model.number="prefs.estimated_minutes_per_card" type="number" min="1" max="15" class="input-field" />
                     </div>
                 </div>
                 <button type="submit" :disabled="prefsSaving" class="btn-secondary">

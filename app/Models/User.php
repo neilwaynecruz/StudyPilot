@@ -82,4 +82,29 @@ class User extends Authenticatable
     {
         return $this->hasMany(StudyBlock::class);
     }
+
+    public function flashcardDecks(): HasMany
+    {
+        return $this->hasMany(FlashcardDeck::class);
+    }
+
+    public function flashcards(): HasMany
+    {
+        return $this->hasMany(Flashcard::class);
+    }
+
+    public function flashcardReviewSessions(): HasMany
+    {
+        return $this->hasMany(FlashcardReviewSession::class);
+    }
+
+    public function flashcardReviews(): HasMany
+    {
+        return $this->hasMany(FlashcardReview::class);
+    }
+
+    public function examPreparations(): HasMany
+    {
+        return $this->hasMany(ExamPreparation::class);
+    }
 }

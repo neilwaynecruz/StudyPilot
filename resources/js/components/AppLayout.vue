@@ -6,6 +6,8 @@ import {
     BookOpen,
     CheckSquare,
     FileText,
+    Layers,
+    GraduationCap,
     Clock,
     ListOrdered,
     CalendarDays,
@@ -71,6 +73,7 @@ const navGroups = [
         label: 'Study',
         items: [
             { name: 'Reviewers', to: '/reviewers', icon: FileText },
+            { name: 'Flashcards', to: '/flashcards', icon: Layers },
             { name: 'Study Sessions', to: '/study-sessions', icon: Clock },
             { name: 'Focus Mode', to: '/focus', icon: Timer },
         ],
@@ -79,6 +82,7 @@ const navGroups = [
         label: 'Planning',
         items: [
             { name: 'Study Plan', to: '/study-plan', icon: ListOrdered },
+            { name: 'Exam Prep', to: '/exam-prep', icon: GraduationCap },
             { name: 'Analytics', to: '/analytics', icon: BarChart3 },
         ],
     },

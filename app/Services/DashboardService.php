@@ -16,6 +16,7 @@ final class DashboardService
         private readonly NotificationService $notificationService,
         private readonly WorkloadForecastService $forecastService,
         private readonly AdaptiveSchedulerService $schedulerService,
+        private readonly ReviewQueueService $reviewQueueService,
     ) {}
 
     /**
@@ -120,6 +121,10 @@ final class DashboardService
         $academicRisk = $this->academicRiskService->evaluateForUser($user, $subjects);
         $studyPlan = $this->studyPlanService->generateForUser($user, $subjects);
         $forecast = $this->forecastService->forecastForPeriod($user, $today, 7);
+        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
+        $upcomingExamsCount = $activeTasks
+            ->filter(fn ($t) => $t->task_type === 'Exam' && ($this->taskRiskService->daysUntilDue($t) ?? 99) >= 0 && ($this->taskRiskService->daysUntilDue($t) ?? 99) <= 21)
+            ->count();
 
         $todayBlocks = $user->studyBlocks()
             ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
@@ -164,6 +169,14 @@ final class DashboardService
                 'blocks' => array_slice($studyPlan['blocks'], 0, 4),
             ],
             'today_blocks' => $todayBlocks,
+            'learning' => [
+                'due_today' => $reviewQueue['counts']['included_today'],
+                'overdue_reviews' => $reviewQueue['counts']['overdue'],
+                'due_learning' => $reviewQueue['counts']['due_learning'],
+                'new_available' => $reviewQueue['counts']['new_available'],
+                'remaining_backlog' => $reviewQueue['counts']['remaining_backlog'],
+                'upcoming_exams_count' => $upcomingExamsCount,
+            ],
             'forecast_summary' => [
                 'classification' => $forecast['classification'],
                 'utilization_percent' => $forecast['utilization_percent'],

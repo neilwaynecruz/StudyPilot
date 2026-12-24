@@ -17,6 +17,7 @@ final class AdaptiveSchedulerService
         private readonly AvailabilityService $availabilityService,
         private readonly WorkloadForecastService $forecastService,
         private readonly StudyLoadService $studyLoadService,
+        private readonly ReviewQueueService $reviewQueueService,
     ) {}
 
     /**
@@ -250,6 +251,58 @@ final class AdaptiveSchedulerService
             }
         }
 
+        // Schedule independent due flashcard review blocks only in remaining open capacity (never displacing tasks)
+        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $dueCardsBySubject = collect($reviewQueue['cards'])
+            ->filter(fn (array $c) => ($c['deck']['subject']['id'] ?? null) !== null && $c['state'] !== 'new')
+            ->groupBy(fn (array $c) => $c['deck']['subject']['id']);
+        $reviewMinutesPerCard = max(1, (int) $prefs->estimated_minutes_per_card);
+
+        foreach ($dueCardsBySubject as $subjectId => $subjectCards) {
+            $firstCard = $subjectCards->first();
+            $subjectInfo = $firstCard['deck']['subject'];
+            $needed = min($prefs->max_block_minutes, max($prefs->min_block_minutes, $subjectCards->count() * $reviewMinutesPerCard));
+
+            foreach (array_keys($freeByDate) as $dateStr) {
+                $dailyRemainingCap = $prefs->max_daily_study_minutes - $dailyUsed[$dateStr];
+                if ($dailyRemainingCap < $needed) {
+                    continue;
+                }
+                foreach ($freeByDate[$dateStr] as $idx => [$s, $e]) {
+                    if (($e - $s) >= $needed) {
+                        $blockStart = CarbonImmutable::parse("{$dateStr} 00:00:00")->addMinutes($s);
+                        $blockEnd = $blockStart->addMinutes($needed);
+                        $cardCount = $subjectCards->count();
+                        $proposedBlocks[] = [
+                            'subject_id' => (int) $subjectId,
+                            'subject' => $subjectInfo,
+                            'task_id' => null,
+                            'task_title' => "{$subjectInfo['code']} Flashcard Review ({$cardCount} due)",
+                            'reviewer_id' => null,
+                            'scheduled_start' => $blockStart->format('Y-m-d H:i:s'),
+                            'scheduled_end' => $blockEnd->format('Y-m-d H:i:s'),
+                            'date' => $dateStr,
+                            'planned_minutes' => $needed,
+                            'block_type' => 'review',
+                            'status' => 'proposed',
+                            'is_locked' => false,
+                            'reason' => "Independent spaced repetition review for {$cardCount} due/relearning card(s) ({$reviewMinutesPerCard}m/card est.).",
+                        ];
+                        $dailyUsed[$dateStr] += $needed;
+                        $allocatedTotal += $needed;
+                        $nextCursor = $s + $needed + $prefs->break_minutes;
+                        if ($nextCursor < $e) {
+                            $freeByDate[$dateStr][$idx] = [$nextCursor, $e];
+                        } else {
+                            unset($freeByDate[$dateStr][$idx]);
+                        }
+                        $freeByDate[$dateStr] = array_values($freeByDate[$dateStr]);
+                        break 2;
+                    }
+                }
+            }
+        }
+
         // Fingerprint used to detect stale plans before accepting
         $fingerprint = hash('sha256', json_encode([
             'v' => self::ALGORITHM_VERSION,
@@ -258,8 +311,11 @@ final class AdaptiveSchedulerService
             'replace_unlocked' => $replaceUnlocked,
             'replaced_ids' => $replacedBlockIds,
             'preserved_ids' => $preservedBlocks->pluck('id')->all(),
+            'due_review_total' => $reviewQueue['counts']['total_due'],
             'blocks' => array_map(fn ($b) => [
                 $b['task_id'],
+                $b['block_type'],
+                $b['subject_id'],
                 $b['scheduled_start'],
                 $b['scheduled_end'],
                 $b['planned_minutes'],

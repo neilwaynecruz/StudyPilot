@@ -235,6 +235,31 @@ onMounted(load);
                 </div>
             </section>
 
+            <section v-if="data.learning" class="panel px-5 py-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                    <h2 class="font-display text-sm font-semibold text-fg">Recall & retention (30d)</h2>
+                    <router-link to="/flashcards?tab=retention" class="text-[11px] font-medium text-accent hover:underline">Open flashcards retention</router-link>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                    <div>
+                        <div class="text-xs text-fg-muted">Self-rated recall</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.recall_success_label }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Scheduled / practice</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.scheduled_reviews_30d }} / {{ data.learning.free_practice_reviews_30d }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Due / overdue cards</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.due_now }} / {{ data.learning.overdue_count }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Active cards</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.total_active_cards }}</div>
+                    </div>
+                </div>
+            </section>
+
             <section class="panel p-5">
                 <h2 class="font-display text-base font-semibold text-fg mb-4">Subject health</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
