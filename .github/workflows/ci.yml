@@ -63,6 +63,11 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Install JS dependencies and build production bundle
+        run: |
+          npm ci
+          npm run build
+
       - name: Run database migrations
         run: php artisan migrate --force --no-interaction
 
@@ -71,8 +76,3 @@ jobs:
 
       - name: Check code style (Laravel Pint)
         run: php vendor/bin/pint --test --no-ansi
-
-      - name: Install JS dependencies and build production bundle
-        run: |
-          npm ci
-          npm run build
