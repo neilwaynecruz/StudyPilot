@@ -40,6 +40,7 @@ let completionNotified = false;
 const selectedType = ref(route.query.reviewer_id ? 'reviewer' : 'task');
 const selectedTaskId = ref(route.query.task_id ? Number(route.query.task_id) : '');
 const selectedReviewerId = ref(route.query.reviewer_id ? Number(route.query.reviewer_id) : '');
+const linkedStudyBlockId = ref(route.query.study_block_id ? Number(route.query.study_block_id) : null);
 const notes = ref('');
 const focusRating = ref(4);
 const saving = ref(false);
@@ -211,6 +212,7 @@ async function finishAndSave() {
             subject_id: subjectId,
             task_id: selectedType.value === 'task' && activeTask.value ? activeTask.value.id : null,
             reviewer_id: selectedType.value === 'reviewer' && activeReviewer.value ? activeReviewer.value.id : null,
+            study_block_id: linkedStudyBlockId.value || null,
             duration_minutes: mins,
             session_date: todayIso(),
             focus_rating: focusRating.value,
@@ -299,7 +301,10 @@ onBeforeUnmount(() => {
         <div class="flex items-baseline justify-between gap-4">
             <div>
                 <h1 class="font-display text-2xl font-bold text-fg">Focus mode</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Quiet study timer tied directly to your coursework.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">
+                    Quiet study timer tied directly to your coursework.
+                    <span v-if="linkedStudyBlockId" class="ml-1 font-medium text-accent">Linked to scheduled study block — saving marks the block completed.</span>
+                </p>
             </div>
         </div>
 

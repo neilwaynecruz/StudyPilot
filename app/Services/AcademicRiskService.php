@@ -25,7 +25,7 @@ final class AcademicRiskService
      */
     public function evaluateForUser(User $user, ?Collection $subjects = null): array
     {
-        $subjects ??= $user->subjects()->with(['tasks', 'reviewers', 'studySessions'])->get();
+        $subjects ??= $user->subjects()->active()->with(['tasks', 'reviewers', 'studySessions'])->get();
         $weekStart = CarbonImmutable::today()->startOfWeek()->toDateString();
 
         $activeTasks = $subjects->flatMap->tasks->where('status', '!=', 'Completed');

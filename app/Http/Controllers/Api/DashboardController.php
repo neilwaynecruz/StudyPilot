@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\AcademicRiskService;
 use App\Services\AchievementService;
+use App\Services\AdaptiveSchedulerService;
 use App\Services\AnalyticsService;
 use App\Services\DashboardService;
 use App\Services\StudyLoadService;
@@ -26,6 +27,7 @@ class DashboardController extends Controller
             ->tasks()
             ->with('subject')
             ->where('status', '!=', 'Completed')
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
             ->get();
 
         $ranked = $service->rankTasks($tasks);
@@ -63,9 +65,11 @@ class DashboardController extends Controller
         return response()->json($service->buildForUser($request->user()));
     }
 
-    public function timeline(Request $request, TaskRiskService $riskService): JsonResponse
+    public function timeline(Request $request, TaskRiskService $riskService, AdaptiveSchedulerService $scheduler): JsonResponse
     {
-        $query = $request->user()->tasks()->with('subject')->orderBy('due_date');
+        $query = $request->user()->tasks()->with('subject')
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->orderBy('due_date');
 
         if ($request->filled('subject_id')) {
             $query->where('subject_id', (int) $request->query('subject_id'));
@@ -100,7 +104,19 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        return response()->json(['items' => $items]);
+        $blocksQuery = $request->user()->studyBlocks()
+            ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
+            ->whereIn('status', ['scheduled', 'completed', 'missed'])
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->orderBy('scheduled_start');
+
+        if ($request->filled('subject_id')) {
+            $blocksQuery->where('subject_id', (int) $request->query('subject_id'));
+        }
+
+        $blocks = $blocksQuery->get()->map(fn ($b) => $scheduler->formatBlock($b))->values();
+
+        return response()->json(['items' => $items, 'study_blocks' => $blocks]);
     }
 
     public function achievements(Request $request, AchievementService $service): JsonResponse

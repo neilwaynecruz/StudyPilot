@@ -31,6 +31,21 @@ class DatabaseSeeder extends Seeder
         );
 
         // Keep seeding idempotent so re-running db:seed never destroys existing demo changes
+        if ($student->studyAvailabilities()->doesntExist()) {
+            foreach ([1, 2, 3, 4, 5] as $dow) {
+                $student->studyAvailabilities()->create([
+                    'day_of_week' => $dow,
+                    'start_time' => '19:00:00',
+                    'end_time' => '21:30:00',
+                ]);
+            }
+            $student->studyAvailabilities()->create([
+                'day_of_week' => 6,
+                'start_time' => '10:00:00',
+                'end_time' => '13:00:00',
+            ]);
+        }
+
         if ($student->subjects()->exists()) {
             $this->command?->info('Demo student data already exists — skipping reset.');
 

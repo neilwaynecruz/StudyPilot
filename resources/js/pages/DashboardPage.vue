@@ -269,6 +269,30 @@ onMounted(load);
                         </router-link>
                     </div>
                 </div>
+
+                <!-- Concise today's schedule & capacity forecast row -->
+                <div v-if="data.forecast_summary" class="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2 text-fg-secondary">
+                        <span class="font-medium text-fg">7-day forecast:</span>
+                        <span
+                            class="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                            :class="data.forecast_summary.classification === 'Overloaded' ? 'tone-danger' : data.forecast_summary.classification === 'Limited Flexibility' ? 'tone-warn' : data.forecast_summary.classification === 'Manageable' ? 'tone-safe' : 'tone-neutral'"
+                        >
+                            {{ data.forecast_summary.classification }}
+                            <template v-if="data.forecast_summary.utilization_percent !== null"> · {{ data.forecast_summary.utilization_percent }}%</template>
+                        </span>
+                        <span v-if="data.forecast_summary.shortfalls_count > 0" class="text-[var(--tone-danger-fg)] font-medium">
+                            {{ data.forecast_summary.shortfalls_count }} deadline shortfall{{ data.forecast_summary.shortfalls_count === 1 ? '' : 's' }}
+                        </span>
+                    </div>
+                    <span class="font-mono text-[11px] text-fg-muted">
+                        <template v-if="data.today_blocks?.length">{{ data.today_blocks.length }} block{{ data.today_blocks.length === 1 ? '' : 's' }} today</template>
+                        <template v-else-if="!data.forecast_summary.has_availability_configured">
+                            <router-link to="/settings#availability" class="text-accent hover:underline font-sans font-medium">Set availability</router-link>
+                        </template>
+                        <template v-else>No blocks scheduled today</template>
+                    </span>
+                </div>
             </section>
 
             <!-- Priority Task Queue (tududi-inspired flat list) + Subject Health -->

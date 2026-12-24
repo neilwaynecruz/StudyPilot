@@ -11,11 +11,13 @@ import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
 const app = useAppStore();
 
 const items = ref([]);
+const studyBlocks = ref([]);
 const subjects = ref([]);
 const loading = ref(true);
 const viewMode = ref('timeline');
 const subjectFilter = ref('');
 const hideCompleted = ref(true);
+const showBlocks = ref(true);
 const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
 async function fetchTimeline() {
@@ -26,6 +28,7 @@ async function fetchTimeline() {
         if (hideCompleted.value) params.hide_completed = 1;
         const { data } = await api.get('/timeline', { params });
         items.value = data.items;
+        studyBlocks.value = data.study_blocks || [];
     } catch {
         app.toast('Failed to load calendar.', 'error');
     } finally {
@@ -63,6 +66,7 @@ const calendarDays = computed(() => {
             iso,
             isToday: iso === today,
             tasks: items.value.filter((item) => item.due_date === iso),
+            blocks: showBlocks.value ? studyBlocks.value.filter((b) => b.date === iso) : [],
         });
     }
     return cells;
@@ -120,10 +124,16 @@ onMounted(async () => {
                 <option value="">All subjects</option>
                 <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
             </select>
-            <label class="inline-flex items-center gap-2 text-sm text-fg-secondary cursor-pointer">
-                <input v-model="hideCompleted" type="checkbox" class="rounded accent-[var(--brand-accent)] w-4 h-4" />
-                Hide completed
-            </label>
+            <div class="flex flex-wrap items-center gap-4">
+                <label class="inline-flex items-center gap-2 text-sm text-fg-secondary cursor-pointer">
+                    <input v-model="showBlocks" type="checkbox" class="rounded accent-[var(--brand-accent)] w-4 h-4" />
+                    Show study blocks
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm text-fg-secondary cursor-pointer">
+                    <input v-model="hideCompleted" type="checkbox" class="rounded accent-[var(--brand-accent)] w-4 h-4" />
+                    Hide completed
+                </label>
+            </div>
         </div>
 
         <LoadingSkeleton v-if="loading" :rows="2" />
@@ -195,13 +205,22 @@ onMounted(async () => {
                                 <div class="space-y-1">
                                     <router-link
                                         v-for="t in cell.tasks"
-                                        :key="t.id"
+                                        :key="`t-${t.id}`"
                                         :to="`/tasks/${t.id}`"
                                         class="block rounded px-1.5 py-0.5 text-[10.5px] font-medium text-white truncate hover:opacity-90"
                                         :style="{ backgroundColor: t.risk_label === 'Overdue' || t.risk_label === 'Critical' ? '#B9382C' : (t.subject?.color || '#176A58') }"
-                                        :title="t.title"
+                                        :title="`Deadline: ${t.title}`"
                                     >
                                         {{ t.title }}
+                                    </router-link>
+                                    <router-link
+                                        v-for="b in cell.blocks"
+                                        :key="`b-${b.id}`"
+                                        to="/study-plan"
+                                        class="block rounded px-1.5 py-0.5 text-[10px] font-mono border border-dashed border-accent text-accent bg-accent-soft/60 truncate hover:opacity-90"
+                                        :title="`Study block: ${b.task?.title || b.subject?.name} (${b.planned_minutes}m)`"
+                                    >
+                                        {{ b.scheduled_start?.slice(11, 16) }} {{ b.subject?.code }}
                                     </router-link>
                                 </div>
                             </template>

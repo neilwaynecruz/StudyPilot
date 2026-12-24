@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PlannerController;
 use App\Http\Controllers\Api\ReviewerController;
 use App\Http\Controllers\Api\StudySessionController;
 use App\Http\Controllers\Api\SubjectController;
@@ -30,7 +32,30 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/timeline', [DashboardController::class, 'timeline']);
     Route::get('/achievements', [DashboardController::class, 'achievements']);
 
-    // Subjects
+    // Availability & study preferences
+    Route::get('/availability', [AvailabilityController::class, 'index']);
+    Route::post('/availability', [AvailabilityController::class, 'store']);
+    Route::delete('/availability/{availability}', [AvailabilityController::class, 'destroy']);
+    Route::post('/availability/exceptions', [AvailabilityController::class, 'storeException']);
+    Route::delete('/availability/exceptions/{exception}', [AvailabilityController::class, 'destroyException']);
+    Route::put('/study-preferences', [AvailabilityController::class, 'updatePreferences']);
+
+    // Intelligent planner, forecasting, rescheduling, and study blocks
+    Route::get('/planner/forecast', [PlannerController::class, 'forecast']);
+    Route::post('/planner/preview', [PlannerController::class, 'preview'])->middleware('throttle:20,1');
+    Route::post('/planner/accept', [PlannerController::class, 'accept'])->middleware('throttle:10,1');
+    Route::post('/planner/reschedule/preview', [PlannerController::class, 'reschedulePreview'])->middleware('throttle:20,1');
+    Route::post('/planner/reschedule/accept', [PlannerController::class, 'rescheduleAccept'])->middleware('throttle:10,1');
+    Route::get('/study-blocks', [PlannerController::class, 'blocks']);
+    Route::post('/study-blocks', [PlannerController::class, 'storeBlock']);
+    Route::patch('/study-blocks/{block}', [PlannerController::class, 'updateBlock']);
+    Route::post('/study-blocks/{block}/lock', [PlannerController::class, 'toggleLock']);
+    Route::post('/study-blocks/{block}/status', [PlannerController::class, 'updateStatus']);
+    Route::delete('/study-blocks/{block}', [PlannerController::class, 'destroyBlock']);
+
+    // Subjects (including safe archive/restore)
+    Route::post('/subjects/{subject}/archive', [SubjectController::class, 'archive']);
+    Route::post('/subjects/{subject}/restore', [SubjectController::class, 'restore']);
     Route::apiResource('subjects', SubjectController::class);
 
     // Tasks & subtasks

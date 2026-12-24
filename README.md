@@ -112,7 +112,10 @@ php artisan test
 
 ---
 
-## Phase 4 & 5 Docs
+## Technical Documentation (Phases 4–6A)
+- [Planning Architecture](./docs/PLANNING_ARCHITECTURE.md)
+- [Scheduling Algorithm](./docs/SCHEDULING_ALGORITHM.md)
+- [Workload Forecasting](./docs/WORKLOAD_FORECASTING.md)
 - [Design System](./docs/DESIGN_SYSTEM.md)
 - [UI/UX Audit](./docs/UI_UX_AUDIT.md)
 - [Browser Test Report](./docs/BROWSER_TEST_REPORT.md)

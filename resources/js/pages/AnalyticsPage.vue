@@ -208,6 +208,33 @@ onMounted(load);
                 </section>
             </div>
 
+            <section v-if="data.planning" class="panel px-5 py-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                    <h2 class="font-display text-sm font-semibold text-fg">Planning execution</h2>
+                    <span class="text-[11px] text-fg-muted">Actual study sessions are tracked separately from planned minutes (no double-counting).</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                    <div>
+                        <div class="text-xs text-fg-muted">Planned blocks</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ formatMinutes(data.planning.planned_minutes) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Actual logged</div>
+                        <div class="font-mono font-semibold text-accent mt-0.5">{{ formatMinutes(data.planning.actual_minutes) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Completed / missed</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ data.planning.completed_blocks }} / {{ data.planning.missed_blocks }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Block completion rate</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">
+                            {{ data.planning.block_completion_rate === null ? 'Insufficient data' : `${data.planning.block_completion_rate}%` }}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <section class="panel p-5">
                 <h2 class="font-display text-base font-semibold text-fg mb-4">Subject health</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

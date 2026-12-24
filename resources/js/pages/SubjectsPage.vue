@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue';
-import { BookOpen, Plus, Pencil, Trash2, Clock, FileText, ArrowRight, User } from 'lucide-vue-next';
+import { BookOpen, Plus, Pencil, Trash2, Clock, FileText, ArrowRight, User, Archive, RotateCcw } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
@@ -23,6 +23,9 @@ const formError = ref('');
 
 const deleteTarget = ref(null);
 const deleting = ref(false);
+const archiveTarget = ref(null);
+const archiving = ref(false);
+const showArchived = ref(false);
 const form = ref(emptyForm());
 
 function emptyForm() {
@@ -64,13 +67,38 @@ function openEdit(subject) {
 async function fetchSubjects() {
     loading.value = true;
     try {
-        const { data } = await api.get('/subjects');
+        const { data } = await api.get('/subjects', { params: showArchived.value ? { archived: 1 } : {} });
         subjects.value = data.data;
-        app.subjects = data.data;
+        if (!showArchived.value) app.subjects = data.data;
     } catch {
         app.toast('Failed to load subjects.', 'error');
     } finally {
         loading.value = false;
+    }
+}
+
+async function confirmArchive() {
+    if (!archiveTarget.value) return;
+    archiving.value = true;
+    try {
+        const { data } = await api.post(`/subjects/${archiveTarget.value.id}/archive`);
+        app.toast(data.message);
+        archiveTarget.value = null;
+        await fetchSubjects();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not archive subject.'), 'error');
+    } finally {
+        archiving.value = false;
+    }
+}
+
+async function restoreSubject(subject) {
+    try {
+        const { data } = await api.post(`/subjects/${subject.id}/restore`);
+        app.toast(data.message);
+        await fetchSubjects();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not restore subject.'), 'error');
     }
 }
 
@@ -119,21 +147,31 @@ onMounted(fetchSubjects);
                 <h1 class="font-display text-2xl font-bold text-fg">Subjects</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Manage your semester courses and monitor each subject's health score.</p>
             </div>
-            <button type="button" class="btn-primary self-start sm:self-auto" @click="openCreate">
-                <Plus class="w-4 h-4" aria-hidden="true" />
-                Add subject
-            </button>
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button
+                    type="button"
+                    class="btn-secondary !py-2 !text-xs"
+                    @click="showArchived = !showArchived; fetchSubjects()"
+                >
+                    <Archive class="w-3.5 h-3.5" aria-hidden="true" />
+                    {{ showArchived ? 'View active' : 'View archived' }}
+                </button>
+                <button v-if="!showArchived" type="button" class="btn-primary" @click="openCreate">
+                    <Plus class="w-4 h-4" aria-hidden="true" />
+                    Add subject
+                </button>
+            </div>
         </div>
 
         <LoadingSkeleton v-if="loading" :rows="2" />
 
         <EmptyState
             v-else-if="subjects.length === 0"
-            :icon="BookOpen"
-            title="No subjects yet"
-            description="Add your first subject to organize tasks, reviewers, and study hours."
+            :icon="showArchived ? Archive : BookOpen"
+            :title="showArchived ? 'No archived subjects' : 'No subjects yet'"
+            :description="showArchived ? 'Archived courses appear here so you can review history or restore them anytime.' : 'Add your first subject to organize tasks, reviewers, and study hours.'"
         >
-            <template #action>
+            <template v-if="!showArchived" #action>
                 <button type="button" class="btn-primary" @click="openCreate">
                     <Plus class="w-4 h-4" aria-hidden="true" />
                     Add your first subject
@@ -154,9 +192,17 @@ onMounted(fetchSubjects);
                         </div>
                     </div>
                     <div class="flex items-center gap-0.5 shrink-0">
-                        <button type="button" @click="openEdit(subject)" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle" :aria-label="`Edit ${subject.name}`">
-                            <Pencil class="w-3.5 h-3.5" aria-hidden="true" />
+                        <button v-if="subject.is_archived" type="button" @click="restoreSubject(subject)" class="p-1.5 rounded-lg text-accent hover:bg-subtle" :aria-label="`Restore ${subject.name}`" title="Restore subject">
+                            <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
+                        <template v-else>
+                            <button type="button" @click="openEdit(subject)" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle" :aria-label="`Edit ${subject.name}`">
+                                <Pencil class="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button type="button" @click="archiveTarget = subject" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle" :aria-label="`Archive ${subject.name}`" title="Archive subject">
+                                <Archive class="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                        </template>
                         <button type="button" @click="deleteTarget = subject" class="p-1.5 rounded-lg text-fg-muted hover:text-red-500 hover:bg-subtle" :aria-label="`Delete ${subject.name}`">
                             <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -271,9 +317,19 @@ onMounted(fetchSubjects);
         </ModalDialog>
 
         <ConfirmDialog
+            :open="Boolean(archiveTarget)"
+            title="Archive subject"
+            :message="archiveTarget ? `Archiving ${archiveTarget.name} preserves all historical tasks, reviewers, and study sessions, excludes it from active scheduling, and cancels ${archiveTarget.future_blocks_count || 0} future scheduled study block(s). Continue?` : ''"
+            confirm-label="Archive"
+            :loading="archiving"
+            @cancel="archiveTarget = null"
+            @confirm="confirmArchive"
+        />
+
+        <ConfirmDialog
             :open="Boolean(deleteTarget)"
             title="Delete subject"
-            :message="deleteTarget ? `Deleting ${deleteTarget.name} permanently removes all its tasks, reviewers, and study sessions. Continue?` : ''"
+            :message="deleteTarget ? `Deleting ${deleteTarget.name} permanently removes all its tasks, reviewers, and study sessions. Consider archiving instead. Continue?` : ''"
             :loading="deleting"
             @cancel="deleteTarget = null"
             @confirm="confirmDelete"

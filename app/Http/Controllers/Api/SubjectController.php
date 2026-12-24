@@ -8,15 +8,24 @@ use App\Services\SubjectHealthService;
 use App\Services\TaskRiskService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
 {
     public function index(Request $request, SubjectHealthService $healthService): JsonResponse
     {
-        $subjects = $request->user()
+        $query = $request->user()
             ->subjects()
-            ->with(['tasks', 'reviewers', 'studySessions'])
+            ->with(['tasks', 'reviewers', 'studySessions']);
+
+        if ($request->boolean('archived')) {
+            $query->archived();
+        } elseif (! $request->boolean('include_archived')) {
+            $query->active();
+        }
+
+        $subjects = $query
             ->orderBy('name')
             ->get()
             ->map(fn (Subject $subject) => $this->formatSubject($subject, $healthService))
@@ -132,6 +141,41 @@ class SubjectController extends Controller
         ]);
     }
 
+    public function archive(Request $request, Subject $subject, SubjectHealthService $healthService): JsonResponse
+    {
+        abort_if($subject->user_id !== $request->user()->id, 404);
+
+        $cancelledBlocks = DB::transaction(function () use ($subject): int {
+            $subject->update(['archived_at' => now()]);
+
+            // Safely deactivate future scheduled study blocks while preserving completed/historical records
+            return $subject->studyBlocks()
+                ->where('status', 'scheduled')
+                ->where('scheduled_start', '>=', now())
+                ->update(['status' => 'cancelled']);
+        });
+
+        $subject->load(['tasks', 'reviewers', 'studySessions']);
+
+        return response()->json([
+            'message' => "Archived {$subject->name}. Historical tasks, reviewers, and sessions are preserved.",
+            'cancelled_future_blocks' => $cancelledBlocks,
+            'data' => $this->formatSubject($subject, $healthService),
+        ]);
+    }
+
+    public function restore(Request $request, Subject $subject, SubjectHealthService $healthService): JsonResponse
+    {
+        abort_if($subject->user_id !== $request->user()->id, 404);
+        $subject->update(['archived_at' => null]);
+        $subject->load(['tasks', 'reviewers', 'studySessions']);
+
+        return response()->json([
+            'message' => "Restored {$subject->name} to your active subjects.",
+            'data' => $this->formatSubject($subject, $healthService),
+        ]);
+    }
+
     public function destroy(Request $request, Subject $subject): JsonResponse
     {
         abort_if($subject->user_id !== $request->user()->id, 404);
@@ -156,6 +200,9 @@ class SubjectController extends Controller
             'color' => $subject->color,
             'semester' => $subject->semester,
             'description' => $subject->description,
+            'archived_at' => $subject->archived_at?->toIso8601String(),
+            'is_archived' => $subject->isArchived(),
+            'future_blocks_count' => $subject->studyBlocks()->where('status', 'scheduled')->where('scheduled_start', '>=', now())->count(),
             'health' => $healthService->evaluate($subject),
             'created_at' => $subject->created_at?->toIso8601String(),
         ];

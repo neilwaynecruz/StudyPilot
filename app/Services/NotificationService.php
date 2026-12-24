@@ -24,7 +24,7 @@ final class NotificationService
         $todayStr = $today->toDateString();
         $weekStart = $today->startOfWeek()->toDateString();
 
-        $subjects ??= $user->subjects()->with(['tasks', 'reviewers', 'studySessions'])->get();
+        $subjects ??= $user->subjects()->active()->with(['tasks', 'reviewers', 'studySessions'])->get();
         $activeTasks = $subjects->flatMap->tasks->where('status', '!=', 'Completed');
 
         // 1. Overdue summary warning (auto-resolve stale alerts once cleared)

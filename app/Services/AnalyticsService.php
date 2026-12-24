@@ -93,6 +93,15 @@ final class AnalyticsService
         $mostStudied = $tasksBySubject->sortByDesc('study_hours')->first();
         $leastStudied = $tasksBySubject->where('study_hours', '>=', 0)->sortBy('study_hours')->first();
 
+        // Planning metrics (actual study sessions are never double-counted with planned minutes)
+        $blocks = $user->studyBlocks()->get();
+        $plannedMinutes = (int) $blocks->whereIn('status', ['scheduled', 'completed', 'missed'])->sum('planned_minutes');
+        $completedBlocks = $blocks->where('status', 'completed')->count();
+        $missedBlocks = $blocks->where('status', 'missed')->count();
+        $cancelledBlocks = $blocks->where('status', 'cancelled')->count();
+        $evaluatedBlocks = $completedBlocks + $missedBlocks;
+        $blockCompletionRate = $evaluatedBlocks > 0 ? (int) round(($completedBlocks / $evaluatedBlocks) * 100) : null;
+
         return [
             'summary' => [
                 'completion_rate' => $completionRate,
@@ -107,6 +116,15 @@ final class AnalyticsService
                 'reviewers_count' => $allReviewers->count(),
                 'most_studied_subject' => $mostStudied,
                 'least_studied_subject' => $leastStudied,
+            ],
+            'planning' => [
+                'planned_minutes' => $plannedMinutes,
+                'actual_minutes' => (int) $allSessions->sum('duration_minutes'),
+                'total_blocks' => $blocks->count(),
+                'completed_blocks' => $completedBlocks,
+                'missed_blocks' => $missedBlocks,
+                'cancelled_blocks' => $cancelledBlocks,
+                'block_completion_rate' => $blockCompletionRate,
             ],
             'academic_risk' => $academicRisk,
             'weekly_trend' => $weeklyTrend,

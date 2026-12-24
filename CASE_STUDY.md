@@ -32,6 +32,8 @@ Build a complete, realistic, solo-achievable productivity platform that moves be
 5. **Study Time Balance** — highlights most-studied and neglected subjects each week
 6. **Today's Study Plan Generator** — creates focused, time-boxed study blocks automatically
 7. **Academic Risk Meter** — weekly risk score (`Low Risk` → `Critical Week`) with recommendations
+8. **Workload Forecasting & Adaptive Study Scheduling (Phase 6A)** — evaluates gross vs usable study capacity, uncapped utilization, deadline shortfalls, and generates deterministic greedy schedules (`greedy-v1`) with locked-block preservation and minimal-disruption rescheduling
+9. **Safe Subject Archiving** — archives finished courses while preserving tasks, reviewers, study sessions, and completed blocks
 
 ## 7. Tech Stack
 - **Frontend:** Vue 3 (Composition API), Vite, Tailwind CSS v4, Pinia, Vue Router, Axios, Chart.js, Lucide Icons
@@ -40,27 +42,32 @@ Build a complete, realistic, solo-achievable productivity platform that moves be
 
 ## 8. Database Design Summary
 - `users` — student accounts, program, active semester, weekly study goal
-- `subjects` — courses with difficulty, color tag, semester, instructor, schedule
+- `subjects` — courses with difficulty, color tag, semester, instructor, schedule, `archived_at`
 - `tasks` — deadlines with type, priority, difficulty, estimated hours, progress, status
 - `task_subtasks` — checklist steps belonging to a task
 - `reviewers` — study notes, JSON tags, confidence level, optional attachment metadata, last reviewed timestamp
-- `study_sessions` — duration in minutes, session date, focus rating, optional task/reviewer links
+- `study_sessions` — duration in minutes, session date, focus rating, optional task/reviewer/`study_block_id` links
+- `study_availabilities`, `availability_exceptions`, `study_preferences` — student recurring windows, date overrides, and planning constraints
+- `study_plans`, `study_blocks` — fingerprinted schedule snapshots and persistent study blocks with locking & lifecycle status
 - `notifications` — idempotent smart alerts with `dedupe_key` unique per user
 - `achievements` — milestone badges unlocked automatically per user
 
 Every academic table enforces strict `user_id` ownership so students can only view and modify their own records.
 
 ## 9. UI/UX Design Direction
-- **Identity:** Editorial Academic Cockpit — warm paper canvas (`#F7F6F2`), deep slate-forest ink (`#14231F`), and deep teal-emerald brand accent (`#0F6E5C`).
+- **Identity:** Editorial Academic Workspace with full **Light, Dark, and System Default** dual-theme support (`useTheme.js` + pre-paint anti-flash script).
+- **Light Mode:** Warm linen canvas (`#F4F1EA`), crisp ivory rail (`#FCFBFA`), pure white surfaces (`#FFFFFF`), deep warm ink (`#181B18`), deep study-green accent (`#176A58`).
+- **Dark Mode:** Low-glare charcoal-graphite (`#141517` base, `#191B1E` rail, `#1E2024` surface), warm off-white text (`#EFEEE9`), muted sage-emerald accent (`#73B38D`).
 - **Typography:** `Bricolage Grotesque` display headings paired with `DM Sans` body copy and `JetBrains Mono` for subject codes, scores, and timers.
-- **Semantic Color System:** Green (safe/healthy/completed), Amber (needs attention/focus), Orange (high priority), Red (critical/overdue), Blue (normal info), Purple (reviewers/weak topics).
-- **Usability:** Responsive sidebar/drawer layout, clear empty states, shimmer loading skeletons, inline validation feedback, and confirmation dialogs before destructive actions.
+- **Usability:** Responsive sidebar/drawer layout, theme-reactive Chart.js charts, clear empty states, shimmer loading skeletons, inline validation feedback, and confirmation dialogs before destructive or archiving actions.
 
 ## 10. Development Process
 1. **MVP Phase:** Authentication, Subjects, Tasks, basic Dashboard, filtering, and notifications.
 2. **Smart Engine Phase:** Dedicated service classes (`TaskRiskService`, `SubjectHealthService`, `StudyLoadService`, `AcademicRiskService`).
 3. **Student Tools Phase:** Reviewers with Weak Topic Detection, Study Sessions with Balance Insights, Study Plan Generator, Timeline/Calendar, and Focus Mode.
-4. **Polish Phase:** Chart.js analytics, achievements, demo seed data, feature tests, and documentation.
+4. **Stabilization & Audit (Phase 4):** MySQL 8.4 migration, security/ownership hardening, deterministic tie-breakers, route-level lazy loading, automated tests.
+5. **Design System & Dual Theme (Phase 5):** Editorial Academic Workspace tokens, Light/Dark/System themes, live Chromium QA across pages & mobile.
+6. **Adaptive Planning (Phase 6A):** Safe subject archiving, availability & preferences, deadline-aware workload forecasting, greedy adaptive scheduling with SHA-256 plan fingerprinting, minimal-disruption rescheduling, and Focus Mode block linking.
 
 ## 11. Challenges and Solutions
 - **Avoiding notification spam:** Solved by adding a per-user unique `dedupe_key` column so repeated dashboard loads update awareness without duplicating alerts.

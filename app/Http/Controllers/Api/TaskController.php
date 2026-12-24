@@ -21,6 +21,10 @@ class TaskController extends Controller
             ->tasks()
             ->with(['subject', 'subtasks']);
 
+        if (! $request->boolean('include_archived')) {
+            $query->whereHas('subject', fn ($q) => $q->whereNull('archived_at'));
+        }
+
         if ($request->filled('subject_id')) {
             $query->where('subject_id', (int) $request->query('subject_id'));
         }

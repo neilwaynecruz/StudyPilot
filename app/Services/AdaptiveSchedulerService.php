@@ -1,0 +1,456 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\StudyBlock;
+use App\Models\StudyPlan;
+use App\Models\Task;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+final class AdaptiveSchedulerService
+{
+    public const ALGORITHM_VERSION = 'greedy-v1';
+
+    public function __construct(
+        private readonly AvailabilityService $availabilityService,
+        private readonly WorkloadForecastService $forecastService,
+        private readonly StudyLoadService $studyLoadService,
+    ) {}
+
+    /**
+     * Generate a non-destructive proposed schedule preview.
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(
+        User $user,
+        ?CarbonImmutable $startDate = null,
+        int $days = 7,
+        bool $replaceUnlocked = true,
+        ?CarbonImmutable $now = null,
+    ): array {
+        $now ??= CarbonImmutable::now();
+        $days = max(1, min(14, $days));
+        $start = ($startDate ?? $now)->startOfDay();
+        $end = $start->addDays($days - 1)->startOfDay();
+
+        $prefs = $this->availabilityService->preferencesFor($user);
+        $windows = $this->availabilityService->windowsForPeriod($user, $start, $end, true, $now);
+        $forecast = $this->forecastService->forecastForPeriod($user, $start, $days, $now);
+
+        // Existing scheduled blocks within the horizon
+        $existingBlocks = $user->studyBlocks()
+            ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
+            ->where('status', 'scheduled')
+            ->whereBetween('scheduled_start', [$start->startOfDay(), $end->endOfDay()])
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->orderBy('scheduled_start')
+            ->get();
+
+        // Locked, manual, or preserved (if !replaceUnlocked) blocks occupy time windows
+        $preservedBlocks = $existingBlocks->filter(function (StudyBlock $b) use ($replaceUnlocked): bool {
+            return $b->is_locked || $b->block_type === 'manual' || ! $replaceUnlocked;
+        })->values();
+
+        $replacedBlockIds = $existingBlocks
+            ->reject(fn (StudyBlock $b) => $preservedBlocks->contains('id', $b->id))
+            ->pluck('id')
+            ->values()
+            ->all();
+
+        // Build mutable free intervals and daily allocated tracker from preserved blocks
+        $freeByDate = $windows;
+        $dailyUsed = [];
+        $alreadyAllocatedByTask = [];
+
+        foreach (array_keys($freeByDate) as $dateStr) {
+            $dailyUsed[$dateStr] = 0;
+        }
+
+        foreach ($preservedBlocks as $block) {
+            $dateStr = $block->scheduled_start->toDateString();
+            if (! isset($freeByDate[$dateStr])) {
+                continue;
+            }
+            $sMin = $block->scheduled_start->hour * 60 + $block->scheduled_start->minute;
+            $eMin = $block->scheduled_end->hour * 60 + $block->scheduled_end->minute;
+            // Reserve break cushion around preserved blocks
+            $freeByDate[$dateStr] = $this->availabilityService->subtractInterval(
+                $freeByDate[$dateStr],
+                [max(0, $sMin - $prefs->break_minutes), min(1440, $eMin + $prefs->break_minutes)]
+            );
+            $dailyUsed[$dateStr] += (int) $block->planned_minutes;
+            if ($block->task_id) {
+                $alreadyAllocatedByTask[$block->task_id] = ($alreadyAllocatedByTask[$block->task_id] ?? 0) + (int) $block->planned_minutes;
+            }
+        }
+
+        // Eligible active tasks from non-archived subjects
+        $activeTasks = $user->tasks()
+            ->with('subject')
+            ->where('status', '!=', 'Completed')
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->get();
+
+        $missingEstimates = [];
+        $candidates = [];
+        $priorityWeight = ['High' => 3, 'Medium' => 2, 'Low' => 1];
+
+        foreach ($activeTasks as $task) {
+            $rem = $this->forecastService->remainingMinutes($task);
+            if ($rem === null) {
+                $missingEstimates[] = [
+                    'task_id' => $task->id,
+                    'title' => $task->title,
+                    'subject_code' => $task->subject?->code,
+                    'due_date' => $task->due_date?->toDateString(),
+                ];
+
+                continue;
+            }
+
+            $netRem = max(0, $rem - ($alreadyAllocatedByTask[$task->id] ?? 0));
+            if ($netRem <= 0) {
+                continue;
+            }
+
+            $scored = $this->studyLoadService->scoreTask($task);
+            $dueStr = $task->due_date?->toDateString();
+            $isOverdue = $dueStr !== null && $dueStr < $now->toDateString();
+
+            $candidates[] = [
+                'task' => $task,
+                'due_date' => $dueStr,
+                'is_overdue' => $isOverdue,
+                'remaining_minutes' => $netRem,
+                'priority_score' => $scored['priority_score'],
+                'priority_weight' => $priorityWeight[$task->priority] ?? 0,
+            ];
+        }
+
+        // Deterministic deadline-aware ordering: overdue recovery -> earliest deadline within 2 days -> priority score -> due_date -> remaining -> id
+        usort($candidates, function (array $a, array $b) use ($now): int {
+            if ($a['is_overdue'] !== $b['is_overdue']) {
+                return $a['is_overdue'] ? -1 : 1;
+            }
+            $aUrgent = $a['due_date'] !== null && $a['due_date'] <= $now->addDays(2)->toDateString();
+            $bUrgent = $b['due_date'] !== null && $b['due_date'] <= $now->addDays(2)->toDateString();
+            if ($aUrgent !== $bUrgent) {
+                return $aUrgent ? -1 : 1;
+            }
+
+            return ($b['priority_score'] <=> $a['priority_score'])
+                ?: strcmp($a['due_date'] ?? '9999-99-99', $b['due_date'] ?? '9999-99-99')
+                ?: ($b['remaining_minutes'] <=> $a['remaining_minutes'])
+                ?: ($b['priority_weight'] <=> $a['priority_weight'])
+                ?: ($a['task']->id <=> $b['task']->id);
+        });
+
+        $proposedBlocks = [];
+        $unallocatedTasks = [];
+        $allocatedTotal = 0;
+
+        foreach ($candidates as $cand) {
+            /** @var Task $task */
+            $task = $cand['task'];
+            $rem = $cand['remaining_minutes'];
+            $dueStr = $cand['due_date'];
+            $isOverdue = $cand['is_overdue'];
+            $partsCreated = 0;
+
+            foreach (array_keys($freeByDate) as $dateStr) {
+                if ($rem <= 0) {
+                    break;
+                }
+                // Respect deadline cutoff for non-overdue tasks
+                if (! $isOverdue && $dueStr !== null && $dateStr > $dueStr) {
+                    break;
+                }
+
+                $dailyRemainingCap = $prefs->max_daily_study_minutes - $dailyUsed[$dateStr];
+                if ($dailyRemainingCap < $prefs->min_block_minutes) {
+                    continue;
+                }
+
+                $nextIntervals = [];
+                foreach ($freeByDate[$dateStr] as [$s, $e]) {
+                    $cursor = $s;
+                    while ($rem > 0 && $dailyRemainingCap >= $prefs->min_block_minutes && ($e - $cursor) >= $prefs->min_block_minutes) {
+                        $slot = min($e - $cursor, $dailyRemainingCap, $prefs->max_block_minutes);
+                        $want = $rem <= $prefs->max_block_minutes ? $rem : min($prefs->preferred_block_minutes, $rem);
+                        $alloc = min($slot, $want);
+
+                        // Avoid tiny trailing scraps smaller than min_block_minutes unless it's the final remaining minutes of the task
+                        if ($alloc < $prefs->min_block_minutes && $rem >= $prefs->min_block_minutes) {
+                            break;
+                        }
+                        $alloc = max(1, (int) $alloc);
+
+                        $blockStart = CarbonImmutable::parse("{$dateStr} 00:00:00")->addMinutes($cursor);
+                        $blockEnd = $blockStart->addMinutes($alloc);
+                        $partsCreated++;
+
+                        $reason = $isOverdue
+                            ? "Overdue recovery block for \"{$task->title}\" (due {$dueStr})."
+                            : ($partsCreated > 1
+                                ? "Split across multiple blocks to stay within your {$prefs->preferred_block_minutes}m preferred duration before {$dueStr}."
+                                : "Scheduled before {$dueStr} (priority score {$cand['priority_score']} pts).");
+
+                        $proposedBlocks[] = [
+                            'subject_id' => $task->subject_id,
+                            'subject' => $task->subject ? [
+                                'id' => $task->subject->id,
+                                'name' => $task->subject->name,
+                                'code' => $task->subject->code,
+                                'color' => $task->subject->color,
+                            ] : null,
+                            'task_id' => $task->id,
+                            'task_title' => $task->title,
+                            'reviewer_id' => null,
+                            'scheduled_start' => $blockStart->format('Y-m-d H:i:s'),
+                            'scheduled_end' => $blockEnd->format('Y-m-d H:i:s'),
+                            'date' => $dateStr,
+                            'planned_minutes' => $alloc,
+                            'block_type' => $isOverdue ? 'recovery' : 'task',
+                            'status' => 'proposed',
+                            'is_locked' => false,
+                            'reason' => $reason,
+                        ];
+
+                        $rem -= $alloc;
+                        $dailyUsed[$dateStr] += $alloc;
+                        $dailyRemainingCap -= $alloc;
+                        $allocatedTotal += $alloc;
+
+                        // Reserve break gap after allocated block
+                        $cursor += $alloc + $prefs->break_minutes;
+                    }
+
+                    if ($cursor < $e) {
+                        $nextIntervals[] = [$cursor, $e];
+                    }
+                }
+                $freeByDate[$dateStr] = $nextIntervals;
+            }
+
+            if ($rem > 0) {
+                $unallocatedTasks[] = [
+                    'task_id' => $task->id,
+                    'title' => $task->title,
+                    'subject_code' => $task->subject?->code,
+                    'due_date' => $dueStr,
+                    'is_overdue' => $isOverdue,
+                    'unallocated_minutes' => $rem,
+                    'reason' => $isOverdue
+                        ? "Not enough open capacity across {$start->toDateString()}–{$end->toDateString()} to fit {$rem}m of overdue recovery work."
+                        : "Insufficient available study time before {$dueStr} to allocate remaining {$rem}m.",
+                ];
+            }
+        }
+
+        // Fingerprint used to detect stale plans before accepting
+        $fingerprint = hash('sha256', json_encode([
+            'v' => self::ALGORITHM_VERSION,
+            'start' => $start->toDateString(),
+            'end' => $end->toDateString(),
+            'replace_unlocked' => $replaceUnlocked,
+            'replaced_ids' => $replacedBlockIds,
+            'preserved_ids' => $preservedBlocks->pluck('id')->all(),
+            'blocks' => array_map(fn ($b) => [
+                $b['task_id'],
+                $b['scheduled_start'],
+                $b['scheduled_end'],
+                $b['planned_minutes'],
+            ], $proposedBlocks),
+        ]));
+
+        $totalUsable = $forecast['usable_capacity_minutes'];
+
+        return [
+            'algorithm_version' => self::ALGORITHM_VERSION,
+            'period_start' => $start->toDateString(),
+            'period_end' => $end->toDateString(),
+            'replace_unlocked' => $replaceUnlocked,
+            'fingerprint' => $fingerprint,
+            'generated_at' => $now->toIso8601String(),
+            'proposed_blocks' => $proposedBlocks,
+            'preserved_blocks' => $preservedBlocks->map(fn (StudyBlock $b) => $this->formatBlock($b))->values()->all(),
+            'replaced_block_ids' => $replacedBlockIds,
+            'allocated_minutes' => $allocatedTotal,
+            'unallocated_workload_minutes' => array_sum(array_column($unallocatedTasks, 'unallocated_minutes')),
+            'remaining_capacity_minutes' => max(0, $totalUsable - array_sum($dailyUsed)),
+            'unallocated_tasks' => $unallocatedTasks,
+            'deadline_conflicts' => $forecast['deadline_shortfalls'],
+            'missing_estimate_tasks' => $missingEstimates,
+            'forecast' => $forecast,
+        ];
+    }
+
+    /**
+     * Accept a previewed plan safely inside a transaction with server-side regeneration
+     * and stale/duplicate protection.
+     *
+     * @return array{plan: StudyPlan, blocks: array<int, array<string, mixed>>, already_accepted: bool}
+     */
+    public function accept(
+        User $user,
+        ?CarbonImmutable $startDate = null,
+        int $days = 7,
+        bool $replaceUnlocked = true,
+        ?string $expectedFingerprint = null,
+        ?CarbonImmutable $now = null,
+    ): array {
+        $now ??= CarbonImmutable::now();
+
+        // Duplicate acceptance guard: if an active plan already matches this exact fingerprint, return it cleanly
+        if ($expectedFingerprint) {
+            $duplicate = $user->studyPlans()
+                ->where('status', 'active')
+                ->where('fingerprint', $expectedFingerprint)
+                ->first();
+
+            if ($duplicate) {
+                $blocks = $duplicate->blocks()->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])->orderBy('scheduled_start')->get();
+
+                return [
+                    'plan' => $duplicate,
+                    'blocks' => $blocks->map(fn (StudyBlock $b) => $this->formatBlock($b))->all(),
+                    'already_accepted' => true,
+                ];
+            }
+        }
+
+        // Re-run scheduler server-side so client cannot inject forged blocks
+        $proposal = $this->preview($user, $startDate, $days, $replaceUnlocked, $now);
+
+        if ($expectedFingerprint && $proposal['fingerprint'] !== $expectedFingerprint) {
+            abort(409, 'Your tasks, availability, or existing blocks changed since this preview was generated. Refresh the preview before accepting.');
+        }
+
+        return DB::transaction(function () use ($user, $proposal, $replaceUnlocked, $now): array {
+            if ($replaceUnlocked && ! empty($proposal['replaced_block_ids'])) {
+                $user->studyBlocks()
+                    ->whereIn('id', $proposal['replaced_block_ids'])
+                    ->where('is_locked', false)
+                    ->where('status', 'scheduled')
+                    ->update(['status' => 'cancelled']);
+            }
+
+            $user->studyPlans()
+                ->where('status', 'active')
+                ->where('period_start', '<=', $proposal['period_end'])
+                ->where('period_end', '>=', $proposal['period_start'])
+                ->update(['status' => 'superseded']);
+
+            $plan = $user->studyPlans()->create([
+                'period_start' => $proposal['period_start'],
+                'period_end' => $proposal['period_end'],
+                'status' => 'active',
+                'generated_at' => $now,
+                'algorithm_version' => self::ALGORITHM_VERSION,
+                'fingerprint' => $proposal['fingerprint'],
+                'metadata' => [
+                    'allocated_minutes' => $proposal['allocated_minutes'],
+                    'unallocated_workload_minutes' => $proposal['unallocated_workload_minutes'],
+                    'missing_estimate_count' => count($proposal['missing_estimate_tasks']),
+                ],
+            ]);
+
+            $created = [];
+            foreach ($proposal['proposed_blocks'] as $pb) {
+                $block = $user->studyBlocks()->create([
+                    'study_plan_id' => $plan->id,
+                    'subject_id' => $pb['subject_id'],
+                    'task_id' => $pb['task_id'],
+                    'reviewer_id' => $pb['reviewer_id'],
+                    'scheduled_start' => $pb['scheduled_start'],
+                    'scheduled_end' => $pb['scheduled_end'],
+                    'planned_minutes' => $pb['planned_minutes'],
+                    'block_type' => $pb['block_type'],
+                    'status' => 'scheduled',
+                    'is_locked' => false,
+                    'reason' => $pb['reason'],
+                ]);
+                $block->load(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic']);
+                $created[] = $this->formatBlock($block);
+            }
+
+            return [
+                'plan' => $plan,
+                'blocks' => $created,
+                'already_accepted' => false,
+            ];
+        });
+    }
+
+    /**
+     * Build a minimal-disruption rescheduling proposal showing diffs against current accepted blocks.
+     *
+     * @return array<string, mixed>
+     */
+    public function previewReschedule(User $user, int $days = 7, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        $proposal = $this->preview($user, $now, $days, true, $now);
+
+        $currentUnlocked = $user->studyBlocks()
+            ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
+            ->whereIn('id', $proposal['replaced_block_ids'])
+            ->orderBy('scheduled_start')
+            ->get()
+            ->map(fn (StudyBlock $b) => $this->formatBlock($b))
+            ->values()
+            ->all();
+
+        $missedRecent = $user->studyBlocks()
+            ->with(['subject:id,name,code,color', 'task:id,title'])
+            ->where('status', 'missed')
+            ->where('scheduled_start', '>=', $now->subDays(7)->startOfDay())
+            ->get()
+            ->map(fn (StudyBlock $b) => $this->formatBlock($b))
+            ->values()
+            ->all();
+
+        return [
+            ...$proposal,
+            'removed_blocks' => $currentUnlocked,
+            'missed_blocks' => $missedRecent,
+            'summary' => count($missedRecent) > 0
+                ? 'Proposed adjustments account for '.count($missedRecent).' missed block(s) while preserving all locked and completed blocks.'
+                : 'Revised proposal keeps locked and completed blocks untouched and updates unlocked future blocks.',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function formatBlock(StudyBlock $b): array
+    {
+        return [
+            'id' => $b->id,
+            'study_plan_id' => $b->study_plan_id,
+            'subject_id' => $b->subject_id,
+            'task_id' => $b->task_id,
+            'reviewer_id' => $b->reviewer_id,
+            'scheduled_start' => $b->scheduled_start?->format('Y-m-d H:i:s'),
+            'scheduled_end' => $b->scheduled_end?->format('Y-m-d H:i:s'),
+            'date' => $b->scheduled_start?->toDateString(),
+            'planned_minutes' => (int) $b->planned_minutes,
+            'block_type' => $b->block_type,
+            'status' => $b->status,
+            'is_locked' => (bool) $b->is_locked,
+            'reason' => $b->reason,
+            'completed_at' => $b->completed_at?->toIso8601String(),
+            'subject' => $b->subject ? [
+                'id' => $b->subject->id,
+                'name' => $b->subject->name,
+                'code' => $b->subject->code,
+                'color' => $b->subject->color,
+            ] : null,
+            'task' => $b->task ? ['id' => $b->task->id, 'title' => $b->task->title] : null,
+            'reviewer' => $b->reviewer ? ['id' => $b->reviewer->id, 'topic' => $b->reviewer->topic] : null,
+        ];
+    }
+}

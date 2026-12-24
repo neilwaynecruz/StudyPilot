@@ -110,6 +110,17 @@ class StudySessionController extends Controller
                 ]);
             }
 
+            if (! empty($validated['study_block_id'])) {
+                // Completing a study block does NOT automatically mark the academic task completed
+                $request->user()->studyBlocks()
+                    ->whereKey($validated['study_block_id'])
+                    ->where('status', 'scheduled')
+                    ->update([
+                        'status' => 'completed',
+                        'completed_at' => now(),
+                    ]);
+            }
+
             return $session;
         });
 
@@ -157,6 +168,11 @@ class StudySessionController extends Controller
                 'integer',
                 Rule::exists('reviewers', 'id')->where(fn ($q) => $q->where('user_id', $userId)->where('subject_id', $subjectId)),
             ],
+            'study_block_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('study_blocks', 'id')->where(fn ($q) => $q->where('user_id', $userId)->where('subject_id', $subjectId)),
+            ],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:720'],
             'session_date' => ['required', 'date', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -183,6 +199,7 @@ class StudySessionController extends Controller
             'subject_id' => $s->subject_id,
             'task_id' => $s->task_id,
             'reviewer_id' => $s->reviewer_id,
+            'study_block_id' => $s->study_block_id,
             'duration_minutes' => (int) $s->duration_minutes,
             'session_date' => $s->session_date?->toDateString(),
             'notes' => $s->notes,

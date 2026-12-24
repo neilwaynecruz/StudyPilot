@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class StudyBlock extends Model
 {
     public const STATUSES = ['scheduled', 'completed', 'missed', 'cancelled'];
+
     public const TYPES = ['task', 'reviewer', 'recovery', 'manual'];
 
     protected $fillable = [

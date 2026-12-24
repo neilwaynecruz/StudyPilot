@@ -14,6 +14,8 @@ final class DashboardService
         private readonly AcademicRiskService $academicRiskService,
         private readonly StudyPlanService $studyPlanService,
         private readonly NotificationService $notificationService,
+        private readonly WorkloadForecastService $forecastService,
+        private readonly AdaptiveSchedulerService $schedulerService,
     ) {}
 
     /**
@@ -26,8 +28,8 @@ final class DashboardService
         $today = CarbonImmutable::today();
         $weekStart = $today->startOfWeek();
 
-        // Load subjects graph once and reuse across dashboard, notifications, risk, and study plan
-        $subjects = $user->subjects()->with(['tasks.subject', 'reviewers.subject', 'studySessions'])->get();
+        // Load active (non-archived) subjects graph once and reuse across dashboard services
+        $subjects = $user->subjects()->active()->with(['tasks.subject', 'reviewers.subject', 'studySessions'])->get();
         $this->notificationService->syncForUser($user, $subjects);
         $allTasks = $subjects->flatMap->tasks;
         $activeTasks = $allTasks->where('status', '!=', 'Completed');
@@ -117,6 +119,17 @@ final class DashboardService
         $weakTopicsCount = $subjects->flatMap->reviewers->filter(fn ($r) => $r->isWeak())->count();
         $academicRisk = $this->academicRiskService->evaluateForUser($user, $subjects);
         $studyPlan = $this->studyPlanService->generateForUser($user, $subjects);
+        $forecast = $this->forecastService->forecastForPeriod($user, $today, 7);
+
+        $todayBlocks = $user->studyBlocks()
+            ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
+            ->whereBetween('scheduled_start', [$today->startOfDay(), $today->endOfDay()])
+            ->whereIn('status', ['scheduled', 'completed'])
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->orderBy('scheduled_start')
+            ->get()
+            ->map(fn ($b) => $this->schedulerService->formatBlock($b))
+            ->values();
 
         return [
             'overview' => [
@@ -149,6 +162,17 @@ final class DashboardService
             'study_plan_preview' => [
                 'total_minutes' => $studyPlan['total_minutes'],
                 'blocks' => array_slice($studyPlan['blocks'], 0, 4),
+            ],
+            'today_blocks' => $todayBlocks,
+            'forecast_summary' => [
+                'classification' => $forecast['classification'],
+                'utilization_percent' => $forecast['utilization_percent'],
+                'usable_capacity_minutes' => $forecast['usable_capacity_minutes'],
+                'estimated_workload_minutes' => $forecast['estimated_workload_minutes'],
+                'unallocated_workload_minutes' => $forecast['unallocated_workload_minutes'],
+                'shortfalls_count' => count($forecast['deadline_shortfalls']),
+                'has_availability_configured' => $forecast['has_availability_configured'],
+                'explanation' => $forecast['explanation'],
             ],
             'recent_notifications' => $recentNotifications,
             'unread_notifications_count' => $user->appNotifications()->where('is_read', false)->count(),

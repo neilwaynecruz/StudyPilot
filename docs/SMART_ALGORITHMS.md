@@ -61,13 +61,19 @@ Weekly workload risk (`0–100`):
 Thresholds: `>=76` `Critical Week` · `52–75` `High Risk` · `28–51` `Moderate Risk` · `<28` `Low Risk`.
 
 ## 5. Today's Study Plan (`StudyPlanService`)
-Generates a **suggested workload** (daily availability is not yet collected):
+Generates a **suggested daily workload** excluding archived subjects:
 1. Top 2 ranked active tasks from `StudyLoadService`.
 2. Highest-priority weak reviewer topic (preferring subjects with an upcoming Quiz/Exam, `30m`).
 3. 1 additional task (preferring a subject not yet included, capped at `30m`).
 4. Optional `10m` deadline check-in wrap-up when active tasks exist.
 
-## 6. Notifications & Achievements
+For availability-aware scheduling across multi-day horizons (7/14 days), workload forecasting, and minimal-disruption rescheduling, see Phase 6A docs:
+- [PLANNING_ARCHITECTURE.md](PLANNING_ARCHITECTURE.md)
+- [SCHEDULING_ALGORITHM.md](SCHEDULING_ALGORITHM.md)
+- [WORKLOAD_FORECASTING.md](WORKLOAD_FORECASTING.md)
+
+## 6. Notifications, Achievements & Archived Subjects
 - **Idempotency:** `notifications` uses unique `(user_id, dedupe_key)`; `achievements` uses unique `(user_id, slug)`.
 - **Auto-resolution:** Completing a task marks unread `due-{id}-*` and `critical-{id}-*` alerts read; having zero overdue tasks marks unread `overdue-*` alerts read.
+- **Archived subjects:** Excluded from `DashboardService`, `AcademicRiskService`, `NotificationService`, `StudyPlanService`, `WorkloadForecastService`, and `AdaptiveSchedulerService` via `Subject::active()` while historical records remain intact.
 - **Limitations:** Confidence levels on reviewers are self-reported, not objectively tested mastery. Weeks run Monday–Sunday in `APP_TIMEZONE` (`Asia/Manila`).

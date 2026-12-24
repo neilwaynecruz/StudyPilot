@@ -1,6 +1,7 @@
 # StudyPilot — Development Roadmap
 
-## Completed & Verified (Phases 1–5)
+## Completed & Verified (Phases 1–6A)
+- **Phase 6A (Intelligent Planning, Forecasting & Rescheduling):** Safe subject archiving/restore, recurring weekly availability & date-specific exceptions, study preferences, `WorkloadForecastService` (deadline-specific shortfalls, uncapped utilization, missing estimates), `AdaptiveSchedulerService` (`greedy-v1`, preview/accept with SHA-256 stale & duplicate protection, locked blocks, minimal-disruption rescheduling), Focus Mode `study_block_id` integration, Calendar dashed block overlay, Dashboard forecast row, Analytics planning metrics, local Git baseline, and `20/20` passing MySQL tests (`140` assertions).
 - **Phase 5 (Design System, Dual Theme & Browser QA):** Complete Light / Dark / System theme architecture with anti-flash boot script & atomic toggle, theme-reactive Chart.js, refined `AppLayout` (`Overview` / `Academic` / `Study` / `Planning` / `Account`), editorial `LifePath`/`tududi`-inspired Dashboard & Tasks views, `PomodoroFocus`-inspired Focus Mode (Focus / Break / Long break / Stopwatch, break time excluded, user-scoped `localStorage` persistence), accessibility pass, and live Chromium QA (`0` console errors, `0` failed requests).
 - Authentication (register, login, logout, profile, password change with other-token revocation, 7-day Sanctum expiry)
 - Subject Management with `SubjectHealthService` (including `Insufficient Data`)

@@ -1,143 +1,449 @@
 <script setup>
-import { ref, onMounted } from 'vue';
-import { Play, AlertCircle, RefreshCw, ArrowRight } from 'lucide-vue-next';
-import api from '@/lib/api';
+import { ref, computed, onMounted } from 'vue';
+import {
+    Play,
+    AlertCircle,
+    RefreshCw,
+    Lock,
+    Unlock,
+    CheckCircle2,
+    XCircle,
+    Plus,
+    CalendarClock,
+    Sparkles,
+    Trash2,
+} from 'lucide-vue-next';
+import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
-import { formatMinutes, formatRelativeDue } from '@/lib/format';
+import { formatDate, formatMinutes, formatRelativeDue, todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
+import ModalDialog from '@/components/ModalDialog.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
 
 const app = useAppStore();
-const plan = ref(null);
+
+const days = ref(7);
+const forecast = ref(null);
+const blocks = ref([]);
 const loadData = ref(null);
+const subjects = ref([]);
+const tasks = ref([]);
 const loading = ref(true);
 
-async function fetchData() {
+const preview = ref(null);
+const previewOpen = ref(false);
+const previewLoading = ref(false);
+const accepting = ref(false);
+const isReschedule = ref(false);
+
+const addModalOpen = ref(false);
+const savingBlock = ref(false);
+const blockError = ref('');
+const blockForm = ref({
+    subject_id: '',
+    task_id: '',
+    date: todayIso(),
+    time: '19:00',
+    planned_minutes: 45,
+    reason: '',
+});
+
+const subjectTasks = computed(() =>
+    tasks.value.filter((t) => Number(t.subject_id) === Number(blockForm.value.subject_id) && t.status !== 'Completed')
+);
+
+const groupedBlocks = computed(() => {
+    const map = {};
+    for (const b of blocks.value) {
+        if (b.status === 'cancelled') continue;
+        if (!map[b.date]) map[b.date] = [];
+        map[b.date].push(b);
+    }
+    return Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
+});
+
+const forecastTone = computed(() => {
+    const c = forecast.value?.classification;
+    if (c === 'Overloaded') return 'tone-danger';
+    if (c === 'Limited Flexibility') return 'tone-warn';
+    if (c === 'No Available Capacity' || c === 'Insufficient Estimates') return 'tone-neutral';
+    return 'tone-safe';
+});
+
+function formatTimeRange(start, end) {
+    if (!start || !end) return '';
+    return `${start.slice(11, 16)}–${end.slice(11, 16)}`;
+}
+
+async function fetchAll() {
     loading.value = true;
     try {
-        const [pRes, lRes] = await Promise.all([api.get('/study-plan'), api.get('/study-load')]);
-        plan.value = pRes.data;
-        loadData.value = lRes.data;
+        const end = new Date();
+        end.setDate(end.getDate() + days.value - 1);
+        const endIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+
+        const [fcRes, blRes, ldRes, subData, tRes] = await Promise.all([
+            api.get('/planner/forecast', { params: { days: days.value } }),
+            api.get('/study-blocks', { params: { start: todayIso(), end: endIso } }),
+            api.get('/study-load'),
+            app.fetchSubjects(),
+            api.get('/tasks'),
+        ]);
+        forecast.value = fcRes.data;
+        blocks.value = blRes.data.data;
+        loadData.value = ldRes.data;
+        subjects.value = subData;
+        tasks.value = tRes.data.data;
     } catch {
-        app.toast('Failed to generate study plan.', 'error');
+        app.toast('Failed to load planner.', 'error');
     } finally {
         loading.value = false;
     }
 }
 
-function blockRoute(block) {
-    if (block.task_id) return `/focus?task_id=${block.task_id}&minutes=${block.duration_minutes}`;
-    if (block.reviewer_id) return `/focus?reviewer_id=${block.reviewer_id}&minutes=${block.duration_minutes}`;
-    return '/timeline';
+async function generatePreview(reschedule = false) {
+    previewLoading.value = true;
+    isReschedule.value = reschedule;
+    try {
+        const { data } = reschedule
+            ? await api.post('/planner/reschedule/preview', { days: days.value })
+            : await api.post('/planner/preview', { days: days.value, replace_unlocked: true });
+        preview.value = data;
+        previewOpen.value = true;
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not generate preview.'), 'error');
+    } finally {
+        previewLoading.value = false;
+    }
 }
 
-onMounted(fetchData);
+async function acceptPlan() {
+    if (!preview.value || accepting.value) return;
+    accepting.value = true;
+    try {
+        const url = isReschedule.value ? '/planner/reschedule/accept' : '/planner/accept';
+        const { data } = await api.post(url, {
+            days: days.value,
+            replace_unlocked: true,
+            fingerprint: preview.value.fingerprint,
+        });
+        app.toast(data.message);
+        previewOpen.value = false;
+        preview.value = null;
+        await fetchAll();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Plan changed or could not be saved. Refresh preview.'), 'error');
+    } finally {
+        accepting.value = false;
+    }
+}
+
+async function toggleLock(b) {
+    try {
+        const { data } = await api.post(`/study-blocks/${b.id}/lock`);
+        b.is_locked = data.data.is_locked;
+        app.toast(data.message);
+    } catch {
+        app.toast('Could not update lock.', 'error');
+    }
+}
+
+async function setBlockStatus(b, status) {
+    try {
+        const { data } = await api.post(`/study-blocks/${b.id}/status`, { status });
+        app.toast(data.message);
+        await fetchAll();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not update block status.'), 'error');
+    }
+}
+
+async function deleteBlock(b) {
+    try {
+        await api.delete(`/study-blocks/${b.id}`);
+        app.toast('Block removed.');
+        await fetchAll();
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not delete block.'), 'error');
+    }
+}
+
+function openAddBlock() {
+    blockError.value = '';
+    blockForm.value = {
+        subject_id: subjects.value[0]?.id || '',
+        task_id: '',
+        date: todayIso(),
+        time: '19:00',
+        planned_minutes: 45,
+        reason: '',
+    };
+    addModalOpen.value = true;
+}
+
+async function saveManualBlock() {
+    savingBlock.value = true;
+    blockError.value = '';
+    try {
+        await api.post('/study-blocks', {
+            subject_id: blockForm.value.subject_id,
+            task_id: blockForm.value.task_id || null,
+            scheduled_start: `${blockForm.value.date} ${blockForm.value.time}:00`,
+            planned_minutes: blockForm.value.planned_minutes,
+            reason: blockForm.value.reason || null,
+            is_locked: true,
+        });
+        app.toast('Study block scheduled.');
+        addModalOpen.value = false;
+        await fetchAll();
+    } catch (e) {
+        blockError.value = extractErrorMessage(e, 'Could not save study block.');
+    } finally {
+        savingBlock.value = false;
+    }
+}
+
+function focusLink(b) {
+    const params = new URLSearchParams({
+        study_block_id: String(b.id),
+        minutes: String(b.planned_minutes),
+    });
+    if (b.task_id) params.set('task_id', String(b.task_id));
+    if (b.reviewer_id) params.set('reviewer_id', String(b.reviewer_id));
+    return `/focus?${params.toString()}`;
+}
+
+onMounted(fetchAll);
 </script>
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div class="min-w-0">
                 <h1 class="font-display text-2xl font-bold text-fg">Study plan</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Suggested workload ordered by deadline urgency, difficulty, and weak topics.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">Workload forecast, adaptive schedule, and smart rescheduling based on your availability.</p>
             </div>
-            <button type="button" @click="fetchData" class="btn-secondary self-start sm:self-auto">
-                <RefreshCw class="w-4 h-4" aria-hidden="true" />
-                Refresh
-            </button>
+            <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
+                <select v-model.number="days" @change="fetchAll" aria-label="Planning horizon" class="input-field !w-auto !py-2 text-xs font-medium shrink-0">
+                    <option :value="7">Next 7 days</option>
+                    <option :value="14">Next 14 days</option>
+                </select>
+                <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="subjects.length === 0" @click="openAddBlock">
+                    <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add block
+                </button>
+                <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(true)">
+                    <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" /> Reschedule
+                </button>
+                <button type="button" class="btn-primary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(false)">
+                    <Sparkles class="w-3.5 h-3.5" aria-hidden="true" /> {{ previewLoading ? 'Planning...' : 'Generate plan' }}
+                </button>
+            </div>
         </div>
 
         <LoadingSkeleton v-if="loading" :rows="3" />
 
-        <template v-else-if="plan && loadData">
-            <div v-if="plan.neglected_subject_alert" class="rounded-[10px] tone-warn px-4 py-3 flex items-start gap-2.5 text-sm">
-                <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{{ plan.neglected_subject_alert }}</span>
+        <template v-else-if="forecast && loadData">
+            <!-- Onboarding prompt when availability is empty -->
+            <div v-if="!forecast.has_availability_configured" class="panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <CalendarClock class="w-5 h-5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                        <h2 class="font-display text-sm font-semibold text-fg">Configure your weekly study availability</h2>
+                        <p class="text-xs text-fg-secondary mt-0.5">StudyPilot never guesses free time. Add when you can study so forecasts and schedules stay realistic.</p>
+                    </div>
+                </div>
+                <router-link to="/settings#availability" class="btn-primary shrink-0 !text-xs">Set availability</router-link>
             </div>
 
-            <!-- Suggested sequence -->
-            <section class="panel overflow-hidden">
-                <div class="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                        <h2 class="font-display text-base font-semibold text-fg">Suggested sequence</h2>
-                        <p class="text-xs text-fg-muted mt-0.5">{{ plan.summary }}</p>
+            <!-- Workload Forecast Summary -->
+            <section class="panel p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="font-display text-base font-semibold text-fg">Workload forecast</h2>
+                        <span class="rounded-md px-2 py-0.5 text-[11px] font-semibold" :class="forecastTone">
+                            {{ forecast.classification }}
+                        </span>
                     </div>
-                    <span class="font-mono text-xs font-semibold text-fg bg-subtle px-2.5 py-1 rounded-md self-start sm:self-auto">
-                        {{ formatMinutes(plan.total_minutes) }} total
-                    </span>
+                    <router-link to="/settings#availability" class="text-xs font-medium text-accent hover:underline">Edit availability & preferences</router-link>
                 </div>
 
-                <div v-if="plan.blocks.length === 0" class="px-5 py-12 text-center text-sm text-fg-muted">
-                    All caught up. Add tasks or reviewers to generate recommendations.
-                </div>
-                <ol v-else class="divide-y divide-line">
-                    <li v-for="(block, i) in plan.blocks" :key="block.id" class="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-subtle/40 transition">
-                        <div class="flex items-start gap-3.5 min-w-0">
-                            <span class="font-mono text-xs font-semibold text-fg-muted pt-0.5 w-5 shrink-0">{{ i + 1 }}.</span>
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-semibold text-sm text-fg">{{ block.title }}</span>
-                                    <StatusBadge :label="block.risk_label" />
-                                </div>
-                                <p class="text-xs text-fg-secondary mt-1">{{ block.reason }}</p>
-                                <div class="flex items-center gap-3 text-[11px] text-fg-muted mt-1">
-                                    <span v-if="block.subject" class="inline-flex items-center gap-1.5 font-mono text-fg-secondary">
-                                        <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: block.subject.color }" aria-hidden="true" />
-                                        {{ block.subject.code }}
-                                    </span>
-                                    <span class="font-mono">{{ block.duration_minutes }} min</span>
-                                </div>
-                            </div>
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 pt-1 border-t border-line">
+                    <div>
+                        <div class="text-xs text-fg-muted">Gross availability</div>
+                        <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.gross_available_minutes) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Usable capacity</div>
+                        <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.usable_capacity_minutes) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Estimated workload</div>
+                        <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.estimated_workload_minutes) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Scheduled / unallocated</div>
+                        <div class="font-mono text-sm font-semibold text-fg mt-1">
+                            {{ formatMinutes(forecast.already_scheduled_minutes) }} / {{ formatMinutes(forecast.unallocated_workload_minutes) }}
                         </div>
-                        <router-link :to="blockRoute(block)" class="btn-secondary !py-1.5 !text-xs shrink-0 self-start sm:self-auto">
-                            <Play class="w-3 h-3 text-accent" aria-hidden="true" />
-                            {{ block.action_label }}
-                            <ArrowRight class="w-3 h-3" aria-hidden="true" />
-                        </router-link>
-                    </li>
-                </ol>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Utilization</div>
+                        <div class="font-display text-xl font-bold mt-0.5" :class="forecast.utilization_percent > 100 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
+                            {{ forecast.utilization_percent === null ? '—' : `${forecast.utilization_percent}%` }}
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-xs text-fg-secondary">{{ forecast.explanation }}</p>
+
+                <!-- Deadline shortfalls & missing estimates -->
+                <div v-if="forecast.deadline_shortfalls?.length" class="rounded-lg tone-danger px-4 py-3 text-xs space-y-1">
+                    <div class="font-semibold flex items-center gap-1.5">
+                        <AlertCircle class="w-3.5 h-3.5" aria-hidden="true" />
+                        Deadline capacity shortfalls ({{ forecast.deadline_shortfalls.length }})
+                    </div>
+                    <ul class="space-y-0.5 pl-5 list-disc">
+                        <li v-for="sf in forecast.deadline_shortfalls.slice(0, 4)" :key="sf.task_id">{{ sf.reason }}</li>
+                    </ul>
+                </div>
+
+                <div v-if="forecast.missing_estimate_tasks?.length" class="rounded-lg tone-warn px-4 py-3 text-xs">
+                    <strong>Missing effort estimates:</strong>
+                    {{ forecast.missing_estimate_tasks.map((t) => t.title).join(', ') }}. Add estimated hours to include them in forecasts.
+                </div>
             </section>
 
-            <!-- Ranked queue + scoring reference -->
+            <!-- Saved Study Blocks (Weekly Agenda) -->
+            <section class="panel overflow-hidden">
+                <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-display text-base font-semibold text-fg">Scheduled study blocks</h2>
+                        <p class="text-xs text-fg-muted mt-0.5">Accepted blocks stay locked against auto-replace whenever you toggle the lock icon.</p>
+                    </div>
+                </div>
+
+                <div v-if="groupedBlocks.length === 0" class="px-5 py-12 text-center text-sm text-fg-muted">
+                    No saved study blocks in this window yet. Click <strong>Generate plan</strong> to preview a schedule.
+                </div>
+
+                <div v-else class="divide-y divide-line">
+                    <div v-for="[dateStr, dayBlocks] in groupedBlocks" :key="dateStr" class="px-5 py-4 space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-semibold text-fg">
+                            <span>{{ formatDate(dateStr) }}</span>
+                            <span v-if="dateStr === todayIso()" class="tone-safe rounded px-1.5 py-0.5 text-[10px]">Today</span>
+                        </div>
+
+                        <ul class="space-y-2">
+                            <li
+                                v-for="b in dayBlocks"
+                                :key="b.id"
+                                class="rounded-[10px] border border-line bg-canvas px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                :class="{ 'opacity-65': b.status === 'completed' }"
+                            >
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <span class="w-1.5 h-10 rounded-full shrink-0 mt-0.5" :style="{ backgroundColor: b.subject?.color || 'var(--brand-accent)' }" aria-hidden="true" />
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-mono text-xs font-semibold text-fg">{{ formatTimeRange(b.scheduled_start, b.scheduled_end) }}</span>
+                                            <span class="text-sm font-semibold text-fg truncate">{{ b.task?.title || b.reviewer?.topic || b.subject?.name }}</span>
+                                            <StatusBadge v-if="b.block_type === 'recovery'" label="Overdue" />
+                                            <StatusBadge v-if="b.status === 'completed'" label="Completed" />
+                                            <StatusBadge v-else-if="b.status === 'missed'" label="Critical" />
+                                            <span v-if="b.is_locked" class="inline-flex items-center gap-1 text-[10.5px] font-medium text-fg-muted">
+                                                <Lock class="w-3 h-3" aria-hidden="true" /> Locked
+                                            </span>
+                                        </div>
+                                        <p class="text-[11.5px] text-fg-muted mt-0.5">
+                                            <span class="font-mono text-fg-secondary">{{ b.subject?.code }}</span> · {{ b.planned_minutes }}m · {{ b.reason }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-1 shrink-0 pl-4 sm:pl-0">
+                                    <router-link
+                                        v-if="b.status === 'scheduled'"
+                                        :to="focusLink(b)"
+                                        class="btn-secondary !py-1 !px-2.5 !text-xs"
+                                        :aria-label="`Start focus session for ${b.task?.title || b.subject?.name}`"
+                                    >
+                                        <Play class="w-3 h-3 text-accent" aria-hidden="true" /> Focus
+                                    </router-link>
+                                    <button
+                                        v-if="b.status === 'scheduled'"
+                                        type="button"
+                                        @click="toggleLock(b)"
+                                        class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle"
+                                        :aria-label="b.is_locked ? 'Unlock block' : 'Lock block'"
+                                    >
+                                        <Lock v-if="b.is_locked" class="w-3.5 h-3.5" aria-hidden="true" />
+                                        <Unlock v-else class="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        v-if="b.status === 'scheduled'"
+                                        type="button"
+                                        @click="setBlockStatus(b, 'completed')"
+                                        class="p-1.5 rounded-lg text-fg-muted hover:text-accent hover:bg-subtle"
+                                        aria-label="Mark block completed"
+                                    >
+                                        <CheckCircle2 class="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        v-if="b.status === 'scheduled'"
+                                        type="button"
+                                        @click="setBlockStatus(b, 'missed')"
+                                        class="p-1.5 rounded-lg text-fg-muted hover:text-[var(--tone-danger-fg)] hover:bg-subtle"
+                                        aria-label="Mark block missed"
+                                    >
+                                        <XCircle class="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        v-if="b.status !== 'completed'"
+                                        type="button"
+                                        @click="deleteBlock(b)"
+                                        class="p-1.5 rounded-lg text-fg-muted hover:text-red-500 hover:bg-subtle"
+                                        aria-label="Delete study block"
+                                    >
+                                        <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Priority Queue + Rules -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <section class="lg:col-span-8 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line">
                         <h2 class="font-display text-base font-semibold text-fg">Active priority queue</h2>
-                        <p class="text-xs text-fg-muted mt-0.5">Raw points out of 130 (not a percentage).</p>
+                        <p class="text-xs text-fg-muted mt-0.5">Raw Study Load points (max 130) used to order scheduling candidates.</p>
                     </div>
                     <div v-if="loadData.ranked_tasks.length === 0" class="px-5 py-10 text-center text-sm text-fg-muted">
                         No active tasks in the queue.
                     </div>
                     <ul v-else class="divide-y divide-line">
-                        <li v-for="(item, idx) in loadData.ranked_tasks" :key="item.task_id" class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <li v-for="(item, idx) in loadData.ranked_tasks" :key="item.task_id" class="px-5 py-3 flex items-center justify-between gap-3">
                             <div class="flex items-start gap-3 min-w-0">
                                 <span class="font-mono text-xs font-semibold text-fg-muted pt-0.5 w-6 shrink-0">#{{ idx + 1 }}</span>
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <router-link :to="`/tasks/${item.task_id}`" class="text-sm font-semibold text-fg hover:text-accent truncate">{{ item.title }}</router-link>
+                                        <router-link :to="`/tasks/${item.task_id}`" class="text-sm font-medium text-fg hover:text-accent truncate">{{ item.title }}</router-link>
                                         <StatusBadge :label="item.risk_label" />
                                     </div>
-                                    <p class="text-xs text-fg-muted mt-0.5">{{ item.reason }}</p>
-                                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-fg-muted mt-1">
-                                        <span v-if="item.subject" class="font-mono">{{ item.subject.code }}</span>
-                                        <span>{{ formatRelativeDue(item.days_until_due) }}</span>
-                                        <span>{{ item.progress }}% done</span>
+                                    <div class="text-[11px] text-fg-muted mt-0.5">
+                                        <span class="font-mono">{{ item.subject?.code }}</span> · {{ formatRelativeDue(item.days_until_due) }} · {{ item.progress }}% done
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-3 shrink-0 pl-9 sm:pl-0">
-                                <span class="font-mono text-sm font-semibold text-fg">{{ item.priority_score }} pts</span>
-                                <router-link :to="`/focus?task_id=${item.task_id}&minutes=${item.suggested_minutes}`" class="btn-ghost !py-1 !text-xs border border-line">
-                                    {{ item.suggested_minutes }}m
-                                </router-link>
-                            </div>
+                            <span class="font-mono text-xs font-semibold text-fg shrink-0">{{ item.priority_score }} pts</span>
                         </li>
                     </ul>
                 </section>
 
                 <section class="lg:col-span-4 panel p-5 h-fit">
                     <h2 class="font-display text-base font-semibold text-fg mb-1">Scoring rules</h2>
-                    <p class="text-xs text-fg-muted mb-3">Weights applied server-side to rank active work.</p>
+                    <p class="text-xs text-fg-muted mb-3">Deterministic weights powering priority & scheduling order.</p>
                     <ul class="divide-y divide-line text-xs">
                         <li v-for="rule in loadData.scoring_rules" :key="rule.label" class="py-2 flex items-center justify-between gap-2">
                             <span class="text-fg-secondary">{{ rule.label }}</span>
@@ -147,5 +453,115 @@ onMounted(fetchData);
                 </section>
             </div>
         </template>
+
+        <!-- Plan / Reschedule Preview Dialog -->
+        <ModalDialog
+            :open="previewOpen"
+            :title="isReschedule ? 'Review rescheduling proposal' : 'Review proposed study plan'"
+            subtitle="Nothing is saved until you approve. Locked and completed blocks are always preserved."
+            max-width="max-w-2xl"
+            @close="previewOpen = false"
+        >
+            <div v-if="preview" class="space-y-4 text-sm">
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="rounded-lg bg-canvas border border-line p-3">
+                        <div class="text-[11px] text-fg-muted">Allocated</div>
+                        <div class="font-display text-lg font-bold text-fg">{{ formatMinutes(preview.allocated_minutes) }}</div>
+                    </div>
+                    <div class="rounded-lg bg-canvas border border-line p-3">
+                        <div class="text-[11px] text-fg-muted">Unallocated</div>
+                        <div class="font-display text-lg font-bold" :class="preview.unallocated_workload_minutes > 0 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
+                            {{ formatMinutes(preview.unallocated_workload_minutes) }}
+                        </div>
+                    </div>
+                    <div class="rounded-lg bg-canvas border border-line p-3">
+                        <div class="text-[11px] text-fg-muted">Preserved locked</div>
+                        <div class="font-display text-lg font-bold text-fg">{{ preview.preserved_blocks.length }}</div>
+                    </div>
+                </div>
+
+                <p v-if="preview.summary" class="text-xs text-fg-secondary">{{ preview.summary }}</p>
+
+                <div v-if="preview.replaced_block_ids?.length" class="rounded-lg tone-warn px-3.5 py-2 text-xs">
+                    Accepting replaces <strong>{{ preview.replaced_block_ids.length }}</strong> existing unlocked future block(s). Locked blocks stay untouched.
+                </div>
+
+                <div v-if="preview.unallocated_tasks?.length" class="rounded-lg tone-danger px-3.5 py-2.5 text-xs space-y-1">
+                    <div class="font-semibold">Unscheduled remaining work:</div>
+                    <ul class="list-disc pl-4 space-y-0.5">
+                        <li v-for="u in preview.unallocated_tasks" :key="u.task_id">{{ u.title }} — {{ u.reason }}</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-semibold text-fg mb-2">Proposed blocks ({{ preview.proposed_blocks.length }})</h3>
+                    <div v-if="preview.proposed_blocks.length === 0" class="text-xs text-fg-muted py-4 text-center border border-line rounded-lg">
+                        No new blocks fit inside your current availability for this period.
+                    </div>
+                    <ul v-else class="divide-y divide-line border border-line rounded-lg max-h-64 overflow-y-auto">
+                        <li v-for="(pb, idx) in preview.proposed_blocks" :key="idx" class="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-fg">
+                                    <span class="font-mono text-fg-muted mr-1.5">{{ pb.date }} {{ formatTimeRange(pb.scheduled_start, pb.scheduled_end) }}</span>
+                                    {{ pb.task_title }}
+                                </div>
+                                <p class="text-[11px] text-fg-muted mt-0.5">{{ pb.reason }}</p>
+                            </div>
+                            <span class="font-mono font-semibold text-accent shrink-0">{{ pb.planned_minutes }}m</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <template #footer>
+                <button type="button" class="btn-secondary" @click="previewOpen = false">Cancel</button>
+                <button type="button" class="btn-primary" :disabled="accepting" @click="acceptPlan">
+                    {{ accepting ? 'Saving...' : 'Accept & save schedule' }}
+                </button>
+            </template>
+        </ModalDialog>
+
+        <!-- Manual Block Dialog -->
+        <ModalDialog :open="addModalOpen" title="Add manual study block" subtitle="Manual blocks are locked by default against auto-rescheduling." @close="addModalOpen = false">
+            <div v-if="blockError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ blockError }}</div>
+            <form id="manual-block-form" @submit.prevent="saveManualBlock" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="mb-sub" class="block text-xs font-medium text-fg-secondary mb-1.5">Subject</label>
+                        <select id="mb-sub" v-model="blockForm.subject_id" required class="input-field" @change="blockForm.task_id = ''">
+                            <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="mb-task" class="block text-xs font-medium text-fg-secondary mb-1.5">Task (optional)</label>
+                        <select id="mb-task" v-model="blockForm.task_id" class="input-field">
+                            <option value="">General study</option>
+                            <option v-for="t in subjectTasks" :key="t.id" :value="t.id">{{ t.title }}</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label for="mb-date" class="block text-xs font-medium text-fg-secondary mb-1.5">Date</label>
+                        <input id="mb-date" v-model="blockForm.date" type="date" required class="input-field" />
+                    </div>
+                    <div>
+                        <label for="mb-time" class="block text-xs font-medium text-fg-secondary mb-1.5">Start time</label>
+                        <input id="mb-time" v-model="blockForm.time" type="time" required class="input-field" />
+                    </div>
+                    <div>
+                        <label for="mb-min" class="block text-xs font-medium text-fg-secondary mb-1.5">Minutes</label>
+                        <input id="mb-min" v-model.number="blockForm.planned_minutes" type="number" min="10" max="240" required class="input-field" />
+                    </div>
+                </div>
+                <div>
+                    <label for="mb-reason" class="block text-xs font-medium text-fg-secondary mb-1.5">Note (optional)</label>
+                    <input id="mb-reason" v-model="blockForm.reason" type="text" placeholder="Group review prep" class="input-field" />
+                </div>
+            </form>
+            <template #footer>
+                <button type="button" class="btn-secondary" @click="addModalOpen = false">Cancel</button>
+                <button type="submit" form="manual-block-form" :disabled="savingBlock" class="btn-primary">{{ savingBlock ? 'Saving...' : 'Save block' }}</button>
+            </template>
+        </ModalDialog>
     </div>
 </template>

@@ -1,4 +1,4 @@
-# StudyPilot — Test & Verification Report (Phase 4)
+# StudyPilot — Test & Verification Report (Phase 4–6A)
 
 ## 1. Test Environment
 - **OS:** Windows (Laragon)
@@ -8,12 +8,12 @@
   - **SQLite `:memory:`** (default `phpunit.xml` configuration)
 - **Timezone:** `Asia/Manila` (`config/app.php`)
 
-## 2. Automated Test Suite Results
+## 2. Automated Test Suite Results (Phase 6A)
 Command executed against real **MySQL 8.4** (`studypilot_test`):
 ```powershell
 $env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --no-ansi
 ```
-Result: **`passed — 15 tests, 88 assertions, 3.71s`**
+Result: **`passed — 20 tests, 140 assertions, 5.69s`**
 
 ### Unit Tests (`tests/Unit/SmartServicesTest.php`)
 - Study Load exact boundary points (`overdue +60`, `today +50`, `tomorrow +40`, `<=3d +30`, `<=7d +15`, progress `<30 / 30 / 60 / 61`, max `130`, completed excluded, remaining-effort cap) — **PASS**
@@ -23,7 +23,7 @@ Result: **`passed — 15 tests, 88 assertions, 3.71s`**
 - `NotificationService` idempotency + auto-resolution of cleared overdue alerts — **PASS**
 - `AchievementService` idempotency + `AcademicRiskService` `Low Risk` + `StudyPlanService` empty when caught up — **PASS**
 
-### Feature Tests (`tests/Feature/StudyPilotApiTest.php`)
+### Feature Tests (`tests/Feature/StudyPilotApiTest.php` & `tests/Feature/PlanningPhase6ATest.php`)
 - Register, duplicate email rejection, dashboard, empty-user analytics zero-denominator check, logout — **PASS**
 - Invalid login rejection + password change revoking other active Sanctum tokens — **PASS**
 - Full user data isolation (subjects, tasks, reviewers, subtasks, cross-user FK association on tasks & study sessions) — **PASS**
@@ -31,19 +31,19 @@ Result: **`passed — 15 tests, 88 assertions, 3.71s`**
 - `Task` rejects manual `'Overdue'` status, completes to `100%`, reopens deriving `50%` from subtasks and clearing `completed_at` — **PASS**
 - Study Load API scoring (`110 pts`), Weak Topic detection, Study Plan, Academic Risk endpoints — **PASS**
 - Unauthenticated access returns `401` on protected endpoints — **PASS**
+- **Phase 6A (`PlanningPhase6ATest`):**
+  - Availability overlap rejection (`422`) and date-specific exception overrides — **PASS**
+  - Workload forecast: zero capacity (`null` utilization), missing estimates, uncapped overload (`>100%`), deadline shortfalls — **PASS**
+  - Adaptive scheduler (`greedy-v1`): hard constraints, locked-block preservation, overdue recovery tagging, idempotent accept, `409 Conflict` on stale SHA-256 fingerprint — **PASS**
+  - Subject archiving/restoration: cancels future scheduled blocks while preserving historical tasks, reviewers, and sessions — **PASS**
+  - Focus Mode `study_block_id` link completes block without marking academic task completed; cross-user block isolation — **PASS**
 
 ## 3. Additional Verification Commands
-- `php artisan db:seed --no-ansi` (MySQL `studypilot`): `Demo student data already exists — skipping reset.` (**PASS** — idempotent)
-- `php vendor/bin/pint --test --no-ansi`: formatted modified PHP files cleanly (**PASS** — see command log)
-- `composer audit --no-interaction`: `No security vulnerability advisories found.` (**PASS**)
-- `npm run build`: succeeded in `1.56s`, zero Vite chunk warnings (main bundle reduced from `551.56 kB` to `187.44 kB`).
+- `php artisan db:seed --no-ansi` (MySQL `studypilot`): demo student data preserved (idempotent), Mon–Sat availability windows present (**PASS**)
+- `php vendor/bin/pint --test --no-ansi`: **`passed`** (after fixing `class_attributes_separation` in `app/Models/StudyBlock.php`)
+- `composer audit --no-interaction`: `No security vulnerability advisories found.` (Phase 4 check — not re-run in 6A; no Composer dependencies changed)
+- `npm run build`: succeeded in `1.83s`, zero Vite chunk warnings (`app-CnSrJSAC.js` `189.37 kB` / `70.62 kB` gzip; `StudyPlanPage-B89sC5_L.js` `21.68 kB` / `6.53 kB` gzip; `dist-*.js` Chart.js `203.78 kB` / `70.33 kB` gzip).
+- Route count: `62` API routes (`php artisan route:list --path=api`).
 
-## 4. Untested Areas & Manual Browser Checklist
-Playwright / headless browser E2E automation was **not run** in this environment. Manually verify in a browser at `360px`, `768px`, `1280px`:
-1. Register → add subject → add task → complete task → confirm Dashboard KPIs update.
-2. Login as demo (`demo@studypilot.test` / `password123`) → add weak reviewer → confirm Weak Topics banner & Study Plan update.
-3. Focus Mode → start timer → switch tab / refresh page → confirm timer resumes accurately → save session → verify Study Sessions & Analytics.
-4. Timeline & Monthly Calendar → verify today highlight between 12 AM–8 AM (`Asia/Manila`).
-5. Notifications dropdown → mark read / mark all read → confirm unread badge clears.
-6. Settings → update weekly study goal → refresh → confirm Dashboard goal bar updates.
-7. Access `/dashboard` while signed out → verify redirect to `/login`.
+## 4. Browser Verification Summary
+See [BROWSER_TEST_REPORT.md](BROWSER_TEST_REPORT.md) for live Chromium QA results across Phase 5 and Phase 6A (including light/dark modes and `390×844` mobile layout).

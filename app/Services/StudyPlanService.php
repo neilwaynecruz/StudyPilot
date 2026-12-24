@@ -26,7 +26,7 @@ final class StudyPlanService
      */
     public function generateForUser(User $user, ?Collection $subjects = null): array
     {
-        $subjects ??= $user->subjects()->with(['tasks.subject', 'reviewers.subject', 'studySessions'])->get();
+        $subjects ??= $user->subjects()->active()->with(['tasks.subject', 'reviewers.subject', 'studySessions'])->get();
         $weekStart = CarbonImmutable::today()->startOfWeek()->toDateString();
 
         $activeTasks = $subjects->flatMap->tasks->where('status', '!=', 'Completed');
