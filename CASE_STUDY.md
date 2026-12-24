@@ -63,7 +63,7 @@ Every academic table enforces strict `user_id` ownership so students can only vi
 
 ### Brand identity
 
-The Guided Monogram uses a continuous S with two angled terminals, echoing the product’s role in helping students choose their next academic task. I selected it after comparing a waypoint-based navigation mark and a folded-page study mark. Its continuous silhouette held up at browser-tab size and worked in both application themes. The outlined Bricolage Grotesque wordmark shares the visual language of the existing interface.
+The Guided Monogram uses a continuous S with two angled terminals, echoing the product’s role in helping students choose their next academic task. The concept comparison included a waypoint-based navigation mark and a folded-page study mark. The monogram’s continuous silhouette held up at browser-tab size and worked in both application themes. The outlined Bricolage Grotesque wordmark shares the visual language of the existing interface.
 
 The identity appears in the landing and authentication headers, the shared workspace navigation, the browser favicon, and the app icon. The [brand presentation](docs/brand/index.html) shows the comparison, final system, and production-build screenshots.
 
@@ -93,3 +93,7 @@ The identity appears in the landing and authentication headers, the shared works
 ## 14. Links
 - **GitHub Repository:** `https://github.com/<your-username>/StudyPilot`
 - **Live Demo:** `https://<your-deployment-url>`
+
+## Phase 7.5 product experience
+
+The dashboard now puts the student's next step and weekly study goal first. The milestone catalog connects progress to actual tasks, study sessions, reviews and plans. The [Phase 7.5 report](docs/PHASE_75_REPORT.md) documents the reliability fixes and verification.

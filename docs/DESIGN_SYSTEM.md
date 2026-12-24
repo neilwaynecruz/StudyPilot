@@ -46,3 +46,7 @@ The Guided Monogram pairs a continuous, directional S with an outlined StudyPilo
 - `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.input-field`: unified `9px` radius and visible `:focus-visible` accent rings.
 - Flat list architecture (`Dashboard` priority queue & `Tasks` page) favored over repetitive nested card grids.
 - Accessibility: skip link (`Skip to content`), `role="dialog"` + `aria-modal="true"` + `Escape` handling, `aria-label` on icon buttons, `aria-current="page"` on active nav, password visibility toggles, and `@media (prefers-reduced-motion: reduce)`.
+
+### Phase 7.5 product refinement
+
+The dashboard uses a goal-first layout, semantic accents for study, learning and milestones, and the existing display, body and numeric typefaces. See [product experience](PRODUCT_EXPERIENCE.md), [motion design](MOTION_DESIGN.md) and [loading states](LOADING_STATES.md).

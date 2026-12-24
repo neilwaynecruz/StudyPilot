@@ -13,7 +13,6 @@ import {
     LinearScale,
     Filler,
 } from 'chart.js';
-import { Trophy, CheckCircle2, Flame, ShieldCheck, BookOpen, Sparkles, Lock } from 'lucide-vue-next';
 import api from '@/lib/api';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
@@ -31,14 +30,6 @@ const recommendations = ref([]);
 const behaviorDays = ref(30);
 const loading = ref(true);
 
-const iconMap = {
-    'check-circle': CheckCircle2,
-    trophy: Trophy,
-    flame: Flame,
-    'shield-check': ShieldCheck,
-    'book-open': BookOpen,
-    sparkles: Sparkles,
-};
 
 const palette = computed(() => chartThemeColors(isDark.value));
 
@@ -200,7 +191,7 @@ onMounted(load);
                 <div class="pt-3 lg:pt-0 lg:pl-5">
                     <div class="text-xs text-fg-muted">Academic risk</div>
                     <div class="mt-1.5"><StatusBadge :label="data.academic_risk.level" /></div>
-                    <div class="font-mono text-[11px] text-fg-muted mt-1">{{ data.academic_risk.score }}/100 (rule-based)</div>
+                    <div class="font-mono text-[11px] text-fg-muted mt-1">{{ data.academic_risk.score }}/100 workload score</div>
                 </div>
             </div>
 
@@ -254,7 +245,7 @@ onMounted(load);
                     <div>
                         <div class="text-xs text-fg-muted">Block completion rate</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">
-                            {{ data.planning.block_completion_rate === null ? 'Insufficient data' : `${data.planning.block_completion_rate}%` }}
+                            {{ data.planning.block_completion_rate === null ? 'Not enough activity yet' : `${data.planning.block_completion_rate}%` }}
                         </div>
                     </div>
                 </div>
@@ -262,8 +253,8 @@ onMounted(load);
 
             <section v-if="data.learning" class="panel px-5 py-4">
                 <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                    <h2 class="font-display text-sm font-semibold text-fg">Recall & retention (30d)</h2>
-                    <router-link to="/flashcards?tab=retention" class="text-[11px] font-medium text-accent hover:underline">Open flashcards retention</router-link>
+                    <h2 class="font-display text-sm font-semibold text-fg">Flashcard progress (last 30 days)</h2>
+                    <router-link to="/flashcards?tab=retention" class="text-[11px] font-medium text-accent hover:underline">See flashcard progress</router-link>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                     <div>
@@ -271,7 +262,7 @@ onMounted(load);
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.recall_success_label }}</div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Scheduled / practice</div>
+                        <div class="text-xs text-fg-muted">Scheduled reviews / extra practice</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.scheduled_reviews_30d }} / {{ data.learning.free_practice_reviews_30d }}</div>
                     </div>
                     <div>
@@ -289,7 +280,7 @@ onMounted(load);
             <section v-if="behavior" class="panel p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h2 class="font-display text-base font-semibold text-fg">Study behavior & consistency</h2>
+                        <h2 class="font-display text-base font-semibold text-fg">Study habits</h2>
                         <p class="text-xs text-fg-muted mt-0.5">Observable records only — no inferred personality or grade predictions.</p>
                     </div>
                     <select v-model.number="behaviorDays" @change="loadBehavior" aria-label="Behavior reporting period" class="input-field !w-auto !py-1.5 text-xs">
@@ -308,16 +299,16 @@ onMounted(load);
                     <div>
                         <div class="text-xs text-fg-muted">On-time completion</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">
-                            {{ behavior.completion_patterns.on_time_rate_percent === null ? 'Insufficient data' : `${behavior.completion_patterns.on_time_rate_percent}%` }}
+                            {{ behavior.completion_patterns.on_time_rate_percent === null ? 'Not enough activity yet' : `${behavior.completion_patterns.on_time_rate_percent}%` }}
                         </div>
-                        <div class="text-[11px] text-fg-muted">{{ behavior.completion_patterns.within_24h_count }} finished ≤24h before due</div>
+                        <div class="text-[11px] text-fg-muted">{{ behavior.completion_patterns.within_24h_count }} finished within one day of the deadline</div>
                     </div>
                     <div>
                         <div class="text-xs text-fg-muted">Planned vs actual (linked)</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">
-                            {{ behavior.planned_vs_actual.ratio_percent === null ? 'Insufficient data' : `${behavior.planned_vs_actual.ratio_percent}%` }}
+                            {{ behavior.planned_vs_actual.ratio_percent === null ? 'Not enough activity yet' : `${behavior.planned_vs_actual.ratio_percent}%` }}
                         </div>
-                        <div class="text-[11px] text-fg-muted">{{ formatMinutes(behavior.planned_vs_actual.actual_linked_minutes) }} linked · {{ formatMinutes(behavior.planned_vs_actual.unlinked_minutes) }} unlinked</div>
+                        <div class="text-[11px] text-fg-muted">{{ formatMinutes(behavior.planned_vs_actual.actual_linked_minutes) }} tied to the plan · {{ formatMinutes(behavior.planned_vs_actual.unlinked_minutes) }} studied outside the plan</div>
                     </div>
                     <div>
                         <div class="text-xs text-fg-muted">Weekly goal attainment</div>
@@ -349,7 +340,7 @@ onMounted(load);
                 <div class="pt-3 border-t border-line space-y-1.5 text-xs">
                     <div class="font-semibold text-fg">Historical effort-estimation insights</div>
                     <p v-if="!behavior.effort_estimation.has_sufficient_data" class="text-fg-muted">
-                        Insufficient data — at least {{ behavior.effort_estimation.min_sample_size }} comparable completed tasks with effort estimates and linked study sessions are required per task type (currently {{ behavior.effort_estimation.comparable_tasks_total }} total).
+                        Not enough activity yet — at least {{ behavior.effort_estimation.min_sample_size }} comparable completed tasks with effort estimates and linked study sessions are required per task type (currently {{ behavior.effort_estimation.comparable_tasks_total }} total).
                     </p>
                     <ul v-else class="list-disc pl-5 space-y-0.5 text-fg-secondary">
                         <li v-for="g in behavior.effort_estimation.by_task_type" :key="g.task_type">{{ g.suggestion }}</li>
@@ -379,7 +370,7 @@ onMounted(load);
             </section>
 
             <section class="panel p-5">
-                <h2 class="font-display text-base font-semibold text-fg mb-4">Subject health</h2>
+                <h2 class="font-display text-base font-semibold text-fg mb-4">Subject progress</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <router-link v-for="s in data.subject_health" :key="s.id" :to="`/subjects/${s.id}`" class="rounded-[10px] border border-line bg-canvas p-4 hover:border-line-strong transition">
                         <div class="flex items-center justify-between gap-2">
@@ -397,30 +388,12 @@ onMounted(load);
                 </div>
             </section>
 
-            <section class="panel p-5">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="font-display text-base font-semibold text-fg">Milestones</h2>
-                    <span class="font-mono text-xs text-fg-muted">{{ data.achievements.filter((a) => a.unlocked).length }}/{{ data.achievements.length }} unlocked</span>
+            <section class="panel flex flex-wrap items-center justify-between gap-3 p-5">
+                <div>
+                    <h2 class="font-display text-base font-semibold">Milestones</h2>
+                    <p class="text-sm text-fg-secondary">{{ data.achievements.filter(item => item.unlocked).length }} of {{ data.achievements.length }} unlocked</p>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <div
-                        v-for="ach in data.achievements"
-                        :key="ach.slug"
-                        class="rounded-[10px] border p-3.5 flex items-start gap-3"
-                        :class="ach.unlocked ? 'border-accent-border bg-accent-soft/50' : 'border-line bg-canvas opacity-65'"
-                    >
-                        <div
-                            class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                            :class="ach.unlocked ? 'bg-accent text-accent-fg' : 'bg-subtle text-fg-muted'"
-                        >
-                            <component :is="ach.unlocked ? (iconMap[ach.icon] || Trophy) : Lock" class="w-4 h-4" aria-hidden="true" />
-                        </div>
-                        <div>
-                            <div class="text-sm font-semibold text-fg">{{ ach.title }}</div>
-                            <p class="text-xs text-fg-secondary mt-0.5">{{ ach.description }}</p>
-                        </div>
-                    </div>
-                </div>
+                <router-link to="/milestones" class="btn-secondary">See your milestones</router-link>
             </section>
         </template>
     </div>

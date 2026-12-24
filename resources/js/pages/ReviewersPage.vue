@@ -195,7 +195,7 @@ onMounted(async () => {
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
                 <h1 class="font-display text-2xl font-bold text-fg">Reviewers</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Organize notes by topic. Self-reported confidence highlights areas worth revisiting.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">Organize notes by topic and mark how well you understand each one.</p>
             </div>
             <button type="button" class="btn-primary self-start sm:self-auto" :disabled="subjects.length === 0" @click="openCreate">
                 <Plus class="w-4 h-4" aria-hidden="true" />
@@ -208,7 +208,7 @@ onMounted(async () => {
             <div class="flex items-start gap-2.5 mb-3">
                 <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                    <h2 class="font-display font-semibold text-sm">Low-confidence topics ({{ weakTopics.length }})</h2>
+                    <h2 class="font-display font-semibold text-sm">Topics to practice ({{ weakTopics.length }})</h2>
                     <p class="text-xs opacity-85 mt-0.5">Based on your self-reported rating — click any topic to start a focused review.</p>
                 </div>
             </div>
@@ -245,12 +245,12 @@ onMounted(async () => {
             </label>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="2" />
+        <LoadingSkeleton v-if="loading" layout="list" label="Loading study notes…" :rows="2" />
 
         <EmptyState
             v-else-if="reviewers.length === 0"
             :icon="FileText"
-            title="No reviewers found"
+            title="No study notes yet"
             description="Save topic summaries and set your confidence level to track exam readiness."
         >
             <template #action v-if="subjects.length > 0">
@@ -325,7 +325,7 @@ onMounted(async () => {
                         </select>
                     </div>
                     <div>
-                        <label for="rev-conf" class="block text-xs font-medium text-fg-secondary mb-1.5">Self-reported confidence</label>
+                        <label for="rev-conf" class="block text-xs font-medium text-fg-secondary mb-1.5">How well do you understand this topic?</label>
                         <select id="rev-conf" v-model="form.confidence_level" required class="input-field">
                             <option v-for="opt in CONFIDENCE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                         </select>

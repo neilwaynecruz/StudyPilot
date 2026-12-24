@@ -104,3 +104,24 @@
 - **Ephemeral Demo Workspace (`/dashboard`):** Signed in as `"Guest Demo"` (`demo-<uuid>@studypilot.local`) with isolated sample subjects/tasks/flashcards — **PASS**
 - **`/settings` Privacy & data:** `Export JSON` (`GET /api/account/export`) returned `200`; `Delete my account` (`DELETE /api/account`) deleted the ephemeral workspace (`200`) and redirected to `/` — **PASS**
 - **Console / Network:** `0` console errors, `0` HTTP `>= 400` responses across all steps.
+
+## Phase 7.5 Chromium verification
+
+Chromium used the Vite production bundle and a dedicated local MySQL 8.4.3 database. Sixteen authenticated modules loaded in Light Mode at 1440 px and Dark Mode at 390 px. The dashboard and milestone pages were also checked at 320, 360, 390, 768, 1024, 1280, 1440, and 1920 px. No horizontal overflow was observed in those checks.
+
+| Journey | Evidence |
+| --- | --- |
+| Registration and checklist | Registered a new student with a Unicode name, hid the optional checklist, refreshed, and restored it from Settings. |
+| Task and milestone | Created and completed a real task through Vue, saw the award, reloaded without replay, and opened a filtered milestone detail. |
+| Slow navigation | Delayed the actual lazy-route chunk. The indicator appeared and cleared after switching to a different destination. |
+| Focus | The empty timer was rejected. A running timer was recovered after reload using a controlled clock advance. It saved one minute of study. |
+| Learning | Opened a scheduled deck, showed the answer, rated the card and reached the session summary. |
+| Planning | Generated a proposal, changed the underlying task, saw the expected 409 and recovery copy, then accepted the fresh plan. |
+| Decision support | Submitted a what-if scenario from the browser, checked that its hypothetical task was absent afterward, and opened Weekly Review. |
+| Interrupted network | Forced a calendar request to fail and recovered with the page’s retry button. |
+| Appearance and accessibility | Checked the Milestones heading, system Dark Mode, Light Mode, reduced motion, the saved motion switch, and Escape dismissal of the mobile drawer. |
+| Account isolation | Signed out across two tabs, started an isolated demo, and confirmed the original student’s subject was absent. |
+
+The run reported no uncaught browser exceptions. The stale-plan test intentionally returned HTTP 409, and the calendar retry used an intentional network failure.
+
+[Baseline dashboard](phase75/baseline-dashboard-light.png) · [Updated dashboard, light](phase75/dashboard-light.png) · [Dashboard, dark mobile](phase75/dashboard-dark.png) · [Milestones, light](phase75/milestones-light.png) · [Milestones, dark mobile](phase75/milestones-dark.png) · [Celebration](phase75/milestone-celebration.png)

@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue';
 import { ChevronLeft, ChevronRight, Save } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
-import { formatDate, formatMinutes } from '@/lib/format';
+import { forecastLabel, formatDate, formatMinutes } from '@/lib/format';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
 
 const app = useAppStore();
@@ -38,7 +38,7 @@ async function loadWeek(weekStart = null) {
 }
 
 async function saveReflection() {
-    if (!review.value) return;
+    if (!review.value || saving.value) return;
     saving.value = true;
     try {
         const { data } = await api.put('/weekly-review/reflection', {
@@ -47,6 +47,7 @@ async function saveReflection() {
         });
         review.value.reflection = data.data;
         app.toast('Weekly reflection saved.');
+        void app.fetchMilestones().catch(() => {});
     } catch (e) {
         app.toast(extractErrorMessage(e, 'Could not save reflection.'), 'error');
     } finally {
@@ -62,16 +63,16 @@ onMounted(() => loadWeek());
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
                 <h1 class="font-display text-2xl font-bold text-fg">Weekly review</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Monday–Sunday academic summary, planning execution, active recall, and optional private reflection.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">See what you got done from Monday to Sunday and reflect privately if you’d like.</p>
             </div>
             <div v-if="review" class="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
-                <button type="button" class="btn-secondary !p-2" aria-label="Previous week" @click="loadWeek(review.prev_week_start)">
+                <button type="button" class="btn-secondary !p-2" aria-label="Previous week" :disabled="loading || saving" @click="loadWeek(review.prev_week_start)">
                     <ChevronLeft class="w-4 h-4" aria-hidden="true" />
                 </button>
                 <span class="font-mono text-xs text-fg px-2 whitespace-nowrap">
                     {{ formatDate(review.week_start) }} – {{ formatDate(review.week_end) }}
                 </span>
-                <button type="button" class="btn-secondary !p-2" aria-label="Next week" @click="loadWeek(review.next_week_start)">
+                <button type="button" class="btn-secondary !p-2" aria-label="Next week" :disabled="loading || saving" @click="loadWeek(review.next_week_start)">
                     <ChevronRight class="w-4 h-4" aria-hidden="true" />
                 </button>
                 <button v-if="!review.is_current_week" type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs ml-1" @click="loadWeek()">
@@ -83,8 +84,12 @@ onMounted(() => loadWeek());
         <LoadingSkeleton v-if="loading" :rows="3" />
 
         <template v-else-if="review">
+            <div v-if="!review.is_future_week && (review.academic.tasks_completed_count || review.study.total_minutes || review.milestones_unlocked)" class="rounded-lg border tone-safe px-4 py-3 text-sm">
+                You completed {{ review.academic.tasks_completed_count }} {{ review.academic.tasks_completed_count === 1 ? 'task' : 'tasks' }} and recorded {{ formatMinutes(review.study.total_minutes) }} of study time.
+                <router-link v-if="review.milestones_unlocked" to="/milestones" class="underline">{{ review.milestones_unlocked }} {{ review.milestones_unlocked === 1 ? 'milestone' : 'milestones' }} unlocked.</router-link>
+            </div>
             <div v-if="review.is_future_week" class="rounded-lg tone-neutral px-4 py-2.5 text-xs">
-                Future week — elapsed-day consistency and study logs are not populated yet.
+                You’re viewing a future week. Study activity will show here as the week happens.
             </div>
 
             <!-- Academic & Study summary -->
@@ -94,7 +99,7 @@ onMounted(() => loadWeek());
                     <dl class="space-y-2 text-xs">
                         <div class="flex justify-between"><dt class="text-fg-secondary">Tasks due this week</dt><dd class="font-mono font-semibold text-fg">{{ review.academic.tasks_due_count }}</dd></div>
                         <div class="flex justify-between"><dt class="text-fg-secondary">Tasks completed</dt><dd class="font-mono font-semibold text-fg">{{ review.academic.tasks_completed_count }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-fg-secondary">On-time completion</dt><dd class="font-mono font-semibold text-fg">{{ review.academic.on_time_rate_percent === null ? 'Insufficient data' : `${review.academic.on_time_rate_percent}%` }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-fg-secondary">On-time completion</dt><dd class="font-mono font-semibold text-fg">{{ review.academic.on_time_rate_percent === null ? 'Not enough activity yet' : `${review.academic.on_time_rate_percent}%` }}</dd></div>
                         <div class="flex justify-between"><dt class="text-fg-secondary">Still open (due this week)</dt><dd class="font-mono font-semibold text-fg">{{ review.academic.open_due_this_week }}</dd></div>
                     </dl>
                 </div>
@@ -103,8 +108,8 @@ onMounted(() => loadWeek());
                     <h2 class="font-display text-sm font-semibold text-fg">Study activity</h2>
                     <dl class="space-y-2 text-xs">
                         <div class="flex justify-between"><dt class="text-fg-secondary">Total recorded time</dt><dd class="font-mono font-semibold text-accent">{{ formatMinutes(review.study.total_minutes) }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-fg-secondary">Weekly goal attainment</dt><dd class="font-mono font-semibold text-fg">{{ review.study.goal_attainment_percent === null ? '—' : `${review.study.goal_attainment_percent}%` }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-fg-secondary">Active study days</dt><dd class="font-mono font-semibold text-fg">{{ review.study.active_days }} / {{ review.elapsed_days }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-fg-secondary">Weekly study goal</dt><dd class="font-mono font-semibold text-fg">{{ review.study.goal_attainment_percent === null ? '—' : `${review.study.goal_attainment_percent}%` }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-fg-secondary">Days with any study time</dt><dd class="font-mono font-semibold text-fg">{{ review.study.active_days }} / {{ review.elapsed_days }}</dd></div>
                         <div class="flex justify-between"><dt class="text-fg-secondary">Consistency</dt><dd class="font-mono font-semibold text-fg">{{ review.study.consistency_percent === null ? '—' : `${review.study.consistency_percent}%` }}</dd></div>
                     </dl>
                 </div>
@@ -113,10 +118,10 @@ onMounted(() => loadWeek());
             <!-- Planning & Learning -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <section class="panel p-5 space-y-3">
-                    <h2 class="font-display text-sm font-semibold text-fg">Planning execution</h2>
+                    <h2 class="font-display text-sm font-semibold text-fg">Study plan progress</h2>
                     <dl class="space-y-2 text-xs">
                         <div class="flex justify-between"><dt class="text-fg-secondary">Planned blocks</dt><dd class="font-mono font-semibold text-fg">{{ review.planning.total_blocks }} ({{ formatMinutes(review.planning.planned_minutes) }})</dd></div>
-                        <div class="flex justify-between"><dt class="text-fg-secondary">Actual linked time</dt><dd class="font-mono font-semibold text-accent">{{ formatMinutes(review.planning.actual_linked_minutes) }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-fg-secondary">Study time logged for blocks</dt><dd class="font-mono font-semibold text-accent">{{ formatMinutes(review.planning.actual_linked_minutes) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-fg-secondary">Completed / missed / cancelled</dt><dd class="font-mono font-semibold text-fg">{{ review.planning.completed_blocks }} / {{ review.planning.missed_blocks }} / {{ review.planning.cancelled_blocks }}</dd></div>
                     </dl>
                 </section>
@@ -125,9 +130,9 @@ onMounted(() => loadWeek());
                     <h2 class="font-display text-sm font-semibold text-fg">Learning activity</h2>
                     <dl class="space-y-2 text-xs">
                         <div class="flex justify-between"><dt class="text-fg-secondary">Scheduled reviews</dt><dd class="font-mono font-semibold text-fg">{{ review.learning.scheduled_reviews_count }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-fg-secondary">Free practice (separate)</dt><dd class="font-mono font-semibold text-fg">{{ review.learning.free_practice_count }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-fg-secondary">Free practice</dt><dd class="font-mono font-semibold text-fg">{{ review.learning.free_practice_count }}</dd></div>
                         <div class="flex justify-between">
-                            <dt class="text-fg-secondary">Ratings (A / H / G / E)</dt>
+                            <dt class="text-fg-secondary">Ratings (Again / Hard / Good / Easy)</dt>
                             <dd class="font-mono text-fg">
                                 {{ review.learning.rating_breakdown.again }} / {{ review.learning.rating_breakdown.hard }} / {{ review.learning.rating_breakdown.good }} / {{ review.learning.rating_breakdown.easy }}
                             </dd>
@@ -143,11 +148,11 @@ onMounted(() => loadWeek());
                     <span class="text-[11px] font-mono text-fg-muted">Current snapshot · {{ formatDate(review.outlook.period_start) }} – {{ formatDate(review.outlook.period_end) }}</span>
                 </div>
                 <p class="text-xs text-fg-secondary">
-                    Classification: <strong class="text-fg">{{ review.outlook.classification }}</strong> ·
-                    Workload <span class="font-mono">{{ formatMinutes(review.outlook.estimated_workload_minutes) }}</span> vs usable capacity
-                    <span class="font-mono">{{ formatMinutes(review.outlook.usable_capacity_minutes) }}</span>
+                    <strong class="text-fg">{{ forecastLabel(review.outlook.classification) }}</strong> ·
+                    Time needed <span class="font-mono">{{ formatMinutes(review.outlook.estimated_workload_minutes) }}</span> compared with
+                    <span class="font-mono">{{ formatMinutes(review.outlook.usable_capacity_minutes) }}</span> available to study
                     <template v-if="review.outlook.utilization_percent !== null"> ({{ review.outlook.utilization_percent }}%)</template>.
-                    <span v-if="review.outlook.shortfalls_count > 0"> {{ review.outlook.shortfalls_count }} deadline shortfall(s) ahead.</span>{{ ' ' }}
+                    <span v-if="review.outlook.shortfalls_count > 0"> {{ review.outlook.shortfalls_count }} tasks may need more time before they’re due.</span>{{ ' ' }}
                     <span v-if="review.outlook.current_due_flashcards > 0">{{ review.outlook.current_due_flashcards }} flashcard(s) currently in your daily queue.</span>
                 </p>
                 <div class="flex flex-wrap gap-2 pt-1">

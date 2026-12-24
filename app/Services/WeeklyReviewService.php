@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class WeeklyReviewService
 {
     public function __construct(
         private readonly WorkloadForecastService $forecastService,
         private readonly ReviewQueueService $reviewQueueService,
+        private readonly AchievementService $achievementService,
     ) {}
 
     /**
@@ -52,7 +54,14 @@ final class WeeklyReviewService
             ->get();
         $studyMinutes = (int) $sessions->sum('duration_minutes');
         $activeDays = $sessions->pluck('session_date')->filter()->map(fn ($d) => $d->toDateString())->unique()->count();
-        $goalMinutes = max(0, (int) $user->weekly_study_goal_hours * 60);
+        $goalMinutes = $isCurrentWeek
+            ? max(0, $user->weekly_study_goal_hours * 60)
+            : (int) DB::table('weekly_study_goals')->where('user_id', $user->id)
+                ->where('week_start', $weekStart->toDateString())->value('goal_minutes');
+        $milestones = collect($this->achievementService->catalogForUser($user))->filter(
+            fn (array $milestone): bool => $milestone['unlocked'] && $milestone['achieved_at'] !== null
+                && CarbonImmutable::parse($milestone['achieved_at'])->betweenIncluded($weekStart->startOfDay(), $weekEnd->endOfDay())
+        )->count();
 
         $bySubject = $sessions->groupBy('subject_id')->map(function ($rows) {
             $sub = $rows->first()?->subject;
@@ -147,6 +156,7 @@ final class WeeklyReviewService
                 'shortfalls_count' => count($outlook['deadline_shortfalls']),
                 'current_due_flashcards' => $queue['counts']['included_today'],
             ],
+            'milestones_unlocked' => $milestones,
             'reflection' => $reflection ? [
                 'went_well' => $reflection->went_well ?? '',
                 'challenges' => $reflection->challenges ?? '',

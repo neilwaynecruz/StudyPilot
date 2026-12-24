@@ -105,6 +105,18 @@ class AuthController extends Controller
         ]);
     }
 
+    public function updateEngagement(Request $request): JsonResponse
+    {
+        $request->user()->update($request->validate([
+            'milestone_celebrations' => ['sometimes', 'boolean'],
+            'onboarding_dismissed' => ['sometimes', 'boolean'],
+            'study_reminders' => ['sometimes', 'boolean'],
+            'weekly_progress_summaries' => ['sometimes', 'boolean'],
+        ]));
+
+        return response()->json(['user' => $this->formatUser($request->user()->fresh())]);
+    }
+
     public function updatePassword(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -168,6 +180,7 @@ class AuthController extends Controller
             'flashcard_reviews' => $user->flashcardReviews()->get()->toArray(),
             'exam_preparations' => $user->examPreparations()->with('topics')->get()->toArray(),
             'weekly_reflections' => $user->weeklyReflections()->get()->toArray(),
+            'weekly_study_goals' => DB::table('weekly_study_goals')->where('user_id', $user->id)->get(),
             'achievements' => $user->achievements()->get()->toArray(),
         ];
 
@@ -213,6 +226,10 @@ class AuthController extends Controller
             'program' => $user->program,
             'semester' => $user->semester,
             'weekly_study_goal_hours' => (int) $user->weekly_study_goal_hours,
+            'milestone_celebrations' => $user->milestone_celebrations ?? true,
+            'onboarding_dismissed' => $user->onboarding_dismissed ?? false,
+            'study_reminders' => $user->study_reminders ?? true,
+            'weekly_progress_summaries' => $user->weekly_progress_summaries ?? true,
             'created_at' => $user->created_at?->toIso8601String(),
         ];
     }

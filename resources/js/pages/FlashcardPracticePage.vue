@@ -51,6 +51,10 @@ function persistRecovery() {
     localStorage.setItem(storageKey.value, JSON.stringify({
         session_id: session.value.id,
         mode: mode.value,
+        deckId,
+        examPrepId,
+        studyBlockId,
+        pendingIdemKey: pendingIdemKey.value,
         queue: queue.value,
         currentIndex: currentIndex.value,
         startedAtMs: startedAtMs.value,
@@ -64,18 +68,23 @@ async function initSession() {
     try {
         // Attempt recovery from active session in localStorage when matching query parameters
         const savedRaw = localStorage.getItem(storageKey.value);
-        if (savedRaw && !deckId && !examPrepId && !studyBlockId) {
+        if (savedRaw) {
             try {
                 const saved = JSON.parse(savedRaw);
-                const { data } = await api.get(`/reviews/sessions/${saved.session_id}`);
-                if (data.data?.status === 'active' && Array.isArray(saved.queue) && saved.currentIndex < saved.queue.length) {
+                const matches = saved.mode === mode.value
+                    && (saved.deckId ?? null) === (deckId ?? null)
+                    && (saved.examPrepId ?? null) === (examPrepId ?? null)
+                    && (saved.studyBlockId ?? null) === (studyBlockId ?? null);
+                const data = matches ? (await api.get('/reviews/sessions/' + saved.session_id)).data : null;
+                if (data?.data?.status === 'active' && Array.isArray(saved.queue) && saved.currentIndex <= saved.queue.length) {
                     session.value = data.data;
                     mode.value = data.data.mode;
                     queue.value = saved.queue;
                     currentIndex.value = saved.currentIndex;
                     startedAtMs.value = saved.startedAtMs || Date.now();
                     ratingsCount.value = saved.ratingsCount || { again: 0, hard: 0, good: 0, easy: 0 };
-                    pendingIdemKey.value = generateIdemKey();
+                    pendingIdemKey.value = saved.pendingIdemKey || generateIdemKey();
+                    if (currentIndex.value === queue.value.length) await finishSession(queue.value.length === 0);
                     loading.value = false;
                     return;
                 }
@@ -101,7 +110,7 @@ async function initSession() {
             await finishSession(true);
         }
     } catch (e) {
-        errorMessage.value = extractErrorMessage(e, 'Could not start review session.');
+        errorMessage.value = extractErrorMessage(e, 'Your review couldn’t start. Try again.');
     } finally {
         loading.value = false;
     }
@@ -113,6 +122,7 @@ async function submitRating(rating) {
     errorMessage.value = '';
     feedback.value = '';
     const card = currentCard.value;
+    persistRecovery();
 
     try {
         const { data } = await api.post(`/reviews/sessions/${session.value.id}/submit`, {
@@ -122,7 +132,8 @@ async function submitRating(rating) {
             expected_version: card.version,
         });
 
-        ratingsCount.value[rating] = (ratingsCount.value[rating] || 0) + 1;
+        const recordedRating = data.review?.rating ?? rating;
+        ratingsCount.value[recordedRating] = (ratingsCount.value[recordedRating] || 0) + 1;
         feedback.value = data.summary;
         revealed.value = false;
         showHint.value = false;
@@ -136,7 +147,8 @@ async function submitRating(rating) {
     } catch (e) {
         const status = e.response?.status;
         if (status === 409) {
-            errorMessage.value = 'This card changed in another tab or session. Please reload the queue to avoid overwriting newer progress.';
+            errorMessage.value = 'This card changed in another tab. Return to your flashcards and open a fresh review.';
+            localStorage.removeItem(storageKey.value);
         } else {
             errorMessage.value = extractErrorMessage(e, 'Could not save review rating. Try again.');
         }
@@ -156,6 +168,7 @@ async function finishSession(skipLog = false) {
         });
         completedSummary.value = data.data;
         localStorage.removeItem(storageKey.value);
+        if (!skipLog) void app.fetchMilestones().catch(() => {});
     } catch (e) {
         errorMessage.value = extractErrorMessage(e, 'Could not complete session.');
     }
@@ -163,7 +176,7 @@ async function finishSession(skipLog = false) {
 
 function handleKeydown(e) {
     const tag = e.target?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag) || e.target?.isContentEditable) return;
     if (!currentCard.value || completedSummary.value || loading.value) return;
 
     if (e.code === 'Space') {
@@ -210,7 +223,7 @@ function formatTimer(sec) {
             </div>
         </div>
 
-        <h1 class="sr-only">Active recall practice</h1>
+        <h1 class="sr-only">Flashcard practice</h1>
 
         <LoadingSkeleton v-if="loading" :rows="2" />
 

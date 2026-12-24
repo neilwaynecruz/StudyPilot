@@ -36,6 +36,7 @@ async function saveProgress() {
         const { data } = await api.patch(`/tasks/${task.value.id}/progress`, { progress: progressDraft.value });
         task.value = { ...task.value, ...data.data };
         app.toast('Progress updated.');
+        void app.fetchMilestones(true).catch(() => {});
     } catch {
         app.toast('Could not update progress.', 'error');
     }
@@ -47,6 +48,7 @@ async function toggleComplete() {
         task.value = { ...task.value, ...data.data };
         progressDraft.value = task.value.progress;
         app.toast(data.message);
+        void app.fetchMilestones(true).catch(() => {});
     } catch {
         app.toast('Could not update task.', 'error');
     }
@@ -68,6 +70,7 @@ async function toggleSubtask(st) {
     try {
         const { data } = await api.patch(`/tasks/${task.value.id}/subtasks/${st.id}`, { is_completed: !st.is_completed });
         st.is_completed = data.data.is_completed;
+        void app.fetchMilestones(true).catch(() => {});
     } catch {
         app.toast('Could not update subtask.', 'error');
     }
@@ -77,6 +80,7 @@ async function removeSubtask(id) {
     try {
         await api.delete(`/tasks/${task.value.id}/subtasks/${id}`);
         task.value.subtasks = task.value.subtasks.filter((s) => s.id !== id);
+        void app.fetchMilestones(true).catch(() => {});
     } catch {
         app.toast('Could not remove subtask.', 'error');
     }
@@ -187,7 +191,7 @@ onMounted(load);
                             <div class="flex justify-between"><dt class="text-fg-muted">Countdown</dt><dd class="font-medium text-fg">{{ formatRelativeDue(task.days_until_due) }}</dd></div>
                             <div class="flex justify-between"><dt class="text-fg-muted">Difficulty</dt><dd class="font-medium text-fg">{{ task.difficulty }}</dd></div>
                             <div class="flex justify-between"><dt class="text-fg-muted">Est. effort</dt><dd class="font-mono font-medium text-fg">{{ task.estimated_hours }}h</dd></div>
-                            <div v-if="task.status !== 'Completed'" class="flex justify-between"><dt class="text-fg-muted">Load score</dt><dd class="font-mono font-semibold text-accent">{{ task.priority_score }} pts</dd></div>
+                            <div v-if="task.status !== 'Completed'" class="flex justify-between"><dt class="text-fg-muted">Priority score</dt><dd class="font-mono font-semibold text-accent">{{ task.priority_score }} pts</dd></div>
                         </dl>
                     </section>
 

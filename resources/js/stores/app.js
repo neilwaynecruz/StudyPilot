@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import api from '@/lib/api';
 
 let toastSeq = 1;
+let milestoneRequest;
 
 export const useAppStore = defineStore('app', {
     state: () => ({
@@ -10,6 +11,8 @@ export const useAppStore = defineStore('app', {
         unreadCount: 0,
         toasts: [],
         sidebarOpen: false,
+        milestones: null,
+        celebration: null,
     }),
 
     actions: {
@@ -23,6 +26,33 @@ export const useAppStore = defineStore('app', {
 
         dismissToast(id) {
             this.toasts = this.toasts.filter((t) => t.id !== id);
+        },
+
+        async fetchMilestones(afterTaskChange = false) {
+            const token = localStorage.getItem('studypilot_token');
+            if (milestoneRequest?.token === token) {
+                if (!afterTaskChange) return milestoneRequest.promise;
+                await milestoneRequest.promise.catch(() => {});
+                if (localStorage.getItem('studypilot_token') !== token) return;
+                return this.fetchMilestones();
+            }
+
+            const promise = api.post('/achievements/check').then(({ data }) => {
+                if (localStorage.getItem('studypilot_token') !== token) return;
+                this.milestones = data;
+                if (data.newly_earned.length) {
+                    this.celebration = data.newly_earned;
+                } else if (this.celebration) {
+                    const stillUnlocked = this.celebration.filter(award =>
+                        data.achievements.some(item => item.slug === award.slug && item.unlocked)
+                    );
+                    this.celebration = stillUnlocked.length ? stillUnlocked : null;
+                }
+            }).finally(() => {
+                if (milestoneRequest?.promise === promise) milestoneRequest = undefined;
+            });
+            milestoneRequest = { token, promise };
+            return promise;
         },
 
         async fetchSubjects() {

@@ -14,8 +14,10 @@ import {
 import {
     ArrowRight,
     Play,
-    AlertTriangle,
-    Plus,
+    BookOpen,
+    Target,
+    Trophy,
+    Check,
     CalendarClock,
     Bell,
 } from 'lucide-vue-next';
@@ -24,6 +26,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
 import {
+    formatMinutes,
     formatRelativeDue,
     formatTimeAgo,
     healthBarColor,
@@ -40,6 +43,7 @@ const { isDark } = useTheme();
 
 const data = ref(null);
 const loading = ref(true);
+const loadError = ref(false);
 
 const greeting = computed(() => {
     const h = new Date().getHours();
@@ -48,15 +52,41 @@ const greeting = computed(() => {
     return 'Good evening';
 });
 
-const firstName = computed(() => auth.user?.name?.split(' ')[0] || 'Student');
+const firstName = computed(() => auth.user?.name?.trim().split(/\s+/u)[0] || 'student');
 
-const dateStamp = computed(() => {
-    const now = new Date();
-    return {
-        month: now.toLocaleDateString('en-US', { month: 'short' }),
-        day: now.getDate(),
-    };
+const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+const goalMinutes = computed(() => Math.max(1, data.value?.overview.weekly_study_goal_hours ?? 15) * 60);
+const remainingMinutes = computed(() => Math.max(0, goalMinutes.value - (data.value?.overview.study_minutes_this_week ?? 0)));
+const earnedCount = computed(() => app.milestones?.achievements.filter(item => item.unlocked).length ?? 0);
+const supportingMessage = computed(() => {
+    const upcoming = data.value.overview.tasks_due_tomorrow;
+    if (upcoming) return upcoming === 1 ? 'A task is due tomorrow. See your next steps below.' : upcoming + ' tasks are due tomorrow. See where to start below.';
+    if (!remainingMinutes.value) return 'You’ve reached your study goal for this week.';
+    if (data.value.learning.due_today) return 'You have flashcards ready. Start with a short review whenever you’re ready.';
+    if (data.value.today_blocks.some(block => block.status === 'scheduled')) return 'You have study time planned today. See what’s on your schedule.';
+    return data.value.overview.pending_tasks ? 'Pick one task below to give today a clear starting point.' : 'Add a task or plan some study time whenever you’re ready.';
 });
+
+const setupSteps = [
+    { key: 'profile', title: 'Finish your profile', detail: 'Add your program and semester.', to: '/settings' },
+    { key: 'subject', title: 'Add a subject', detail: 'Keep each class’s work in one place.', to: '/subjects' },
+    { key: 'task', title: 'Add a task', detail: 'Keep an upcoming deadline in view.', to: '/tasks' },
+    { key: 'availability', title: 'Set your study hours', detail: 'Help StudyPilot suggest time that fits your week.', to: '/settings#availability' },
+    { key: 'focus', title: 'Try Focus Mode', detail: 'Record a timed study session.', to: '/focus' },
+];
+const onboardingDone = computed(() => Object.values(app.milestones?.onboarding ?? {}).filter(Boolean).length);
+const updatingSetup = ref(false);
+
+async function hideSetup() {
+    updatingSetup.value = true;
+    try {
+        await auth.updateEngagement({ onboarding_dismissed: true });
+    } catch {
+        app.toast('We couldn’t hide the checklist. Try again.', 'error');
+    } finally {
+        updatingSetup.value = false;
+    }
+}
 
 const riskToneClass = computed(() => {
     const level = data.value?.academic_risk?.level;
@@ -67,9 +97,7 @@ const riskToneClass = computed(() => {
 });
 
 const goalProgress = computed(() => {
-    const hrs = data.value?.overview?.study_hours_this_week || 0;
-    const goal = data.value?.overview?.weekly_study_goal_hours || 15;
-    return Math.min(100, Math.round((hrs / Math.max(1, goal)) * 100));
+    return Math.floor((goalMinutes.value - remainingMinutes.value) / goalMinutes.value * 100);
 });
 
 const palette = computed(() => chartThemeColors(isDark.value));
@@ -96,6 +124,7 @@ const weeklyStudyOptions = computed(() => {
     const c = palette.value;
     return {
         responsive: true,
+        animation: false,
         maintainAspectRatio: false,
         plugins: {
             legend: { display: false },
@@ -151,6 +180,7 @@ const statusOptions = computed(() => {
     const c = palette.value;
     return {
         responsive: true,
+        animation: false,
         maintainAspectRatio: false,
         cutout: '68%',
         plugins: {
@@ -179,12 +209,14 @@ const statusOptions = computed(() => {
 
 async function load() {
     loading.value = true;
+    loadError.value = false;
+    void app.fetchMilestones().catch(() => {});
     try {
         const res = await api.get('/dashboard');
         data.value = res.data;
         app.unreadCount = res.data.unread_notifications_count ?? app.unreadCount;
     } catch {
-        app.toast('Failed to load dashboard.', 'error');
+        loadError.value = true;
     } finally {
         loading.value = false;
     }
@@ -195,134 +227,85 @@ onMounted(load);
 
 <template>
     <div class="space-y-6">
-        <LoadingSkeleton v-if="loading" :rows="3" />
+        <LoadingSkeleton v-if="loading" layout="dashboard" label="Getting your dashboard ready…" />
+        <div v-else-if="loadError" class="panel p-5">
+            <p role="alert" class="text-sm text-fg-secondary">Your dashboard couldn’t load.</p>
+            <button type="button" class="btn-secondary mt-3" @click="load">Try again</button>
+        </div>
 
         <template v-else-if="data">
-            <!-- Editorial Overview Strip (inspired by LifePath calm header) -->
-            <section class="panel p-5 sm:p-6">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                    <!-- Date tile + greeting + remaining count -->
-                    <div class="lg:col-span-5 flex items-center gap-4">
-                        <div class="w-14 h-16 rounded-[10px] border border-line bg-canvas flex flex-col items-center justify-center shrink-0">
-                            <span class="text-[10px] font-medium text-fg-muted uppercase tracking-wide">{{ dateStamp.month }}</span>
-                            <span class="font-display text-2xl font-bold text-fg leading-none mt-0.5">{{ dateStamp.day }}</span>
-                        </div>
-                        <div class="min-w-0">
-                            <h1 class="font-display text-xl sm:text-2xl font-bold text-fg truncate">
-                                {{ greeting }}, {{ firstName }}.
-                            </h1>
-                            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1">
-                                <span class="font-display text-2xl font-bold text-fg leading-none">{{ data.overview.pending_tasks }}</span>
-                                <span class="text-xs text-fg-secondary">
-                                    active {{ data.overview.pending_tasks === 1 ? 'task' : 'tasks' }}
-                                    <template v-if="data.overview.overdue_tasks > 0">
-                                        · <span class="font-semibold text-[var(--tone-danger-fg)]">{{ data.overview.overdue_tasks }} overdue</span>
-                                    </template>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Mini 7-day study bar chart -->
-                    <div class="lg:col-span-4 lg:border-l lg:border-line lg:pl-6">
-                        <div class="flex items-center justify-between text-xs mb-2">
-                            <span class="font-medium text-fg-secondary">Study time this week</span>
-                            <span class="font-mono font-semibold text-fg">{{ data.overview.study_hours_this_week }}h / {{ data.overview.weekly_study_goal_hours }}h</span>
-                        </div>
-                        <div class="h-24">
-                            <Bar :data="weeklyStudyChart" :options="weeklyStudyOptions" />
-                        </div>
-                    </div>
-
-                    <!-- Completion progress + primary CTA -->
-                    <div class="lg:col-span-3 lg:border-l lg:border-line lg:pl-6 space-y-3">
-                        <div class="flex items-baseline justify-between">
-                            <span class="font-display text-3xl font-bold text-fg leading-none">{{ data.overview.completion_rate }}%</span>
-                            <span class="text-xs text-fg-muted">{{ data.overview.completed_tasks }}/{{ data.overview.total_tasks }} done</span>
-                        </div>
-                        <div class="h-1.5 rounded-full bg-muted overflow-hidden">
-                            <div class="h-full rounded-full bg-accent transition-all duration-500" :style="{ width: `${data.overview.completion_rate}%` }" />
-                        </div>
-                        <div class="flex items-center justify-between text-[11px] text-fg-muted">
-                            <span>Weekly goal</span>
-                            <span class="font-mono">{{ goalProgress }}%</span>
-                        </div>
-                    </div>
+            <header class="dashboard-intro flex flex-wrap items-end justify-between gap-4">
+                <div class="min-w-0">
+                    <p class="mb-1 text-sm text-fg-secondary">{{ dateLabel }}</p>
+                    <h1 class="font-display text-3xl font-bold leading-tight text-fg sm:text-4xl">
+                        {{ greeting }}, <span class="dashboard-greeting-name">{{ firstName }}</span>.
+                    </h1>
+                    <p class="mt-2 text-sm leading-relaxed text-fg-secondary">{{ supportingMessage }}</p>
                 </div>
+                <router-link to="/study-plan" class="btn-primary">
+                    Study plan <ArrowRight class="size-4" aria-hidden="true" />
+                </router-link>
+            </header>
 
-                <!-- Quiet inline Academic Risk row -->
-                <div class="mt-5 pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-start sm:items-center gap-2.5 text-xs sm:text-[13px] min-w-0">
-                        <span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold shrink-0" :class="riskToneClass">
-                            <AlertTriangle v-if="data.academic_risk.score >= 52" class="w-3 h-3" aria-hidden="true" />
-                            {{ data.academic_risk.level }} · {{ data.academic_risk.score }}/100
-                        </span>
-                        <span class="text-fg-secondary truncate sm:whitespace-normal">{{ data.academic_risk.explanation }}</span>
+            <section class="panel p-4 sm:p-5" aria-labelledby="weekly-goal-title">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="rounded-lg tone-safe p-2"><Target class="size-5" aria-hidden="true" /></span>
+                        <div>
+                            <h2 id="weekly-goal-title" class="font-display font-semibold">Your weekly study goal</h2>
+                            <p class="text-sm text-fg-secondary">{{ formatMinutes(data.overview.study_minutes_this_week) }} of {{ formatMinutes(goalMinutes) }} recorded</p>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <router-link to="/tasks" class="btn-secondary !py-1.5 !text-xs">
-                            <Plus class="w-3.5 h-3.5" aria-hidden="true" />
-                            Tasks
-                        </router-link>
-                        <router-link to="/study-plan" class="btn-primary !py-1.5 !text-xs">
-                            Study plan
-                        </router-link>
-                    </div>
+                    <span class="font-display text-lg font-semibold text-accent">{{ goalProgress }}%</span>
                 </div>
-
-                <!-- Concise today's schedule & capacity forecast row -->
-                <div v-if="data.forecast_summary" class="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex flex-wrap items-center gap-2 text-fg-secondary">
-                        <span class="font-medium text-fg">7-day forecast:</span>
-                        <span
-                            class="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
-                            :class="data.forecast_summary.classification === 'Overloaded' ? 'tone-danger' : data.forecast_summary.classification === 'Limited Flexibility' ? 'tone-warn' : data.forecast_summary.classification === 'Manageable' ? 'tone-safe' : 'tone-neutral'"
-                        >
-                            {{ data.forecast_summary.classification }}
-                            <template v-if="data.forecast_summary.utilization_percent !== null"> · {{ data.forecast_summary.utilization_percent }}%</template>
-                        </span>
-                        <span v-if="data.forecast_summary.shortfalls_count > 0" class="text-[var(--tone-danger-fg)] font-medium">
-                            {{ data.forecast_summary.shortfalls_count }} deadline shortfall{{ data.forecast_summary.shortfalls_count === 1 ? '' : 's' }}
-                        </span>
-                    </div>
-                    <span class="font-mono text-[11px] text-fg-muted">
-                        <template v-if="data.today_blocks?.length">{{ data.today_blocks.length }} block{{ data.today_blocks.length === 1 ? '' : 's' }} today</template>
-                        <template v-else-if="!data.forecast_summary.has_availability_configured">
-                            <router-link to="/settings#availability" class="text-accent hover:underline font-sans font-medium">Set availability</router-link>
-                        </template>
-                        <template v-else>No blocks scheduled today</template>
-                    </span>
-                </div>
-
-                <!-- Concise active recall & exam prep strip -->
-                <div v-if="data.learning" class="mt-2.5 pt-2.5 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-secondary">
-                        <span>
-                            <strong class="text-fg font-mono">{{ data.learning.due_today }}</strong> flashcard{{ data.learning.due_today === 1 ? '' : 's' }} in daily queue
-                        </span>
-                        <span v-if="data.learning.overdue_reviews > 0" class="text-[var(--tone-danger-fg)] font-medium">
-                            {{ data.learning.overdue_reviews }} overdue
-                        </span>
-                        <span v-if="data.learning.upcoming_exams_count > 0" class="text-fg-muted">
-                            · {{ data.learning.upcoming_exams_count }} upcoming exam{{ data.learning.upcoming_exams_count === 1 ? '' : 's' }}
-                        </span>
-                    </div>
-                    <div class="flex items-center gap-3 shrink-0">
-                        <router-link to="/scenarios" class="text-fg-secondary hover:text-fg font-medium">Simulator</router-link>
-                        <router-link to="/weekly-review" class="text-fg-secondary hover:text-fg font-medium">Weekly review</router-link>
-                        <router-link v-if="data.learning.upcoming_exams_count > 0" to="/exam-prep" class="text-fg-secondary hover:text-fg font-medium">Exam prep</router-link>
-                        <router-link to="/flashcards/practice" class="text-accent hover:underline font-medium">Start recall</router-link>
-                    </div>
+                <progress class="student-progress mt-3" :value="goalProgress" max="100" aria-labelledby="weekly-goal-title" />
+                <div class="mt-2 flex flex-wrap justify-between gap-2 text-xs text-fg-secondary">
+                    <p>{{ remainingMinutes ? formatMinutes(remainingMinutes) + ' to reach your goal' : 'You reached your goal this week.' }}</p>
+                    <router-link to="/weekly-review" class="font-medium text-accent hover:underline">Weekly review</router-link>
                 </div>
             </section>
 
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <router-link to="/flashcards/practice" class="rounded-lg border tone-review px-4 py-3 hover:underline">
+                    <BookOpen class="mb-1 size-4" aria-hidden="true" />
+                    <strong class="block font-display text-xl">{{ data.learning.due_today }}</strong>
+                    <span class="text-sm">Cards ready to review</span>
+                </router-link>
+                <router-link to="/weekly-review" class="rounded-lg border tone-warn px-4 py-3 hover:underline">
+                    <CalendarClock class="mb-1 size-4" aria-hidden="true" />
+                    <strong class="block font-display text-xl">{{ app.milestones?.study_days ?? '—' }}</strong>
+                    <span class="block text-sm">Study days this month</span>
+                    <span class="block text-xs">15 minutes or more</span>
+                </router-link>
+                <router-link to="/milestones" class="rounded-lg border tone-safe px-4 py-3 hover:underline">
+                    <Trophy class="mb-1 size-4" aria-hidden="true" />
+                    <strong class="block font-display text-xl">{{ app.milestones ? earnedCount : '—' }}</strong>
+                    <span class="text-sm">Milestones unlocked</span>
+                </router-link>
+            </div>
+
+            <details v-if="app.milestones && !auth.user?.onboarding_dismissed && onboardingDone < setupSteps.length" class="panel px-4 sm:px-5">
+                <summary class="cursor-pointer py-3 font-medium">Set up your workspace <span class="ml-2 text-xs text-fg-secondary">{{ onboardingDone }} of {{ setupSteps.length }} complete</span></summary>
+                <p class="text-sm text-fg-secondary">Pick any step that would help you get started.</p>
+                <ul class="mt-2 divide-y divide-line">
+                    <li v-for="step in setupSteps" :key="step.key" class="flex items-start gap-3 py-2 text-sm">
+                        <Check v-if="app.milestones.onboarding[step.key]" class="mt-1 size-4 shrink-0 text-accent" aria-label="Complete" />
+                        <span v-else class="mt-1 size-4 shrink-0 rounded-full border border-line-strong" aria-hidden="true" />
+                        <div>
+                            <router-link :to="step.to" class="font-medium text-accent hover:underline">{{ step.title }}</router-link>
+                            <p class="text-xs text-fg-secondary">{{ step.detail }}</p>
+                        </div>
+                    </li>
+                </ul>
+                <button type="button" class="btn-ghost mb-3 !px-2" :disabled="updatingSetup" @click="hideSetup">Hide checklist</button>
+            </details>
             <!-- Priority Task Queue (tududi-inspired flat list) + Subject Health -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <section class="lg:col-span-7 panel overflow-hidden flex flex-col">
                     <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
                         <div>
-                            <h2 class="font-display text-base font-semibold text-fg">Recommended next</h2>
-                            <p class="text-xs text-fg-muted mt-0.5">Ranked by deadline, difficulty, progress, and priority score.</p>
+                            <h2 class="font-display text-base font-semibold text-fg">Today’s next steps</h2>
+                            <p class="text-xs text-fg-muted mt-0.5">Start with the tasks that need attention soonest.</p>
                         </div>
                         <router-link to="/study-plan" class="text-xs font-medium text-accent hover:underline inline-flex items-center gap-1 shrink-0">
                             Full plan <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
@@ -331,7 +314,7 @@ onMounted(load);
 
                     <div v-if="data.today_priorities.length === 0" class="px-5 py-12 text-center text-sm text-fg-muted">
                         No active tasks yet.
-                        <router-link to="/tasks" class="text-accent font-medium hover:underline">Add your first task</router-link>.
+                        <router-link to="/tasks" class="text-accent font-medium hover:underline">Add a task</router-link>.
                     </div>
 
                     <ul v-else class="divide-y divide-line">
@@ -380,8 +363,8 @@ onMounted(load);
                 <section class="lg:col-span-5 panel p-5 flex flex-col">
                     <div class="flex items-center justify-between gap-3 mb-4">
                         <div>
-                            <h2 class="font-display text-base font-semibold text-fg">Subject health</h2>
-                            <p class="text-xs text-fg-muted mt-0.5">Lowest scores appear first.</p>
+                            <h2 class="font-display text-base font-semibold text-fg">Subject progress</h2>
+                            <p class="text-xs text-fg-muted mt-0.5">Open a subject to see which work needs attention.</p>
                         </div>
                         <router-link to="/subjects" class="text-xs font-medium text-accent hover:underline inline-flex items-center gap-1 shrink-0">
                             All <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
@@ -423,10 +406,29 @@ onMounted(load);
             </div>
 
             <!-- Bottom row: Task Status + Upcoming Deadlines + Recent Alerts -->
+            <details class="panel px-4 sm:px-5">
+                <summary class="cursor-pointer py-3 font-medium">Workload outlook</summary>
+                <div class="pb-4 grid gap-4 lg:grid-cols-2">
+                    <div class="space-y-2 text-sm text-fg-secondary">
+                        <p><span class="inline-block rounded px-2 py-0.5 text-xs" :class="riskToneClass">{{ data.academic_risk.level }}</span></p>
+                        <p>{{ data.academic_risk.explanation }}</p>
+                        <p v-if="data.forecast_summary.has_availability_configured">
+                            {{ formatMinutes(data.forecast_summary.estimated_workload_minutes) }} of work and {{ formatMinutes(data.forecast_summary.usable_capacity_minutes) }} available in the next seven days.
+                        </p>
+                        <router-link v-else to="/settings#availability" class="text-accent hover:underline">Set your study hours</router-link>
+                        <p class="flex gap-3"><router-link to="/scenarios" class="text-accent hover:underline">What if?</router-link><router-link to="/exam-prep" class="text-accent hover:underline">Exam prep</router-link></p>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="mb-2 text-xs text-fg-secondary">Recent study time</p>
+                        <div class="h-28"><Bar :data="weeklyStudyChart" :options="weeklyStudyOptions" aria-label="Recent study hours" /></div>
+                    </div>
+                </div>
+            </details>
+
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <section class="lg:col-span-4 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg">Task status</h2>
-                    <p class="text-xs text-fg-muted mt-0.5 mb-3">Distribution across all coursework.</p>
+                    <p class="text-xs text-fg-muted mt-0.5 mb-3">See how many tasks are open, overdue, or complete.</p>
                     <div class="h-52 flex items-center justify-center">
                         <Doughnut v-if="data.overview.total_tasks > 0" :data="statusChart" :options="statusOptions" />
                         <span v-else class="text-xs text-fg-muted">Add tasks to populate chart.</span>

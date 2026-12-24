@@ -30,6 +30,7 @@ import {
     Monitor,
 } from 'lucide-vue-next';
 import BrandLogo from './BrandLogo.vue';
+import MilestoneBadge from './MilestoneBadge.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
@@ -61,6 +62,7 @@ const navGroups = [
         label: 'Overview',
         items: [
             { name: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+            { name: 'Milestones', to: '/milestones', icon: Trophy },
         ],
     },
     {
@@ -85,7 +87,7 @@ const navGroups = [
         items: [
             { name: 'Study Plan', to: '/study-plan', icon: ListOrdered },
             { name: 'Exam Prep', to: '/exam-prep', icon: GraduationCap },
-            { name: 'Simulator', to: '/scenarios', icon: SlidersHorizontal },
+            { name: 'What if?', to: '/scenarios', icon: SlidersHorizontal },
         ],
     },
     {
@@ -179,6 +181,28 @@ onBeforeUnmount(() => {
 <template>
     <div class="min-h-screen flex bg-canvas text-fg">
         <a href="#main-content" class="skip-link">Skip to content</a>
+        <aside
+            v-if="app.celebration && !['focus', 'flashcards-practice'].includes(route.name)"
+            class="milestone-celebration fixed bottom-4 inset-x-4 sm:left-auto z-[65] sm:w-96 panel p-4 shadow-lg"
+            aria-label="Milestone celebration"
+        >
+            <div class="flex gap-3">
+                <MilestoneBadge :item="app.celebration[0]" />
+                <div class="min-w-0 flex-1" role="status">
+                    <p class="text-xs font-semibold text-accent">
+                        {{ app.celebration.length === 1 ? 'Milestone unlocked' : app.celebration.length + ' milestones unlocked' }}
+                    </p>
+                    <p class="text-sm font-bold">{{ app.celebration[0].title }}</p>
+                    <p class="text-xs text-fg-secondary">{{ app.celebration[0].description }}</p>
+                </div>
+                <button type="button" class="self-start rounded-md p-2" aria-label="Dismiss milestone celebration" @click="app.celebration = null">
+                    <X class="size-4" aria-hidden="true" />
+                </button>
+            </div>
+            <router-link to="/milestones" class="ml-12 mt-2 inline-block text-sm font-medium text-accent hover:underline" @click="app.celebration = null">
+                View milestones
+            </router-link>
+        </aside>
 
         <!-- Mobile backdrop -->
         <Transition
@@ -228,7 +252,7 @@ onBeforeUnmount(() => {
                                 @click="app.sidebarOpen = false"
                                 class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13.5px] transition-colors"
                                 :class="isActive(item.to)
-                                    ? 'bg-subtle text-fg font-semibold'
+                                    ? 'bg-accent-soft text-accent font-semibold'
                                     : 'text-fg-secondary hover:bg-subtle/70 hover:text-fg font-medium'"
                             >
                                 <component
@@ -381,7 +405,7 @@ onBeforeUnmount(() => {
                 </div>
             </header>
 
-            <main id="main-content" class="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7">
+            <main id="main-content" class="flex-1 w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7" :class="route.name === 'settings' ? '' : 'max-w-[1280px]'">
                 <router-view />
             </main>
         </div>

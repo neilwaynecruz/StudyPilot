@@ -18,3 +18,7 @@ Feature freeze is complete. All core, planning, learning, and decision-support m
 3. Configure production SMTP mail if adding email-based password recovery.
 4. Switch `Content-Security-Policy-Report-Only` to enforced CSP after reviewing violation reports on your real domain.
 5. (Recommended Phase 8) Migrate SPA auth from Bearer `localStorage` to HttpOnly Sanctum session cookies.
+
+### Phase 7.5 release assessment
+
+See [the Phase 7.5 report](PHASE_75_REPORT.md) for current evidence and verification limits. Apply the additive migrations as part of deployment. The Phase 7 host configuration and scheduler prerequisites still apply.

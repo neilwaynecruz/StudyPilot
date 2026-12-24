@@ -12,7 +12,6 @@ final class NotificationService
     public function __construct(
         private readonly TaskRiskService $taskRiskService,
         private readonly SubjectHealthService $subjectHealthService,
-        private readonly AchievementService $achievementService,
         private readonly ReviewQueueService $reviewQueueService,
     ) {}
 
@@ -27,6 +26,12 @@ final class NotificationService
 
         $subjects ??= $user->subjects()->active()->with(['tasks', 'reviewers', 'studySessions'])->get();
         $activeTasks = $subjects->flatMap->tasks->where('status', '!=', 'Completed');
+        $studyReminders = $user->study_reminders ?? true;
+
+        if (! $studyReminders) {
+            $user->appNotifications()->where('is_read', false)
+                ->whereIn('type', ['study_suggestion', 'weak_topic'])->update(['is_read' => true]);
+        }
 
         // 1. Overdue summary warning (auto-resolve stale alerts once cleared)
         $overdueTasks = $activeTasks->filter(fn ($t) => ($this->taskRiskService->daysUntilDue($t) ?? 1) < 0);
@@ -91,7 +96,7 @@ final class NotificationService
                     'subject_risk',
                     "/subjects/{$subject->id}"
                 );
-            } elseif ($health['metrics']['pending_tasks'] > 0 && $weekMinutes === 0) {
+            } elseif ($studyReminders && $health['metrics']['pending_tasks'] > 0 && $weekMinutes === 0) {
                 $this->upsert(
                     $user,
                     "neglected-{$subject->id}-{$weekStart}",
@@ -105,7 +110,7 @@ final class NotificationService
 
         // 4. Weak topic alert
         $weakCount = $subjects->flatMap->reviewers->filter(fn ($r) => $r->isWeak())->count();
-        if ($weakCount > 0) {
+        if ($studyReminders && $weakCount > 0) {
             $firstWeak = $subjects->flatMap->reviewers->first(fn ($r) => $r->isWeak());
             $this->upsert(
                 $user,
@@ -120,7 +125,7 @@ final class NotificationService
         // 4b. Grouped flashcard review reminder (auto-resolved when zero due)
         $queue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
         $dueReviewTotal = (int) ($queue['counts']['overdue'] + $queue['counts']['due_learning'] + $queue['counts']['due_review']);
-        if ($dueReviewTotal > 0) {
+        if ($studyReminders && $dueReviewTotal > 0) {
             $this->upsert(
                 $user,
                 "flashcards-due-{$todayStr}",
@@ -153,33 +158,19 @@ final class NotificationService
             }
         }
 
-        // 5. Achievements sync & notification
-        $newlyEarned = $this->achievementService->syncForUser($user);
-        foreach ($newlyEarned as $achievement) {
-            $this->upsert(
-                $user,
-                "achievement-{$achievement->slug}",
-                "Achievement unlocked: {$achievement->title}",
-                $achievement->description,
-                'achievement',
-                '/analytics'
-            );
-        }
-
-        // 6. Weekly completion encouragement
         $completedThisWeek = $user->tasks()
             ->where('status', 'Completed')
             ->whereDate('completed_at', '>=', $weekStart)
             ->count();
 
-        if ($completedThisWeek >= 3) {
+        if (($user->weekly_progress_summaries ?? true) && $completedThisWeek >= 3) {
             $this->upsert(
                 $user,
                 "weekly-wins-{$weekStart}",
                 "You completed {$completedThisWeek} tasks this week",
-                'Strong academic momentum — keep closing high-priority items early.',
+                'See what you got done in your weekly review.',
                 'achievement',
-                '/analytics'
+                '/weekly-review'
             );
         }
     }

@@ -72,10 +72,11 @@ Laravel’s [app shell](../resources/views/app.blade.php) declares the browser f
 ## Verification
 
 - Chromium loaded the Vite production bundle and exercised landing, login, registration, and an authenticated dashboard backed by a temporary SQLite database. The visual check covered landing navigation and footer, the desktop sidebar, and the mobile drawer.
-- Checked explicit Light and Dark Mode, persistence after reload, System Mode reacting to a live preference change, 320 px compact navigation, a 768 px tablet viewport, and 200% simulated reflow and page scale.
+- Checked explicit Light and Dark Mode, persistence after reload and a persisted Dark Mode class before Vue mounted, System Mode reacting to a live preference change, 320 px compact navigation, a 768 px tablet viewport, and 200% simulated reflow and page scale.
 - Checked logo naming in Chromium’s accessibility tree, keyboard focus progression, Escape to close the drawer, SVG/ICO/touch-icon responses, and console and asset errors. No relevant errors or failed requests were observed.
+- Across the approved surfaces, the symbol and wordmark had minimum contrast ratios of 5.75:1 and 15.40:1 in Light Mode, and 6.65:1 and 14.04:1 in Dark Mode.
 - The Vite production build and all 27 Laravel tests passed with 203 assertions.
-- The favicon renders were inspected at actual size in Chromium. Native browser-tab appearance and cross-browser behavior were outside the headless check.
+- The SVG favicon renders were inspected at actual size in both themes. Chromium cached the ICO fallback at 16 and 32 px. Native browser-tab appearance and cross-browser behavior were outside the headless check.
 
 [Landing light](brand/screenshots/landing-light.png) · [Landing dark](brand/screenshots/landing-dark.png) · [Login light](brand/screenshots/login-light.png) · [Registration dark](brand/screenshots/registration-dark.png) · [Dashboard dark](brand/screenshots/dashboard-dark.png) · [Mobile drawer dark](brand/screenshots/mobile-drawer-dark.png)
 

@@ -1,0 +1,11 @@
+# Milestone architecture
+
+The catalog lives in `config/milestones.php`. Stable slugs, progress families and thresholds are mapped to existing records by `AchievementService`. The service reads grouped study dates and queries each evidence family once per check, then assembles the catalog in memory. Analytics reads earned rows without recalculating progress.
+
+The existing `achievements` table keeps one row per user and slug. The evaluator locks the user row in a transaction before measuring and writing, so overlapping checks serialize. Initial historical evaluation creates durable awards silently. Later checks can return new awards once to the active browser. A response lost in transit leaves the achievement visible in the catalog.
+
+`GET /api/achievements` retains catalog access and a silent check. `POST /api/achievements/check` evaluates with celebration eligibility. `PATCH /api/profile/engagement` stores preferences on the signed-in account. The schema adds the user flags, a nullable per-user unique Focus attempt identifier and weekly goal snapshots. Weekly snapshots are included in the privacy export and cascade on account removal.
+
+Current progress uses records that still exist. Archived records remain part of applicable lifetime measurements, and deleting or correcting evidence can reduce locked progress. Milestones based on completed tasks or subtasks relock when their current count drops below the requirement. StudyPilot keeps the first award date so marking the same work complete again restores the milestone without repeating its celebration. Other earned milestones stay unlocked. Task, subject and card counts use unique records. Highlights from Focus are based on unique saved attempts and logged whole minutes. Focus clock measurement is client-side and the server enforces valid inputs and retry uniqueness. Scheduled review counts use the existing durable, idempotent review records. What-if simulations never enter the evaluator.
+
+Study consistency requires at least 15 logged minutes on each qualifying day. Weeks run Monday through Sunday in the configured application timezone. A reached weekly target is frozen. Unknown historical targets are not inferred from today’s settings.

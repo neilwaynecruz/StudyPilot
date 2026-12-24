@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
     CheckSquare,
@@ -27,6 +27,10 @@ const app = useAppStore();
 const tasks = ref([]);
 const subjects = ref([]);
 const loading = ref(true);
+const ready = ref(false);
+const taskError = ref(false);
+const changingTasks = ref(new Set());
+let taskRequest;
 
 const filters = ref({
     search: '',
@@ -104,21 +108,28 @@ function removeSubtaskDraft(idx) {
 }
 
 async function fetchTasks() {
+    taskRequest?.abort();
+    const request = new AbortController();
+    taskRequest = request;
     loading.value = true;
+    taskError.value = false;
     try {
         const params = Object.fromEntries(
             Object.entries(filters.value).filter(([, v]) => v !== '' && v !== null)
         );
-        const { data } = await api.get('/tasks', { params });
+        const { data } = await api.get('/tasks', { params, signal: request.signal });
+        if (taskRequest !== request) return;
         tasks.value = data.data;
+        ready.value = true;
     } catch {
-        app.toast('Failed to load tasks.', 'error');
+        if (taskRequest === request && !request.signal.aborted) taskError.value = true;
     } finally {
-        loading.value = false;
+        if (taskRequest === request) loading.value = false;
     }
 }
 
 async function save() {
+    if (saving.value) return;
     saving.value = true;
     formError.value = '';
     try {
@@ -130,6 +141,7 @@ async function save() {
             app.toast('Task added.');
         }
         modalOpen.value = false;
+        void app.fetchMilestones(true).catch(() => {});
         await fetchTasks();
     } catch (e) {
         formError.value = extractErrorMessage(e, 'Could not save task.');
@@ -139,12 +151,18 @@ async function save() {
 }
 
 async function toggleComplete(task) {
+    if (changingTasks.value.has(task.id)) return;
+    changingTasks.value.add(task.id);
     try {
-        const { data } = await api.post(`/tasks/${task.id}/toggle-complete`);
+        const { data } = await api.post('/tasks/' + task.id + '/toggle-complete');
         app.toast(data.message);
+        void app.fetchMilestones(true).catch(() => {});
         await fetchTasks();
     } catch {
-        app.toast('Failed to update task.', 'error');
+        app.toast('We couldn’t confirm the update. Check the task before trying again.', 'error');
+        await fetchTasks();
+    } finally {
+        changingTasks.value.delete(task.id);
     }
 }
 
@@ -154,6 +172,7 @@ async function confirmDelete() {
     try {
         await api.delete(`/tasks/${deleteTarget.value.id}`);
         app.toast('Task deleted.');
+        void app.fetchMilestones(true).catch(() => {});
         deleteTarget.value = null;
         await fetchTasks();
     } catch {
@@ -169,9 +188,15 @@ function resetFilters() {
 
 let searchTimer;
 watch(filters, () => {
+    taskRequest?.abort();
     clearTimeout(searchTimer);
     searchTimer = setTimeout(fetchTasks, 180);
 }, { deep: true });
+
+onBeforeUnmount(() => {
+    clearTimeout(searchTimer);
+    taskRequest?.abort();
+});
 
 onMounted(async () => {
     try {
@@ -188,7 +213,7 @@ onMounted(async () => {
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
                 <h1 class="font-display text-2xl font-bold text-fg">Tasks</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Track coursework deadlines, progress, and risk level in one list.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">See when your tasks are due, how far along they are, and what needs attention.</p>
             </div>
             <button type="button" class="btn-primary self-start sm:self-auto" :disabled="subjects.length === 0" @click="openCreate">
                 <Plus class="w-4 h-4" aria-hidden="true" />
@@ -258,7 +283,12 @@ onMounted(async () => {
             </div>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="2" />
+        <p role="status" class="sr-only">{{ loading && ready ? 'Updating tasks…' : '' }}</p>
+        <div v-if="taskError" class="panel p-4">
+            <p role="alert" class="text-sm">Your tasks couldn’t load.</p>
+            <button type="button" class="btn-secondary mt-2" @click="fetchTasks">Try again</button>
+        </div>
+        <LoadingSkeleton v-else-if="loading && !ready" layout="list" label="Loading tasks…" :rows="2" />
 
         <EmptyState
             v-else-if="tasks.length === 0"
@@ -272,7 +302,7 @@ onMounted(async () => {
         </EmptyState>
 
         <!-- Clean tududi-style flat task list -->
-        <div v-else class="panel overflow-hidden">
+        <div v-else class="panel overflow-hidden" :aria-busy="loading">
             <ul class="divide-y divide-line">
                 <li
                     v-for="task in tasks"
@@ -283,6 +313,7 @@ onMounted(async () => {
                     <div class="flex items-start gap-3 flex-1 min-w-0">
                         <button
                             type="button"
+                            :disabled="changingTasks.has(task.id)"
                             @click="toggleComplete(task)"
                             class="mt-0.5 shrink-0 text-fg-muted hover:text-accent transition"
                             :aria-label="task.status === 'Completed' ? `Reopen ${task.title}` : `Complete ${task.title}`"
@@ -382,7 +413,7 @@ onMounted(async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label for="task-priority" class="block text-xs font-medium text-fg-secondary mb-1.5">Priority</label>
-                        <select id="task-priority" v-model="form.priority" class="input-field">
+                        <select id="task-priority" required v-model="form.priority" class="input-field">
                             <option>Low</option>
                             <option>Medium</option>
                             <option>High</option>
@@ -390,7 +421,7 @@ onMounted(async () => {
                     </div>
                     <div>
                         <label for="task-diff" class="block text-xs font-medium text-fg-secondary mb-1.5">Difficulty</label>
-                        <select id="task-diff" v-model="form.difficulty" class="input-field">
+                        <select id="task-diff" required v-model="form.difficulty" class="input-field">
                             <option>Easy</option>
                             <option>Moderate</option>
                             <option>Hard</option>

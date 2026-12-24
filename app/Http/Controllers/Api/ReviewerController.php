@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Reviewer;
-use App\Services\AchievementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -146,7 +145,7 @@ class ReviewerController extends Controller
         ]);
     }
 
-    public function markReviewed(Request $request, Reviewer $reviewer, AchievementService $achievementService): JsonResponse
+    public function markReviewed(Request $request, Reviewer $reviewer): JsonResponse
     {
         abort_if($reviewer->user_id !== $request->user()->id, 404);
 
@@ -159,7 +158,6 @@ class ReviewerController extends Controller
             'confidence_level' => $validated['confidence_level'] ?? $reviewer->confidence_level,
         ]);
 
-        $achievementService->syncForUser($request->user());
         $reviewer->load('subject');
 
         return response()->json([

@@ -307,7 +307,7 @@ onMounted(async () => {
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div class="min-w-0">
                 <h1 class="font-display text-2xl font-bold text-fg">Flashcards</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Active recall decks, daily spaced repetition queue, and self-rated retention tracking.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">Organize flashcards, review cards when they’re due, and see how well you remember what you studied.</p>
             </div>
             <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
                 <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap" :disabled="subjects.length === 0" @click="openCreateDeck">
@@ -342,7 +342,7 @@ onMounted(async () => {
             </button>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="3" />
+        <LoadingSkeleton v-if="loading" layout="list" label="Loading flashcard decks…" :rows="3" />
 
         <!-- TAB 1: DECKS & DAILY QUEUE -->
         <div v-else-if="tab === 'decks'" class="space-y-5">
@@ -426,7 +426,7 @@ onMounted(async () => {
                                 <span>{{ d.stats.new_cards }} new</span>
                                 <span :class="d.stats.due_cards > 0 ? 'text-accent font-semibold' : ''">{{ d.stats.due_cards }} due</span>
                                 <span v-if="d.stats.overdue_cards > 0" class="text-[var(--tone-danger-fg)] font-semibold">{{ d.stats.overdue_cards }} overdue</span>
-                                <span v-if="d.stats.relearning_cards > 0" class="text-[var(--tone-warn-fg)]">{{ d.stats.relearning_cards }} relearning</span>
+                                <span v-if="d.stats.relearning_cards > 0" class="text-[var(--tone-warn-fg)]">{{ d.stats.relearning_cards }} to practice again</span>
                             </div>
                         </div>
                     </div>
@@ -473,7 +473,7 @@ onMounted(async () => {
                         <option value="new">New</option>
                         <option value="learning">Learning</option>
                         <option value="review">Review</option>
-                        <option value="relearning">Relearning</option>
+                        <option value="relearning">Practice again</option>
                     </select>
                 </div>
                 <button type="button" class="btn-secondary !py-2 !text-xs" @click="showArchivedCards = !showArchivedCards; fetchCards()">
@@ -577,7 +577,7 @@ onMounted(async () => {
 
             <section class="panel p-5 space-y-3">
                 <h2 class="font-display text-base font-semibold text-fg">Topics requiring additional practice</h2>
-                <p v-if="!analytics.weak_recall_topics?.length" class="text-xs text-fg-muted">No topics currently meet weak-recall or low-confidence thresholds.</p>
+                <p v-if="!analytics.weak_recall_topics?.length" class="text-xs text-fg-muted">No topics are flagged for extra practice.</p>
                 <div v-else class="divide-y divide-line">
                     <div v-for="wt in analytics.weak_recall_topics" :key="`${wt.subject_code}-${wt.topic}`" class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
@@ -664,7 +664,7 @@ onMounted(async () => {
                     </div>
                     <div>
                         <label class="label-text" for="card-back">Answer (back)</label>
-                        <textarea id="card-back" v-model="cardForm.back" required rows="3" maxlength="4000" class="input-field" placeholder="Write the exact answer you want to verify against." />
+                        <textarea id="card-back" v-model="cardForm.back" required rows="3" maxlength="4000" class="input-field" placeholder="Write the answer you’ll check after you try to remember it." />
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>

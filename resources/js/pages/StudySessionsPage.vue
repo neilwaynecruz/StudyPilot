@@ -138,7 +138,7 @@ onMounted(fetchAll);
             </div>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="2" />
+        <LoadingSkeleton v-if="loading" layout="list" label="Loading study sessions…" :rows="2" />
 
         <template v-else-if="balance">
             <div v-if="balance.insights?.length" class="space-y-2">

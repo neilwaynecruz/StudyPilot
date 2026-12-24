@@ -36,26 +36,28 @@ final class DashboardService
         $activeTasks = $allTasks->where('status', '!=', 'Completed');
         $completedTasks = $allTasks->where('status', 'Completed');
 
-        $overdueCount = $activeTasks->filter(fn ($t) => ($this->taskRiskService->daysUntilDue($t) ?? 1) < 0)->count();
-        $inProgressCount = $activeTasks->where('status', 'In Progress')->count();
-        $pendingOnlyCount = $activeTasks->count() - $overdueCount - $inProgressCount;
+        [$overdue, $onSchedule] = $activeTasks->partition(fn ($task) => ($this->taskRiskService->daysUntilDue($task) ?? 1) < 0);
+        $overdueCount = $overdue->count();
+        $inProgressCount = $onSchedule->where('status', 'In Progress')->count();
+        $pendingOnlyCount = $onSchedule->count() - $inProgressCount;
 
         $totalTasks = $allTasks->count();
         $completionRate = $totalTasks > 0 ? (int) round(($completedTasks->count() / $totalTasks) * 100) : 0;
 
-        $allSessions = $subjects->flatMap->studySessions;
-        $studyMinutesWeek = (int) $allSessions
-            ->filter(fn ($s) => $s->session_date && $s->session_date->toDateString() >= $weekStart->toDateString())
-            ->sum('duration_minutes');
+        $dailyMinutes = $user->studySessions()
+            ->whereBetween('session_date', [$weekStart->toDateString(), $today->toDateString()])
+            ->toBase()
+            ->selectRaw('session_date, SUM(duration_minutes) as minutes')
+            ->groupBy('session_date')
+            ->pluck('minutes', 'session_date');
+        $studyMinutesWeek = (int) $dailyMinutes->sum();
 
         // Build 7-day weekly study chart (Mon-Sun)
         $weeklyStudy = [];
         for ($i = 0; $i < 7; $i++) {
             $day = $weekStart->addDays($i);
             $dayStr = $day->toDateString();
-            $mins = (int) $allSessions
-                ->filter(fn ($s) => $s->session_date && $s->session_date->toDateString() === $dayStr)
-                ->sum('duration_minutes');
+            $mins = (int) $dailyMinutes->get($dayStr, 0);
 
             $weeklyStudy[] = [
                 'date' => $dayStr,
@@ -138,6 +140,7 @@ final class DashboardService
 
         return [
             'overview' => [
+                'tasks_due_tomorrow' => $activeTasks->filter(fn ($task) => $task->due_date?->toDateString() === $today->addDay()->toDateString())->count(),
                 'total_subjects' => $subjects->count(),
                 'total_tasks' => $totalTasks,
                 'pending_tasks' => $activeTasks->count(),

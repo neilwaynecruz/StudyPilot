@@ -172,7 +172,7 @@ final class ReviewQueueService
         $queue = $selectedDue
             ->map(function (Flashcard $c) use ($now, $todayStart): array {
                 $reason = match (true) {
-                    $c->state === 'relearning' => 'Relearning card due now — reinforce recall first.',
+                    $c->state === 'relearning' => 'Practice this card again to help it stick.',
                     $c->state === 'learning' => 'Learning step due now.',
                     $c->due_at && $c->due_at->lt($todayStart) => 'Overdue review (due '.$c->due_at->toDateString().').',
                     default => 'Scheduled review due today.',

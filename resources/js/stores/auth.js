@@ -1,9 +1,18 @@
 import { defineStore } from 'pinia';
-import api from '@/lib/api';
+import api, { setApiToken } from '@/lib/api';
+import { useAppStore } from './app';
+
+function storedUser() {
+    try {
+        return JSON.parse(localStorage.getItem('studypilot_user') || 'null');
+    } catch {
+        return null;
+    }
+}
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
-        user: JSON.parse(localStorage.getItem('studypilot_user') || 'null'),
+        user: storedUser(),
         token: localStorage.getItem('studypilot_token') || null,
         initialized: false,
     }),
@@ -23,6 +32,8 @@ export const useAuthStore = defineStore('auth', {
 
     actions: {
         setSession(user, token) {
+            if (token !== this.token) useAppStore().$reset();
+            setApiToken(token);
             this.user = user;
             this.token = token;
             localStorage.setItem('studypilot_user', JSON.stringify(user));
@@ -30,6 +41,8 @@ export const useAuthStore = defineStore('auth', {
         },
 
         clearSession() {
+            useAppStore().$reset();
+            setApiToken(null);
             this.user = null;
             this.token = null;
             localStorage.removeItem('studypilot_user');
@@ -46,12 +59,18 @@ export const useAuthStore = defineStore('auth', {
                 this.user = data.user;
                 localStorage.setItem('studypilot_user', JSON.stringify(data.user));
                 return data.user;
-            } catch {
-                this.clearSession();
-                return null;
+            } catch (error) {
+                if (error.response?.status === 401) this.clearSession();
+                return this.user;
             } finally {
                 this.initialized = true;
             }
+        },
+
+        async updateEngagement(preferences) {
+            const { data } = await api.patch('/profile/engagement', preferences);
+            this.user = { ...this.user, ...data.user };
+            localStorage.setItem('studypilot_user', JSON.stringify(this.user));
         },
 
         async login(payload) {

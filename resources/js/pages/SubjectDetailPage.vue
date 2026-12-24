@@ -62,7 +62,7 @@ onMounted(load);
 
                 <div class="w-full lg:w-64 shrink-0 lg:border-l lg:border-line lg:pl-6">
                     <div class="flex items-baseline justify-between">
-                        <span class="text-xs text-fg-muted">Subject health</span>
+                        <span class="text-xs text-fg-muted">Subject progress</span>
                         <span class="font-display text-3xl font-bold text-fg">{{ subject.health.score === null ? '—' : `${subject.health.score}%` }}</span>
                     </div>
                     <div class="h-1.5 rounded-full bg-muted overflow-hidden mt-2">

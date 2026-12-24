@@ -78,7 +78,7 @@ final class SubjectHealthService
             return [
                 'score' => null,
                 'label' => 'Insufficient Data',
-                'explanation' => 'No tasks, reviewers, or study sessions yet. Add activity to compute a health score.',
+                'explanation' => 'Add a task, study note, or study session to start seeing subject progress.',
                 'metrics' => [
                     'total_tasks' => 0,
                     'completed_tasks' => 0,
@@ -162,9 +162,11 @@ final class SubjectHealthService
         if (count($notes) > 0) {
             $explanation = 'Score affected by '.implode(', ', $notes).'.';
         } elseif ($totalTasks === 0 && $reviewerCount === 0) {
-            $explanation = 'No active tasks or weak topics yet. Add tasks or reviewers to track health.';
+            $explanation = 'You’ve logged study time here. Add tasks to see what needs your attention.';
+        } elseif ($totalTasks > 0 && $completedTasks === $totalTasks) {
+            $explanation = 'All the tasks you added for this subject are complete.';
         } else {
-            $explanation = 'Strong task progress, steady study time, and solid topic confidence.';
+            $explanation = 'Nothing urgent is flagged for this subject. Check your tasks and notes for the next step.';
         }
 
         return [

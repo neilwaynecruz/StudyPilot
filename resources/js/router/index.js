@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 
@@ -19,6 +20,7 @@ const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
 const ScenarioSimulatorPage = () => import('@/pages/ScenarioSimulatorPage.vue');
 const TimelinePage = () => import('@/pages/TimelinePage.vue');
 const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
+const MilestonesPage = () => import('@/pages/MilestonesPage.vue');
 const WeeklyReviewPage = () => import('@/pages/WeeklyReviewPage.vue');
 const FocusModePage = () => import('@/pages/FocusModePage.vue');
 const SettingsPage = () => import('@/pages/SettingsPage.vue');
@@ -46,6 +48,7 @@ const routes = [
             { path: 'scenarios', name: 'scenarios', component: ScenarioSimulatorPage },
             { path: 'timeline', name: 'timeline', component: TimelinePage },
             { path: 'analytics', name: 'analytics', component: AnalyticsPage },
+            { path: 'milestones', name: 'milestones', component: MilestonesPage },
             { path: 'weekly-review', name: 'weekly-review', component: WeeklyReviewPage },
             { path: 'focus', name: 'focus', component: FocusModePage },
             { path: 'settings', name: 'settings', component: SettingsPage },
@@ -57,12 +60,32 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes,
-    scrollBehavior() {
+    scrollBehavior(to, from, saved) {
+        if (saved) return saved;
+        if (to.hash) return { el: to.hash };
         return { top: 0 };
     },
 });
 
+export const navigationLoading = shallowRef(false);
+export const navigationError = shallowRef('');
+let pendingRoute;
+let showProgress;
+
+function finishNavigation(to) {
+    if (to !== pendingRoute) return;
+    clearTimeout(showProgress);
+    navigationLoading.value = false;
+    pendingRoute = undefined;
+}
+
 router.beforeEach(async (to) => {
+    pendingRoute = to;
+    navigationError.value = '';
+    clearTimeout(showProgress);
+    if (!navigationLoading.value) {
+        showProgress = setTimeout(() => { navigationLoading.value = true; }, 160);
+    }
     const auth = useAuthStore();
     if (!auth.initialized && auth.token) {
         await auth.fetchUser();
@@ -82,6 +105,9 @@ router.beforeEach(async (to) => {
 });
 
 router.onError((err, to) => {
+    if (to !== pendingRoute) return;
+    finishNavigation(to);
+    navigationError.value = to.fullPath;
     const msg = String(err?.message || '');
     const isStaleChunk = msg.includes('Failed to fetch dynamically imported module') || msg.includes('Importing a module script failed');
     if (isStaleChunk && !sessionStorage.getItem('sp_chunk_reload')) {
@@ -90,8 +116,9 @@ router.onError((err, to) => {
     }
 });
 
-router.afterEach(() => {
-    sessionStorage.removeItem('sp_chunk_reload');
+router.afterEach((to, from, failure) => {
+    finishNavigation(to);
+    if (!failure) sessionStorage.removeItem('sp_chunk_reload');
 });
 
 export default router;

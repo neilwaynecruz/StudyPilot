@@ -27,6 +27,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::patch('/profile/engagement', [AuthController::class, 'updateEngagement']);
     Route::put('/password', [AuthController::class, 'updatePassword']);
     Route::get('/account/export', [AuthController::class, 'exportData'])->middleware('throttle:10,1');
     Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:5,1');
@@ -39,6 +40,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/analytics', [DashboardController::class, 'analytics']);
     Route::get('/timeline', [DashboardController::class, 'timeline']);
     Route::get('/achievements', [DashboardController::class, 'achievements']);
+    Route::post('/achievements/check', [DashboardController::class, 'achievements'])->middleware('throttle:20,1');
 
     // Availability & study preferences
     Route::get('/availability', [AvailabilityController::class, 'index']);

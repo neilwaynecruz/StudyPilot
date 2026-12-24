@@ -15,7 +15,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
-import { formatDate, formatMinutes, formatRelativeDue, todayIso } from '@/lib/format';
+import { formatClockRange, forecastLabel, formatDate, formatMinutes, formatRelativeDue, todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import ModalDialog from '@/components/ModalDialog.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
@@ -70,38 +70,39 @@ const forecastTone = computed(() => {
     return 'tone-safe';
 });
 
-function formatTimeRange(start, end) {
-    if (!start || !end) return '';
-    return `${start.slice(11, 16)}–${end.slice(11, 16)}`;
-}
 
+let plannerRequest = 0;
 async function fetchAll() {
+    const request = ++plannerRequest;
     loading.value = true;
+    const selectedDays = days.value;
     try {
-        const end = new Date();
-        end.setDate(end.getDate() + days.value - 1);
+        const end = new Date(todayIso() + 'T12:00:00');
+        end.setDate(end.getDate() + selectedDays - 1);
         const endIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
 
         const [fcRes, blRes, ldRes, subData, tRes] = await Promise.all([
-            api.get('/planner/forecast', { params: { days: days.value } }),
+            api.get('/planner/forecast', { params: { days: selectedDays } }),
             api.get('/study-blocks', { params: { start: todayIso(), end: endIso } }),
             api.get('/study-load'),
             app.fetchSubjects(),
             api.get('/tasks'),
         ]);
+        if (request !== plannerRequest) return;
         forecast.value = fcRes.data;
         blocks.value = blRes.data.data;
         loadData.value = ldRes.data;
         subjects.value = subData;
         tasks.value = tRes.data.data;
     } catch {
-        app.toast('Failed to load planner.', 'error');
+        if (request === plannerRequest) app.toast('Your plan couldn’t load. Try again.', 'error');
     } finally {
-        loading.value = false;
+        if (request === plannerRequest) loading.value = false;
     }
 }
 
 async function generatePreview(reschedule = false) {
+    if (previewLoading.value) return;
     previewLoading.value = true;
     isReschedule.value = reschedule;
     try {
@@ -111,7 +112,7 @@ async function generatePreview(reschedule = false) {
         preview.value = data;
         previewOpen.value = true;
     } catch (e) {
-        app.toast(extractErrorMessage(e, 'Could not generate preview.'), 'error');
+        app.toast(extractErrorMessage(e, 'We couldn’t create a plan preview. Try again.'), 'error');
     } finally {
         previewLoading.value = false;
     }
@@ -130,9 +131,16 @@ async function acceptPlan() {
         app.toast(data.message);
         previewOpen.value = false;
         preview.value = null;
+        void app.fetchMilestones().catch(() => {});
         await fetchAll();
     } catch (e) {
-        app.toast(extractErrorMessage(e, 'Plan changed or could not be saved. Refresh preview.'), 'error');
+        if (e.response?.status === 409) {
+            previewOpen.value = false;
+            preview.value = null;
+            app.toast('Your plan needs updating. Create a fresh preview to include your latest changes.', 'error');
+        } else {
+            app.toast(extractErrorMessage(e, 'We couldn’t confirm the save. Check your study plan before retrying.'), 'error');
+        }
     } finally {
         accepting.value = false;
     }
@@ -221,29 +229,33 @@ onMounted(fetchAll);
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div class="min-w-0">
                 <h1 class="font-display text-2xl font-bold text-fg">Study plan</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Workload forecast, adaptive schedule, and smart rescheduling based on your availability.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">See how much study time you need and plan around the time you have.</p>
             </div>
             <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
-                <select v-model.number="days" @change="fetchAll" aria-label="Planning horizon" class="input-field !w-auto !py-2 text-xs font-medium shrink-0">
+                <select v-model.number="days" @change="fetchAll" aria-label="Days to plan" class="input-field !w-auto !py-2 text-xs font-medium shrink-0">
                     <option :value="7">Next 7 days</option>
                     <option :value="14">Next 14 days</option>
                 </select>
                 <router-link to="/scenarios" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0">
-                    Simulate
+                    What if?
                 </router-link>
                 <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="subjects.length === 0" @click="openAddBlock">
                     <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add block
                 </button>
                 <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(true)">
-                    <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" /> Reschedule
+                    <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" /> Adjust schedule
                 </button>
                 <button type="button" class="btn-primary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(false)">
-                    <Sparkles class="w-3.5 h-3.5" aria-hidden="true" /> {{ previewLoading ? 'Planning...' : 'Generate plan' }}
+                    <Sparkles class="w-3.5 h-3.5" aria-hidden="true" /> {{ previewLoading ? 'Planning…' : 'Create my study plan' }}
                 </button>
             </div>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="3" />
+        <p v-if="previewLoading" role="status" class="rounded-lg border tone-info px-4 py-3 text-sm">
+            {{ isReschedule ? 'Checking what can move in your schedule…' : 'Finding study times that fit your week…' }}
+        </p>
+        <LoadingSkeleton v-if="loading && !forecast" label="Loading your study plan…" />
+        <button v-else-if="!forecast" type="button" class="btn-secondary" @click="fetchAll">Reload study plan</button>
 
         <template v-else-if="forecast && loadData">
             <!-- Onboarding prompt when availability is empty -->
@@ -251,7 +263,7 @@ onMounted(fetchAll);
                 <div class="flex items-start gap-3">
                     <CalendarClock class="w-5 h-5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
-                        <h2 class="font-display text-sm font-semibold text-fg">Configure your weekly study availability</h2>
+                        <h2 class="font-display text-sm font-semibold text-fg">Set your usual study hours</h2>
                         <p class="text-xs text-fg-secondary mt-0.5">StudyPilot never guesses free time. Add when you can study so forecasts and schedules stay realistic.</p>
                     </div>
                 </div>
@@ -262,9 +274,9 @@ onMounted(fetchAll);
             <section class="panel p-5 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <h2 class="font-display text-base font-semibold text-fg">Workload forecast</h2>
+                        <h2 class="font-display text-base font-semibold text-fg">Upcoming workload</h2>
                         <span class="rounded-md px-2 py-0.5 text-[11px] font-semibold" :class="forecastTone">
-                            {{ forecast.classification }}
+                            {{ forecastLabel(forecast.classification) }}
                         </span>
                     </div>
                     <router-link to="/settings#availability" class="text-xs font-medium text-accent hover:underline">Edit availability & preferences</router-link>
@@ -272,25 +284,25 @@ onMounted(fetchAll);
 
                 <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 pt-1 border-t border-line">
                     <div>
-                        <div class="text-xs text-fg-muted">Gross availability</div>
+                        <div class="text-xs text-fg-muted">Time you set aside</div>
                         <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.gross_available_minutes) }}</div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Usable capacity</div>
+                        <div class="text-xs text-fg-muted">Time left after breaks</div>
                         <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.usable_capacity_minutes) }}</div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Estimated workload</div>
+                        <div class="text-xs text-fg-muted">Estimated work</div>
                         <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.estimated_workload_minutes) }}</div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Scheduled / unallocated</div>
+                        <div class="text-xs text-fg-muted">Planned / still to plan</div>
                         <div class="font-mono text-sm font-semibold text-fg mt-1">
                             {{ formatMinutes(forecast.already_scheduled_minutes) }} / {{ formatMinutes(forecast.unallocated_workload_minutes) }}
                         </div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Utilization</div>
+                        <div class="text-xs text-fg-muted">Share of available time needed</div>
                         <div class="font-display text-xl font-bold mt-0.5" :class="forecast.utilization_percent > 100 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
                             {{ forecast.utilization_percent === null ? '—' : `${forecast.utilization_percent}%` }}
                         </div>
@@ -303,7 +315,7 @@ onMounted(fetchAll);
                 <div v-if="forecast.deadline_shortfalls?.length" class="rounded-lg tone-danger px-4 py-3 text-xs space-y-1">
                     <div class="font-semibold flex items-center gap-1.5">
                         <AlertCircle class="w-3.5 h-3.5" aria-hidden="true" />
-                        Deadline capacity shortfalls ({{ forecast.deadline_shortfalls.length }})
+                        Tasks without enough time before they’re due ({{ forecast.deadline_shortfalls.length }})
                     </div>
                     <ul class="space-y-0.5 pl-5 list-disc">
                         <li v-for="sf in forecast.deadline_shortfalls.slice(0, 4)" :key="sf.task_id">{{ sf.reason }}</li>
@@ -321,12 +333,12 @@ onMounted(fetchAll);
                 <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
                     <div>
                         <h2 class="font-display text-base font-semibold text-fg">Scheduled study blocks</h2>
-                        <p class="text-xs text-fg-muted mt-0.5">Accepted blocks stay locked against auto-replace whenever you toggle the lock icon.</p>
+                        <p class="text-xs text-fg-muted mt-0.5">Lock a study time to keep it in place when you update your plan.</p>
                     </div>
                 </div>
 
                 <div v-if="groupedBlocks.length === 0" class="px-5 py-12 text-center text-sm text-fg-muted">
-                    No saved study blocks in this window yet. Click <strong>Generate plan</strong> to preview a schedule.
+                    No saved study blocks in this window yet. Click <strong>Create my study plan</strong> to preview a schedule.
                 </div>
 
                 <div v-else class="divide-y divide-line">
@@ -347,7 +359,7 @@ onMounted(fetchAll);
                                     <span class="w-1.5 h-10 rounded-full shrink-0 mt-0.5" :style="{ backgroundColor: b.subject?.color || 'var(--brand-accent)' }" aria-hidden="true" />
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-mono text-xs font-semibold text-fg">{{ formatTimeRange(b.scheduled_start, b.scheduled_end) }}</span>
+                                            <span class="font-mono text-xs font-semibold text-fg">{{ formatClockRange(b.scheduled_start, b.scheduled_end) }}</span>
                                             <span class="text-sm font-semibold text-fg truncate">{{ b.block_type === 'review' ? `${b.subject?.code} Flashcard Review` : (b.task?.title || b.reviewer?.topic || b.subject?.name) }}</span>
                                             <StatusBadge v-if="b.block_type === 'recovery'" label="Overdue" />
                                             <span v-else-if="b.block_type === 'review'" class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold tone-review">Recall</span>
@@ -454,7 +466,7 @@ onMounted(fetchAll);
                 </section>
 
                 <section class="lg:col-span-4 panel p-5 h-fit">
-                    <h2 class="font-display text-base font-semibold text-fg mb-1">Scoring rules</h2>
+                    <h2 class="font-display text-base font-semibold text-fg mb-1">How tasks are ranked</h2>
                     <p class="text-xs text-fg-muted mb-3">Deterministic weights powering priority & scheduling order.</p>
                     <ul class="divide-y divide-line text-xs">
                         <li v-for="rule in loadData.scoring_rules" :key="rule.label" class="py-2 flex items-center justify-between gap-2">
@@ -469,7 +481,7 @@ onMounted(fetchAll);
         <!-- Plan / Reschedule Preview Dialog -->
         <ModalDialog
             :open="previewOpen"
-            :title="isReschedule ? 'Review rescheduling proposal' : 'Review proposed study plan'"
+            :title="isReschedule ? 'Review schedule changes' : 'Review your proposed study plan'"
             subtitle="Nothing is saved until you approve. Locked and completed blocks are always preserved."
             max-width="max-w-2xl"
             @close="previewOpen = false"
@@ -495,11 +507,11 @@ onMounted(fetchAll);
                 <p v-if="preview.summary" class="text-xs text-fg-secondary">{{ preview.summary }}</p>
 
                 <div v-if="preview.replaced_block_ids?.length" class="rounded-lg tone-warn px-3.5 py-2 text-xs">
-                    Accepting replaces <strong>{{ preview.replaced_block_ids.length }}</strong> existing unlocked future block(s). Locked blocks stay untouched.
+                    Saving this plan replaces <strong>{{ preview.replaced_block_ids.length }}</strong> upcoming study times that aren’t locked.
                 </div>
 
                 <div v-if="preview.unallocated_tasks?.length" class="rounded-lg tone-danger px-3.5 py-2.5 text-xs space-y-1">
-                    <div class="font-semibold">Unscheduled remaining work:</div>
+                    <div class="font-semibold">Work that still needs a time</div>
                     <ul class="list-disc pl-4 space-y-0.5">
                         <li v-for="u in preview.unallocated_tasks" :key="u.task_id">{{ u.title }} — {{ u.reason }}</li>
                     </ul>
@@ -514,7 +526,7 @@ onMounted(fetchAll);
                         <li v-for="(pb, idx) in preview.proposed_blocks" :key="idx" class="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">
                             <div class="min-w-0">
                                 <div class="font-semibold text-fg">
-                                    <span class="font-mono text-fg-muted mr-1.5">{{ pb.date }} {{ formatTimeRange(pb.scheduled_start, pb.scheduled_end) }}</span>
+                                    <span class="font-mono text-fg-muted mr-1.5">{{ pb.date }} {{ formatClockRange(pb.scheduled_start, pb.scheduled_end) }}</span>
                                     {{ pb.task_title }}
                                 </div>
                                 <p class="text-[11px] text-fg-muted mt-0.5">{{ pb.reason }}</p>
@@ -533,7 +545,7 @@ onMounted(fetchAll);
         </ModalDialog>
 
         <!-- Manual Block Dialog -->
-        <ModalDialog :open="addModalOpen" title="Add manual study block" subtitle="Manual blocks are locked by default against auto-rescheduling." @close="addModalOpen = false">
+        <ModalDialog :open="addModalOpen" title="Add manual study block" subtitle="Study times you add yourself stay in place when you adjust your plan." @close="addModalOpen = false">
             <div v-if="blockError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ blockError }}</div>
             <form id="manual-block-form" @submit.prevent="saveManualBlock" class="space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -558,7 +570,7 @@ onMounted(fetchAll);
                     </div>
                     <div>
                         <label for="mb-time" class="block text-xs font-medium text-fg-secondary mb-1.5">Start time</label>
-                        <input id="mb-time" v-model="blockForm.time" type="time" required class="input-field" />
+                        <input id="mb-time" v-model="blockForm.time" type="time" lang="en-US" required class="input-field" />
                     </div>
                     <div>
                         <label for="mb-min" class="block text-xs font-medium text-fg-secondary mb-1.5">Minutes</label>

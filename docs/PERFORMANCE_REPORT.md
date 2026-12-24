@@ -13,3 +13,16 @@
 
 ## 3. Limitations
 - Lighthouse / synthetic high-volume load tests (10,000+ rows) were **not** run in this local Laragon environment. Measurements reflect local dev hardware only.
+
+## Phase 7.5 measurements
+
+| Vite asset | Phase 7 baseline gzip | Phase 7.5 gzip |
+| --- | --- | --- |
+| Initial JavaScript | 71.26 kB | 72.22 kB |
+| App CSS | 16.67 kB | 17.41 kB |
+| Dashboard route | 5.09 kB | 5.86 kB |
+| Milestones route | New | 2.29 kB |
+
+A local Chromium smoke run measured dashboard response and parsing at 325–512 ms and milestone checks at 322–499 ms from three warm requests each. These are loopback QA samples. The baseline comparison is for shipped asset sizes. The milestone evaluator batches by evidence family and does not poll.
+
+In a separate isolated fixture with 250 tasks and 250 flashcards, one local dashboard response took 1,146 ms, one card page took 378 ms, and one milestone check took 433 ms. These are single observations on the development machine, not load benchmarks.

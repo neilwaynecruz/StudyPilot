@@ -331,3 +331,103 @@
 .theme-switching *::after {
     transition: none !important;
 }
+
+:root {
+    --motion-quick: 140ms;
+    --motion-standard: 200ms;
+    --motion-celebrate: 560ms;
+}
+
+.navigation-progress {
+    position: fixed;
+    z-index: 90;
+    inset: 0 0 auto;
+    height: 3px;
+    overflow: hidden;
+    background: var(--brand-accent-soft);
+    pointer-events: none;
+}
+
+.navigation-progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--brand-accent);
+    animation: route-progress 1.25s ease-in-out infinite;
+}
+
+@keyframes route-progress {
+    from { transform: translateX(-100%) scaleX(.25); }
+    to { transform: translateX(100%) scaleX(.25); }
+}
+
+.dashboard-greeting-name { color: var(--brand-accent); overflow-wrap: anywhere; }
+
+.dashboard-intro {
+    animation: student-arrival var(--motion-standard) ease-out both;
+}
+
+.milestone-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    border: 1px solid;
+    border-color: inherit;
+    border-radius: 42%;
+}
+
+.milestone-celebration {
+    animation: student-arrival var(--motion-celebrate) cubic-bezier(.2,.75,.2,1) both;
+}
+
+@keyframes student-arrival {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Match the visible label to the field's native required state. */
+label:has(+ :required)::after,
+label:has(+ .relative :required)::after,
+label > span:has(+ :required)::after {
+    content: " *" / "";
+    color: var(--tone-danger-fg);
+    font-weight: 700;
+}
+
+.required-mark {
+    color: var(--tone-danger-fg);
+    font-weight: 700;
+}
+
+.student-progress {
+    display: block;
+    width: 100%;
+    height: .55rem;
+    border: 0;
+    border-radius: .5rem;
+    overflow: hidden;
+    appearance: none;
+    background: var(--brand-accent-soft);
+    color: var(--brand-accent);
+}
+
+.student-progress::-webkit-progress-bar { background: var(--brand-accent-soft); }
+.student-progress::-webkit-progress-value { background: var(--brand-accent); border-radius: .5rem; }
+.student-progress::-moz-progress-bar { background: var(--brand-accent); border-radius: .5rem; }
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+.reduce-motion .navigation-progress span { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .navigation-progress span, .dashboard-intro, .milestone-celebration {
+        animation: none;
+    }
+}

@@ -1,9 +1,9 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { CalendarDays, List, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import api from '@/lib/api';
 import { useAppStore } from '@/stores/app';
-import { formatDate, formatRelativeDue, todayIso } from '@/lib/format';
+import { formatClockTime, formatDate, formatRelativeDue, todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
@@ -14,6 +14,8 @@ const items = ref([]);
 const studyBlocks = ref([]);
 const subjects = ref([]);
 const loading = ref(true);
+const loadError = ref(false);
+let pendingRequest;
 const viewMode = ref('timeline');
 const subjectFilter = ref('');
 const hideCompleted = ref(true);
@@ -21,18 +23,23 @@ const showBlocks = ref(true);
 const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
 async function fetchTimeline() {
+    pendingRequest?.abort();
+    const request = new AbortController();
+    pendingRequest = request;
     loading.value = true;
+    loadError.value = false;
     try {
         const params = {};
         if (subjectFilter.value) params.subject_id = subjectFilter.value;
         if (hideCompleted.value) params.hide_completed = 1;
-        const { data } = await api.get('/timeline', { params });
+        const { data } = await api.get('/timeline', { params, signal: request.signal });
+        if (pendingRequest !== request) return;
         items.value = data.items;
         studyBlocks.value = data.study_blocks || [];
     } catch {
-        app.toast('Failed to load calendar.', 'error');
+        if (pendingRequest === request && !request.signal.aborted) loadError.value = true;
     } finally {
-        loading.value = false;
+        if (pendingRequest === request) loading.value = false;
     }
 }
 
@@ -76,7 +83,8 @@ function shiftMonth(delta) {
     currentMonth.value = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + delta, 1);
 }
 
-watch([subjectFilter, hideCompleted], fetchTimeline);
+watch([subjectFilter, hideCompleted], fetchTimeline, { immediate: true });
+onBeforeUnmount(() => pendingRequest?.abort());
 
 onMounted(async () => {
     try {
@@ -84,7 +92,6 @@ onMounted(async () => {
     } catch {
         // silent
     }
-    await fetchTimeline();
 });
 </script>
 
@@ -136,7 +143,11 @@ onMounted(async () => {
             </div>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="2" />
+        <LoadingSkeleton v-if="loading" :layout="viewMode === 'calendar' ? 'calendar' : 'list'" label="Loading your calendar…" />
+        <div v-else-if="loadError" class="panel p-5">
+            <p role="alert" class="text-sm text-fg-secondary">Your calendar couldn’t load.</p>
+            <button type="button" class="btn-secondary mt-3" @click="fetchTimeline">Try again</button>
+        </div>
 
         <template v-else-if="viewMode === 'timeline'">
             <EmptyState v-if="groupedTimeline.length === 0" :icon="CalendarDays" title="No upcoming deadlines" description="Add tasks to map them on your timeline." />
@@ -220,7 +231,7 @@ onMounted(async () => {
                                         class="block rounded px-1.5 py-0.5 text-[10px] font-mono border border-dashed border-accent text-accent bg-accent-soft/60 truncate hover:opacity-90"
                                         :title="`Study block: ${b.task?.title || b.subject?.name} (${b.planned_minutes}m)`"
                                     >
-                                        {{ b.scheduled_start?.slice(11, 16) }} {{ b.subject?.code }}
+                                        {{ formatClockTime(b.scheduled_start) }} {{ b.subject?.code }}
                                     </router-link>
                                 </div>
                             </template>

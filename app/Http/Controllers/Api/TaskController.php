@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Task;
-use App\Services\AchievementService;
 use App\Services\StudyLoadService;
 use App\Services\TaskRiskService;
 use Illuminate\Http\JsonResponse;
@@ -88,8 +87,7 @@ class TaskController extends Controller
     public function store(
         Request $request,
         TaskRiskService $riskService,
-        StudyLoadService $studyLoadService,
-        AchievementService $achievementService
+        StudyLoadService $studyLoadService
     ): JsonResponse {
         $validated = $this->validateTask($request);
 
@@ -131,7 +129,6 @@ class TaskController extends Controller
         });
 
         $task->load(['subject', 'subtasks']);
-        $achievementService->syncForUser($request->user());
 
         return response()->json([
             'message' => 'Task created successfully.',
@@ -169,8 +166,7 @@ class TaskController extends Controller
         Request $request,
         Task $task,
         TaskRiskService $riskService,
-        StudyLoadService $studyLoadService,
-        AchievementService $achievementService
+        StudyLoadService $studyLoadService
     ): JsonResponse {
         abort_if($task->user_id !== $request->user()->id, 404);
 
@@ -213,7 +209,6 @@ class TaskController extends Controller
         if ($task->status === 'Completed') {
             $this->resolveTaskAlerts($request->user()->id, $task->id);
         }
-        $achievementService->syncForUser($request->user());
 
         return response()->json([
             'message' => 'Task updated successfully.',
@@ -225,8 +220,7 @@ class TaskController extends Controller
         Request $request,
         Task $task,
         TaskRiskService $riskService,
-        StudyLoadService $studyLoadService,
-        AchievementService $achievementService
+        StudyLoadService $studyLoadService
     ): JsonResponse {
         abort_if($task->user_id !== $request->user()->id, 404);
 
@@ -254,7 +248,6 @@ class TaskController extends Controller
         }
 
         $task->load(['subject', 'subtasks']);
-        $achievementService->syncForUser($request->user());
 
         return response()->json([
             'message' => $task->status === 'Completed' ? 'Task marked as completed.' : 'Task reopened.',
@@ -266,8 +259,7 @@ class TaskController extends Controller
         Request $request,
         Task $task,
         TaskRiskService $riskService,
-        StudyLoadService $studyLoadService,
-        AchievementService $achievementService
+        StudyLoadService $studyLoadService
     ): JsonResponse {
         abort_if($task->user_id !== $request->user()->id, 404);
 
@@ -288,7 +280,6 @@ class TaskController extends Controller
         if ($task->status === 'Completed') {
             $this->resolveTaskAlerts($request->user()->id, $task->id);
         }
-        $achievementService->syncForUser($request->user());
 
         return response()->json([
             'message' => 'Progress updated.',
@@ -330,6 +321,22 @@ class TaskController extends Controller
             'status' => ['nullable', Rule::in(['Pending', 'In Progress', 'Completed'])],
             'notes' => ['nullable', 'string', 'max:3000'],
             'subtasks' => ['nullable', 'array', 'max:30'],
+            'subtasks.*' => [function (string $attribute, mixed $value, \Closure $fail): void {
+                $title = is_array($value) ? ($value['title'] ?? null) : $value;
+                if (! is_string($title) || mb_strlen(trim($title)) > 200) {
+                    $fail('Enter a subtask name of up to 200 characters.');
+                }
+                if (is_array($value) && isset($value['is_completed'])
+                    && ! in_array($value['is_completed'], [true, false, 0, 1, '0', '1'], true)) {
+                    $fail('Choose whether the subtask is complete.');
+                }
+            }],
+        ], [
+            'subject_id.required' => 'Choose a subject for this task.',
+            'subject_id.exists' => 'Choose a subject from your workspace.',
+            'title.required' => 'Enter a name for this task.',
+            'due_date.required' => 'Choose a due date for this task.',
+            'due_date.date' => 'Enter a valid due date.',
         ]);
     }
 

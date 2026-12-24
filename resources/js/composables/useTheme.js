@@ -2,6 +2,17 @@ import { ref, computed } from 'vue';
 
 const STORAGE_KEY = 'studypilot_theme';
 const preference = ref(readStored());
+const reducedMotion = ref(document.documentElement.classList.contains('reduce-motion'));
+
+function setReducedMotion(enabled) {
+    reducedMotion.value = enabled;
+    document.documentElement.classList.toggle('reduce-motion', enabled);
+    try {
+        localStorage.setItem('studypilot_reduce_motion', enabled ? '1' : '0');
+    } catch {
+        // Storage may be unavailable in private browsing.
+    }
+}
 const systemDark = ref(getSystemDark());
 let initialized = false;
 
@@ -76,5 +87,5 @@ export function useTheme() {
         setTheme(order[(order.indexOf(preference.value) + 1) % order.length]);
     }
 
-    return { preference, isDark, setTheme, cycleTheme };
+    return { preference, isDark, setTheme, cycleTheme, reducedMotion, setReducedMotion };
 }

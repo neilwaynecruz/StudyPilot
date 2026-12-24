@@ -152,7 +152,7 @@ onMounted(fetchAll);
             <router-link to="/tasks" class="btn-secondary !py-2 !text-xs self-start sm:self-auto">Manage exam tasks</router-link>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="3" />
+        <LoadingSkeleton v-if="loading" layout="list" label="Loading exam checklists…" :rows="3" />
 
         <EmptyState
             v-else-if="exams.length === 0"
@@ -232,7 +232,7 @@ onMounted(fetchAll);
                             </div>
                         </div>
                         <div>
-                            <div class="text-xs text-fg-muted">Due / relearning</div>
+                            <div class="text-xs text-fg-muted">Due now / practice again</div>
                             <div class="font-display text-lg font-bold text-fg mt-0.5">
                                 {{ activeExam.indicators.due_backlog }} / {{ activeExam.indicators.relearning_count }}
                             </div>
@@ -278,14 +278,17 @@ onMounted(fetchAll);
                         </li>
                     </ul>
 
-                    <form class="pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-12 gap-2" @submit.prevent="addTopic">
-                        <input v-model="topicForm.title" required maxlength="160" placeholder="Add exam topic..." aria-label="New exam topic title" class="input-field !py-2 text-xs sm:col-span-5" />
-                        <select v-model="topicForm.reviewer_id" aria-label="Link reviewer" class="input-field !py-2 text-xs sm:col-span-3">
-                            <option value="">Reviewer (opt.)</option>
+                    <form class="pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-12 items-end gap-2" @submit.prevent="addTopic">
+                        <label class="block min-w-0 text-xs text-fg-secondary sm:col-span-5">
+                            <span class="mb-1 block">Topic name</span>
+                            <input v-model="topicForm.title" required maxlength="160" placeholder="For example, subnet masks" class="input-field !py-2 text-xs" />
+                        </label>
+                        <select v-model="topicForm.reviewer_id" aria-label="Link study note" class="input-field !py-2 text-xs sm:col-span-3">
+                            <option value="">Study note (optional)</option>
                             <option v-for="r in compatibleReviewers" :key="r.id" :value="r.id">{{ r.topic }}</option>
                         </select>
                         <select v-model="topicForm.deck_id" aria-label="Link flashcard deck" class="input-field !py-2 text-xs sm:col-span-3">
-                            <option value="">Deck (opt.)</option>
+                            <option value="">Deck (optional)</option>
                             <option v-for="d in compatibleDecks" :key="d.id" :value="d.id">{{ d.name }}</option>
                         </select>
                         <button type="submit" class="btn-primary !py-2 !px-3 !text-xs sm:col-span-1 justify-center" :disabled="addingTopic" aria-label="Add topic">

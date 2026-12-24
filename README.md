@@ -157,3 +157,7 @@ See [CASE_STUDY.md](./CASE_STUDY.md) for the complete 14-section case study writ
 - Exportable weekly PDF progress reports
 - Spaced-repetition review schedule for weak topics
 - Optional dark mode theme toggle
+
+## Student progress and milestones
+
+StudyPilot includes a personal dashboard, optional setup checklist, weekly study goals, and [48 evidence-based milestones](docs/MILESTONE_CATALOG.md). See the [Phase 7.5 report](docs/PHASE_75_REPORT.md) for what changed and what was verified.

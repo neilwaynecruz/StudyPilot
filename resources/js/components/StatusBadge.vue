@@ -18,6 +18,6 @@ const classes = computed(() => {
 
 <template>
     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap leading-tight" :class="classes">
-        {{ label }}
+        {{ label === 'Insufficient Data' ? 'Not enough activity yet' : label }}
     </span>
 </template>

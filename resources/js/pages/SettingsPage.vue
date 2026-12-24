@@ -6,12 +6,30 @@ import api, { extractErrorMessage } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
-import { formatMinutes, todayIso } from '@/lib/format';
+import { formatClockRange, formatDate, formatMinutes, todayIso } from '@/lib/format';
 
 const auth = useAuthStore();
 const app = useAppStore();
 const router = useRouter();
-const { preference, setTheme } = useTheme();
+const { preference, setTheme, reducedMotion, setReducedMotion } = useTheme();
+const engagementOptions = [
+    { key: 'milestone_celebrations', label: 'Milestone celebrations', detail: 'Show a short message when you earn a milestone.' },
+    { key: 'study_reminders', label: 'Study reminders', detail: 'Show reminders for flashcards and topics that need practice.' },
+    { key: 'weekly_progress_summaries', label: 'Weekly progress reminders', detail: 'Show a notification when there are completed tasks to review.' },
+];
+
+const progressSaving = ref(false);
+async function saveEngagement(values) {
+    if (progressSaving.value) return;
+    progressSaving.value = true;
+    try {
+        await auth.updateEngagement(values);
+    } catch {
+        app.toast('We couldn’t save that preference. Try again.', 'error');
+    } finally {
+        progressSaving.value = false;
+    }
+}
 
 const exporting = ref(false);
 const deletePassword = ref('');
@@ -140,10 +158,10 @@ async function addException() {
     try {
         await api.post('/availability/exceptions', newEx.value);
         newEx.value.description = '';
-        app.toast('Exception saved.');
+        app.toast('Schedule change saved.');
         await fetchAvailability();
     } catch (e) {
-        availError.value = extractErrorMessage(e, 'Could not add exception.');
+        availError.value = extractErrorMessage(e, 'Couldn’t save the schedule change.');
     }
 }
 
@@ -152,7 +170,7 @@ async function removeException(id) {
         await api.delete(`/availability/exceptions/${id}`);
         await fetchAvailability();
     } catch {
-        app.toast('Could not remove exception.', 'error');
+        app.toast('Couldn’t remove the schedule change.', 'error');
     }
 }
 
@@ -211,14 +229,15 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="space-y-5 max-w-3xl">
-        <div>
+    <div class="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-12">
+        <div class="xl:col-span-12">
             <h1 class="font-display text-2xl font-bold text-fg">Settings</h1>
-            <p class="text-sm text-fg-secondary mt-0.5">Manage appearance, study availability, profile, and account security.</p>
+            <p class="text-sm text-fg-secondary mt-0.5">Manage how StudyPilot looks, when you can study, and your account.</p>
+            <p class="mt-2 text-xs text-fg-secondary"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
         </div>
 
         <!-- Appearance -->
-        <section class="panel p-6">
+        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-7">
             <h2 class="font-display text-base font-semibold text-fg">Appearance</h2>
             <p class="text-xs text-fg-muted mt-0.5 mb-4">Choose how StudyPilot looks across every page and chart.</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Theme preference">
@@ -242,113 +261,162 @@ onMounted(() => {
         </section>
 
         <!-- Study Availability & Planner Preferences -->
-        <section id="availability" class="panel p-6 space-y-6">
+        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-5">
+            <h2 class="font-display text-base font-semibold">Progress and feedback</h2>
+            <div class="mt-3 flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-3">
+                    <label v-for="option in engagementOptions" :key="option.key" class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" class="mt-1 accent-accent"
+                            :checked="auth.user?.[option.key] !== false"
+                            :disabled="progressSaving"
+                            @change="saveEngagement({ [option.key]: $event.target.checked }); $event.target.checked = auth.user?.[option.key] !== false"
+                        />
+                        <span><strong>{{ option.label }}</strong><span class="block text-xs text-fg-secondary">{{ option.detail }}</span></span>
+                    </label>
+                    <label class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" class="mt-1 accent-accent" :checked="reducedMotion" @change="setReducedMotion($event.target.checked)" />
+                        <span><strong>Reduce motion</strong><span class="block text-xs text-fg-secondary">Limit movement on this device. StudyPilot also follows your system setting.</span></span>
+                    </label>
+                </div>
+                <button v-if="auth.user?.onboarding_dismissed" type="button" class="btn-secondary" :disabled="progressSaving" @click="saveEngagement({ onboarding_dismissed: false })">
+                    Show setup checklist again
+                </button>
+            </div>
+        </section>
+
+        <section id="availability" class="panel min-w-0 space-y-6 scroll-mt-20 p-4 sm:p-6 xl:col-span-12">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                    <h2 class="font-display text-base font-semibold text-fg">Study availability & planner rules</h2>
-                    <p class="text-xs text-fg-muted mt-0.5">Used by Workload Forecasting and Adaptive Study Scheduling.</p>
+                    <h2 class="font-display text-base font-semibold text-fg">Study hours and planning</h2>
+                    <p class="text-xs text-fg-muted mt-0.5">Choose when you can study and how long you’d like each session to be.</p>
                 </div>
                 <span class="font-mono text-xs font-semibold text-fg bg-subtle px-2.5 py-1 rounded-md">
-                    Weekly: {{ formatMinutes(weeklyGross) }}
+                    Weekly study time {{ formatMinutes(weeklyGross) }}
                 </span>
             </div>
 
             <div v-if="availError" role="alert" class="rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ availError }}</div>
 
-            <!-- Recurring windows -->
-            <div class="space-y-3">
-                <h3 class="text-xs font-semibold text-fg">Recurring weekly windows</h3>
-                <form @submit.prevent="addWindow" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                    <select v-model.number="newWin.day_of_week" aria-label="Day of week" class="input-field">
-                        <option v-for="d in dayNames" :key="d.value" :value="d.value">{{ d.label }}</option>
-                    </select>
-                    <input v-model="newWin.start_time" type="time" required aria-label="Start time" class="input-field" />
-                    <input v-model="newWin.end_time" type="time" required aria-label="End time" class="input-field" />
-                    <button type="submit" class="btn-secondary"><Plus class="w-4 h-4" aria-hidden="true" /> Add</button>
-                </form>
+            <div class="grid gap-6 xl:grid-cols-2">
+                <!-- Weekly study hours -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-semibold text-fg">Usual weekly hours</h3>
+                    <form @submit.prevent="addWindow" class="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
+                        <label class="block min-w-0 text-xs text-fg-secondary">
+                            <span class="mb-1 block">Day</span>
+                            <select v-model.number="newWin.day_of_week" required class="input-field">
+                                <option v-for="d in dayNames" :key="d.value" :value="d.value">{{ d.label }}</option>
+                            </select>
+                        </label>
+                        <label class="block min-w-0 text-xs text-fg-secondary">
+                            <span class="mb-1 block">Start time</span>
+                            <input v-model="newWin.start_time" type="time" lang="en-US" required class="input-field" />
+                        </label>
+                        <label class="block min-w-0 text-xs text-fg-secondary">
+                            <span class="mb-1 block">End time</span>
+                            <input v-model="newWin.end_time" type="time" lang="en-US" required class="input-field" />
+                        </label>
+                        <button type="submit" class="btn-secondary justify-self-start sm:col-span-3"><Plus class="w-4 h-4" aria-hidden="true" /> Add study hours</button>
+                    </form>
 
-                <div v-if="windows.length === 0" class="text-xs text-fg-muted py-3 border border-dashed border-line rounded-lg text-center">
-                    No recurring study hours configured yet.
+                    <div v-if="windows.length === 0" class="text-xs text-fg-muted py-3 border border-dashed border-line rounded-lg text-center">
+                        Add the days and times you usually study.
+                    </div>
+                    <ul v-else class="divide-y divide-line border border-line rounded-lg">
+                        <li v-for="w in windows" :key="w.id" class="px-3.5 py-2 flex items-center justify-between text-xs">
+                            <span><strong class="text-fg">{{ w.day_name }}</strong> · <span class="font-mono text-fg-secondary">{{ formatClockRange(w.start_time, w.end_time) }}</span></span>
+                            <button type="button" @click="removeWindow(w.id)" class="p-1 text-fg-muted hover:text-red-500" aria-label="Remove weekly study hours">
+                                <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                        </li>
+                    </ul>
                 </div>
-                <ul v-else class="divide-y divide-line border border-line rounded-lg">
-                    <li v-for="w in windows" :key="w.id" class="px-3.5 py-2 flex items-center justify-between text-xs">
-                        <span><strong class="text-fg">{{ w.day_name }}</strong> · <span class="font-mono text-fg-secondary">{{ w.start_time }}–{{ w.end_time }}</span></span>
-                        <button type="button" @click="removeWindow(w.id)" class="p-1 text-fg-muted hover:text-red-500" aria-label="Remove window">
-                            <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                    </li>
-                </ul>
-            </div>
 
-            <!-- Date-specific exceptions -->
-            <div class="space-y-3 pt-4 border-t border-line">
-                <h3 class="text-xs font-semibold text-fg">Date-specific exceptions</h3>
-                <form @submit.prevent="addException" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-                    <input v-model="newEx.exception_date" type="date" required aria-label="Exception date" class="input-field" />
-                    <input v-model="newEx.start_time" type="time" required aria-label="Exception start time" class="input-field" />
-                    <input v-model="newEx.end_time" type="time" required aria-label="Exception end time" class="input-field" />
-                    <select v-model="newEx.exception_type" aria-label="Exception type" class="input-field">
-                        <option value="unavailable">Unavailable</option>
-                        <option value="available">Extra study</option>
-                    </select>
-                    <button type="submit" class="btn-secondary">Add</button>
-                </form>
-                <input v-model="newEx.description" type="text" placeholder="Optional note (e.g., family event, holiday)" class="input-field text-xs" />
+                <!-- One-time schedule changes -->
+                <div class="min-w-0 space-y-3 border-t border-line pt-4 xl:border-0 xl:pt-0">
+                    <h3 class="text-xs font-semibold text-fg">One-time schedule changes</h3>
+                    <form @submit.prevent="addException" class="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
+                        <label class="block min-w-0 text-xs text-fg-secondary">
+                            <span class="mb-1 block">Date</span>
+                            <input v-model="newEx.exception_date" type="date" required class="input-field" />
+                        </label>
+                        <label class="block min-w-0 text-xs text-fg-secondary">
+                            <span class="mb-1 block">Start time</span>
+                            <input v-model="newEx.start_time" type="time" lang="en-US" required class="input-field" />
+                        </label>
+                        <label class="block min-w-0 text-xs text-fg-secondary">
+                            <span class="mb-1 block">End time</span>
+                            <input v-model="newEx.end_time" type="time" lang="en-US" required class="input-field" />
+                        </label>
+                        <label class="block min-w-0 text-xs text-fg-secondary sm:col-span-2">
+                            <span class="mb-1 block">Change</span>
+                            <select v-model="newEx.exception_type" required class="input-field">
+                                <option value="unavailable">Unavailable</option>
+                                <option value="available">Extra time to study</option>
+                            </select>
+                        </label>
+                        <label class="block min-w-0 text-xs text-fg-secondary sm:col-span-3">
+                            <span class="mb-1 block">Note (optional)</span>
+                            <input v-model="newEx.description" type="text" placeholder="For example, a family event" class="input-field" />
+                        </label>
+                        <button type="submit" class="btn-secondary justify-self-start sm:col-span-3">Add schedule change</button>
+                    </form>
 
-                <ul v-if="exceptions.length" class="divide-y divide-line border border-line rounded-lg">
-                    <li v-for="ex in exceptions" :key="ex.id" class="px-3.5 py-2 flex items-center justify-between text-xs gap-2">
-                        <div class="min-w-0">
-                            <span class="font-mono text-fg">{{ ex.exception_date }} {{ ex.start_time }}–{{ ex.end_time }}</span>
-                            <span class="ml-2 rounded px-1.5 py-0.5 text-[10px] font-medium" :class="ex.exception_type === 'unavailable' ? 'tone-danger' : 'tone-safe'">
-                                {{ ex.exception_type === 'unavailable' ? 'Unavailable' : 'Extra' }}
-                            </span>
-                            <span v-if="ex.description" class="text-fg-muted ml-2">{{ ex.description }}</span>
-                        </div>
-                        <button type="button" @click="removeException(ex.id)" class="p-1 text-fg-muted hover:text-red-500" aria-label="Remove exception">
-                            <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                    </li>
-                </ul>
+                    <ul v-if="exceptions.length" class="divide-y divide-line border border-line rounded-lg">
+                        <li v-for="ex in exceptions" :key="ex.id" class="px-3.5 py-2 flex items-center justify-between text-xs gap-2">
+                            <div class="min-w-0">
+                                <span class="font-mono text-fg">{{ formatDate(ex.exception_date) }} · {{ formatClockRange(ex.start_time, ex.end_time) }}</span>
+                                <span class="ml-2 rounded px-1.5 py-0.5 text-[10px] font-medium" :class="ex.exception_type === 'unavailable' ? 'tone-danger' : 'tone-safe'">
+                                    {{ ex.exception_type === 'unavailable' ? 'Unavailable' : 'Extra' }}
+                                </span>
+                                <span v-if="ex.description" class="text-fg-muted ml-2">{{ ex.description }}</span>
+                            </div>
+                            <button type="button" @click="removeException(ex.id)" class="p-1 text-fg-muted hover:text-red-500" aria-label="Remove schedule change">
+                                <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             </div>
 
             <!-- Study preferences -->
             <form @submit.prevent="savePreferences" class="space-y-4 pt-4 border-t border-line">
-                <h3 class="text-xs font-semibold text-fg">Block & capacity preferences</h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <h3 class="text-xs font-semibold text-fg">Study session and review preferences</h3>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
                     <div>
-                        <label for="pref-min" class="block text-[11px] text-fg-muted mb-1">Min block (m)</label>
-                        <input id="pref-min" v-model.number="prefs.min_block_minutes" type="number" min="10" max="120" class="input-field" />
+                        <label for="pref-min" class="block text-[11px] text-fg-muted mb-1">Shortest session (minutes)</label>
+                        <input id="pref-min" required v-model.number="prefs.min_block_minutes" type="number" min="10" max="120" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-pref" class="block text-[11px] text-fg-muted mb-1">Preferred block (m)</label>
-                        <input id="pref-pref" v-model.number="prefs.preferred_block_minutes" type="number" min="15" max="180" class="input-field" />
+                        <label for="pref-pref" class="block text-[11px] text-fg-muted mb-1">Preferred session (minutes)</label>
+                        <input id="pref-pref" required v-model.number="prefs.preferred_block_minutes" type="number" min="15" max="180" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-max" class="block text-[11px] text-fg-muted mb-1">Max block (m)</label>
-                        <input id="pref-max" v-model.number="prefs.max_block_minutes" type="number" min="20" max="240" class="input-field" />
+                        <label for="pref-max" class="block text-[11px] text-fg-muted mb-1">Longest session (minutes)</label>
+                        <input id="pref-max" required v-model.number="prefs.max_block_minutes" type="number" min="20" max="240" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-break" class="block text-[11px] text-fg-muted mb-1">Break between (m)</label>
-                        <input id="pref-break" v-model.number="prefs.break_minutes" type="number" min="0" max="60" class="input-field" />
+                        <label for="pref-break" class="block text-[11px] text-fg-muted mb-1">Break between sessions (minutes)</label>
+                        <input id="pref-break" required v-model.number="prefs.break_minutes" type="number" min="0" max="60" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-daily" class="block text-[11px] text-fg-muted mb-1">Max daily study (m)</label>
-                        <input id="pref-daily" v-model.number="prefs.max_daily_study_minutes" type="number" min="30" max="720" class="input-field" />
+                        <label for="pref-daily" class="block text-[11px] text-fg-muted mb-1">Daily study limit (minutes)</label>
+                        <input id="pref-daily" required v-model.number="prefs.max_daily_study_minutes" type="number" min="30" max="720" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-res" class="block text-[11px] text-fg-muted mb-1">Flexibility buffer (%)</label>
-                        <input id="pref-res" v-model.number="prefs.flexibility_reserve_percent" type="number" min="0" max="50" class="input-field" />
+                        <label for="pref-res" class="block text-[11px] text-fg-muted mb-1">Study time to leave free (%)</label>
+                        <input id="pref-res" required v-model.number="prefs.flexibility_reserve_percent" type="number" min="0" max="50" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-new-cards" class="block text-[11px] text-fg-muted mb-1">New cards / day</label>
+                        <label for="pref-new-cards" class="block text-[11px] text-fg-muted mb-1">New flashcards per day</label>
                         <input id="pref-new-cards" v-model.number="prefs.daily_new_cards_limit" type="number" min="0" max="200" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-rev-cards" class="block text-[11px] text-fg-muted mb-1">Review target / day</label>
+                        <label for="pref-rev-cards" class="block text-[11px] text-fg-muted mb-1">Flashcard review limit per day</label>
                         <input id="pref-rev-cards" v-model.number="prefs.daily_review_limit" type="number" min="5" max="500" class="input-field" />
                     </div>
                     <div>
-                        <label for="pref-min-card" class="block text-[11px] text-fg-muted mb-1">Est. min / card</label>
+                        <label for="pref-min-card" class="block text-[11px] text-fg-muted mb-1">Estimated minutes per flashcard</label>
                         <input id="pref-min-card" v-model.number="prefs.estimated_minutes_per_card" type="number" min="1" max="15" class="input-field" />
                     </div>
                 </div>
@@ -360,7 +428,7 @@ onMounted(() => {
         </section>
 
         <!-- Profile -->
-        <section class="panel p-6">
+        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-7">
             <h2 class="font-display text-base font-semibold text-fg mb-4">Profile</h2>
             <div v-if="profileError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ profileError }}</div>
             <form @submit.prevent="saveProfile" class="space-y-4">
@@ -380,7 +448,7 @@ onMounted(() => {
                         <input id="set-prog" v-model="profile.program" type="text" placeholder="BS Information Technology" class="input-field" />
                     </div>
                     <div>
-                        <label for="set-sem" class="block text-xs font-medium text-fg-secondary mb-1.5">Active semester</label>
+                        <label for="set-sem" class="block text-xs font-medium text-fg-secondary mb-1.5">Current semester</label>
                         <input id="set-sem" v-model="profile.semester" type="text" required class="input-field" />
                     </div>
                     <div>
@@ -396,11 +464,11 @@ onMounted(() => {
         </section>
 
         <!-- Security -->
-        <section class="panel p-6">
+        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-5">
             <h2 class="font-display text-base font-semibold text-fg mb-4">Account security</h2>
             <p class="text-xs text-fg-muted -mt-2 mb-4">Changing your password signs out your other active devices.</p>
             <div v-if="pwdError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ pwdError }}</div>
-            <form @submit.prevent="savePassword" class="space-y-4 max-w-md">
+            <form @submit.prevent="savePassword" class="space-y-4">
                 <div>
                     <label for="pwd-curr" class="block text-xs font-medium text-fg-secondary mb-1.5">Current password</label>
                     <input id="pwd-curr" v-model="pwd.current_password" type="password" required autocomplete="current-password" class="input-field" />
@@ -421,10 +489,10 @@ onMounted(() => {
         </section>
 
         <!-- Privacy & Data -->
-        <section class="panel p-6 space-y-5">
+        <section class="panel min-w-0 space-y-5 p-4 sm:p-6 xl:col-span-12">
             <div>
                 <h2 class="font-display text-base font-semibold text-fg">Privacy & data</h2>
-                <p class="text-xs text-fg-muted mt-0.5">All academic records and weekly reflections belong strictly to your account. Password hashes and tokens are never included in exports.</p>
+                <p class="text-xs text-fg-muted mt-0.5">Your school records and weekly reflections are private. Your download includes your records and excludes sign-in details.</p>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
@@ -434,24 +502,25 @@ onMounted(() => {
                 </div>
                 <button type="button" :disabled="exporting" @click="exportAccountData" class="btn-secondary shrink-0">
                     <Download class="w-4 h-4" aria-hidden="true" />
-                    {{ exporting ? 'Exporting...' : 'Export JSON' }}
+                    {{ exporting ? 'Exporting...' : 'Download data' }}
                 </button>
             </div>
 
             <form @submit.prevent="deleteAccount" class="pt-4 border-t border-line space-y-3 max-w-md">
                 <div>
                     <div class="text-sm font-medium text-[var(--tone-danger-fg)]">Delete account permanently</div>
-                    <div class="text-xs text-fg-muted mt-0.5">Revokes all sessions and removes all subjects, tasks, reviewers, flashcards, study sessions, and reflections. This cannot be undone.</div>
+                    <div class="text-xs text-fg-muted mt-0.5">Permanently removes your saved work and signs you out on all devices.</div>
                 </div>
                 <div v-if="deleteError" role="alert" class="rounded-lg tone-danger px-3 py-2 text-xs font-medium">{{ deleteError }}</div>
+                <label v-if="!auth.user?.email?.endsWith('@studypilot.local')" for="delete-account-password" class="block text-xs font-medium text-fg-secondary">Current password</label>
                 <input
                     v-if="!auth.user?.email?.endsWith('@studypilot.local')"
+                    id="delete-account-password"
                     v-model="deletePassword"
                     type="password"
                     required
                     autocomplete="current-password"
                     placeholder="Confirm current password"
-                    aria-label="Confirm current password to delete account"
                     class="input-field"
                 />
                 <button type="submit" :disabled="deletingAccount" class="rounded-lg px-3.5 py-2 text-xs font-semibold tone-danger hover:opacity-90 transition">

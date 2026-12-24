@@ -101,7 +101,7 @@ const capabilities = [
                             </router-link>
                         </div>
                         <p class="text-xs text-fg-muted">
-                            Built for college coursework. Transparent scoring rules, no black-box AI.
+                            Built for college schoolwork. See why StudyPilot suggests a task.
                         </p>
                     </div>
 
@@ -160,7 +160,7 @@ const capabilities = [
                         Built to answer one question at a time.
                     </h2>
                     <p class="text-sm sm:text-[15px] text-fg-secondary mt-2 leading-relaxed">
-                        Instead of burying coursework in endless checklists, StudyPilot surfaces urgency, study balance, and weak topics clearly.
+                        See what’s due soon, how you spend your study time, and which topics need more practice.
                     </p>
                 </div>
 
@@ -174,9 +174,9 @@ const capabilities = [
                 <!-- Scoring transparency table -->
                 <div class="mt-14 pt-10 border-t border-line grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     <div class="lg:col-span-5">
-                        <h2 class="font-display text-xl sm:text-2xl font-bold text-fg">Transparent priority scoring</h2>
+                        <h2 class="font-display text-xl sm:text-2xl font-bold text-fg">How StudyPilot suggests what to do first</h2>
                         <p class="text-sm text-fg-secondary mt-2 leading-relaxed">
-                            Every recommendation explains the exact points behind it. Raw scores go up to 130 points and are never shown as opaque percentages.
+                            Each task suggestion shows why it is ranked where it is. Scores run up to 130 points. Higher scores mean a task may need attention sooner.
                         </p>
                     </div>
                     <div class="lg:col-span-7 panel overflow-hidden">

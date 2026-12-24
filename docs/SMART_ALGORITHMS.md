@@ -85,3 +85,7 @@ For availability-aware scheduling across multi-day horizons (7/14 days), workloa
 - **Auto-resolution:** Completing a task marks unread `due-{id}-*` and `critical-{id}-*` alerts read; having zero overdue tasks marks unread `overdue-*` alerts read.
 - **Archived subjects:** Excluded from `DashboardService`, `AcademicRiskService`, `NotificationService`, `StudyPlanService`, `WorkloadForecastService`, and `AdaptiveSchedulerService` via `Subject::active()` while historical records remain intact.
 - **Limitations:** Confidence levels on reviewers are self-reported, not objectively tested mastery. Weeks run Monday–Sunday in `APP_TIMEZONE` (`Asia/Manila`).
+
+### Phase 7.5 interpretation
+
+The dashboard shows study time, due work, and next actions in everyday language. The existing ranking, forecasting and review algorithms remain authoritative. See [the UX writing guide](UX_WRITING_GUIDE.md) and [the milestone catalog](MILESTONE_CATALOG.md) for the user-facing conditions.

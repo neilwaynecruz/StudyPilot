@@ -100,9 +100,17 @@ class StudySessionController extends Controller
     public function store(Request $request, AchievementService $achievementService): JsonResponse
     {
         $validated = $this->validateSession($request);
+        $focusKey = $request->validate(['focus_session_id' => ['nullable', 'uuid']])['focus_session_id'] ?? null;
 
-        $session = DB::transaction(function () use ($request, $validated): StudySession {
-            $session = $request->user()->studySessions()->create($validated);
+        $session = DB::transaction(function () use ($request, $validated, $focusKey): StudySession {
+            $sessions = $request->user()->studySessions();
+            $session = $focusKey === null
+                ? $sessions->create($validated)
+                : $sessions->createOrFirst(['focus_session_id' => $focusKey], $validated);
+
+            if (! $session->wasRecentlyCreated) {
+                return $session;
+            }
 
             if (! empty($validated['reviewer_id'])) {
                 $request->user()->reviewers()->whereKey($validated['reviewer_id'])->update([
@@ -124,22 +132,23 @@ class StudySessionController extends Controller
             return $session;
         });
 
-        $achievementService->syncForUser($request->user());
+        $achievementService->recordWeeklyGoal($request->user());
         $session->load(['subject', 'task:id,title', 'reviewer:id,title,topic']);
 
         return response()->json([
-            'message' => 'Study session saved successfully.',
+            'message' => 'Study session saved.',
             'data' => $this->formatSession($session),
-        ], 201);
+        ], $session->wasRecentlyCreated ? 201 : 200);
     }
 
-    public function update(Request $request, StudySession $studySession): JsonResponse
+    public function update(Request $request, StudySession $studySession, AchievementService $achievementService): JsonResponse
     {
         abort_if($studySession->user_id !== $request->user()->id, 404);
 
         $validated = $this->validateSession($request);
 
         $studySession->update($validated);
+        $achievementService->recordWeeklyGoal($request->user());
         $studySession->load(['subject', 'task:id,title', 'reviewer:id,title,topic']);
 
         return response()->json([

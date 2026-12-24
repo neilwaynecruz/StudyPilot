@@ -48,3 +48,7 @@ Phase 6C decision-support table:
 - **Safe subject archiving:** Preserves historical tasks, reviewers, sessions, and completed blocks while cancelling only future scheduled blocks.
 - **Timestamp-based Focus Mode timer:** Eliminates background tab throttling drift, survives page refresh via `localStorage`, and marks linked `study_block_id` completed without completing the underlying task.
 - **Route-level lazy chunks:** Initial JS payload ~`189 kB` (~`70 kB` gzip) with Chart.js isolated into its own async chunk.
+
+### Phase 7.5 student progress
+
+The existing achievement service now owns milestone definitions, aggregate progress, and atomic unlocks. Dedicated weekly goal snapshots and a per-user Focus retry key protect historical reporting and session saves. See [milestone architecture](MILESTONE_ARCHITECTURE.md).

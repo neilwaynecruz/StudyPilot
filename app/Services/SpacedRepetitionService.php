@@ -82,8 +82,8 @@ final class SpacedRepetitionService
 
         if ($state === 'relearning') {
             return match ($rating) {
-                'again' => $this->intraday('relearning', 0, $reps + 1, $lapses, $now->addMinute(), 'Returned to 1 minute relearning step.'),
-                'hard' => $this->intraday('relearning', $step, $reps + 1, $lapses, $now->addMinutes(5), 'Scheduled in 5 minutes to reinforce recall.'),
+                'again' => $this->intraday('relearning', 0, $reps + 1, $lapses, $now->addMinute(), 'Try this card again in 1 minute.'),
+                'hard' => $this->intraday('relearning', $step, $reps + 1, $lapses, $now->addMinutes(5), 'Try this card again in 5 minutes.'),
                 'good' => $this->daily('review', 1, $reps + 1, $lapses, $today, 'Re-graduated to 1 day review interval.'),
                 'easy' => $this->daily('review', 3, $reps + 1, $lapses, $today, 'Re-graduated to 3 day review interval.'),
                 default => throw new \InvalidArgumentException("Unsupported rating: {$rating}"),
@@ -92,7 +92,7 @@ final class SpacedRepetitionService
 
         // Graduated 'review' state
         return match ($rating) {
-            'again' => $this->intraday('relearning', 0, $reps + 1, $lapses + 1, $now->addMinute(), 'Lapsed to relearning (1 minute step).'),
+            'again' => $this->intraday('relearning', 0, $reps + 1, $lapses + 1, $now->addMinute(), 'Try this card again in 1 minute.'),
             'hard' => $this->daily(
                 'review',
                 $this->clampDays(max(1, (int) round(max(1, $currentDays) * 1.2))),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-study-timezone="{{ config('app.timezone') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,6 +18,7 @@
                 var isDark = pref === 'dark' || (pref === 'system' && prefersDark);
                 var root = document.documentElement;
                 root.classList.toggle('dark', isDark);
+                root.classList.toggle('reduce-motion', localStorage.getItem('studypilot_reduce_motion') === '1');
                 root.style.colorScheme = isDark ? 'dark' : 'light';
                 var meta = document.querySelector('meta[name="theme-color"]');
                 if (meta) meta.setAttribute('content', isDark ? '#141517' : '#F4F1EA');

@@ -64,3 +64,9 @@ Result: **`passed — 33 tests, 264 assertions, 9.73s`**
 
 ## 4. Browser Verification Summary
 See [BROWSER_TEST_REPORT.md](BROWSER_TEST_REPORT.md) for live Chromium QA results across Phase 5 and Phase 6A (including light/dark modes and `390×844` mobile layout).
+
+## Phase 7.5 verification
+
+The isolated full suite passed **38 tests and 354 assertions** on MySQL 8.4.3. The Phase 7 baseline was **33 tests and 264 assertions**. The five new cases cover silent historical awards, durable unlocks after recompletion and deletion, unique Focus saves, distinct qualifying days, previous goal targets, private Unicode reflections, account preferences, dashboard consistency, nested-subtask validation, and which reviews count.
+
+Two loopback PHP workers evaluated the same eligible milestone concurrently. The responses contained one award between them. A separate QA workspace with 250 tasks and 250 flashcards returned all 250 active tasks in its dashboard totals and 25 cards on the requested page. Pint, the Vite production build, Composer audit, npm audit, migration status and route registration were checked locally. Existing GitHub CI was reviewed and was not triggered.

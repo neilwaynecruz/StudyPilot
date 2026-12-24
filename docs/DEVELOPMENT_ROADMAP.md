@@ -19,3 +19,7 @@
 - Generative AI chatbot / AI flashcards / PDF / OCR extraction
 - Machine-learning grade prediction & psychological assessments
 - Shared/collaborative decks, social rankings & external calendar sync
+
+### Phase 7.5 product and reliability pass
+
+The dashboard, route loading, milestones, study goal history and optional setup checklist now use the existing Laravel and Vue architecture. Read the [implementation and release assessment](PHASE_75_REPORT.md) for the current verification and open items.

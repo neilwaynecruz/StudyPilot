@@ -121,8 +121,6 @@ class DashboardController extends Controller
 
     public function achievements(Request $request, AchievementService $service): JsonResponse
     {
-        $service->syncForUser($request->user());
-
-        return response()->json(['achievements' => $service->catalogForUser($request->user())]);
+        return response()->json($service->progressForUser($request->user(), $request->isMethod('POST')));
     }
 }

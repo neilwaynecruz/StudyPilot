@@ -21,6 +21,7 @@ class StudySession extends Model
         'session_date',
         'notes',
         'focus_rating',
+        'focus_session_id',
     ];
 
     protected function casts(): array

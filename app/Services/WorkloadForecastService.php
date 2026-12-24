@@ -153,8 +153,8 @@ final class WorkloadForecastService
                     'available_minutes_before_due' => $capUpToDue,
                     'shortfall_minutes' => $cumulativeRequired - $capUpToDue,
                     'reason' => $isOverdue
-                        ? "Overdue task ({$rem}m remaining) adds immediate backlog beyond today's usable capacity ({$capUpToDue}m)."
-                        : "By {$dueStr}, {$cumulativeRequired}m of work is due but only {$capUpToDue}m of usable study time is available ({$this->fmtMin($cumulativeRequired - $capUpToDue)} shortfall).",
+                        ? "This overdue task has {$this->fmtMin($rem)} left. You have {$this->fmtMin($capUpToDue)} to study today."
+                        : "By {$dueStr}, {$this->fmtMin($cumulativeRequired)} of work is due, with {$this->fmtMin($capUpToDue)} available to study ({$this->fmtMin($cumulativeRequired - $capUpToDue)} more needed).",
                 ];
             }
         }
@@ -173,17 +173,17 @@ final class WorkloadForecastService
         };
 
         $explanation = match ($classification) {
-            'No Available Capacity' => 'No study availability configured for this period. Add weekly study windows to generate a realistic forecast.',
-            'Insufficient Estimates' => count($missingEstimateTasks).' active task(s) are missing effort estimates, so total workload cannot be calculated yet.',
-            'Overloaded' => "Estimated workload ({$this->fmtMin($estimatedWorkload)}) exceeds usable capacity ({$this->fmtMin($usableTotal)}) at {$utilization}% utilization.",
-            'Limited Flexibility' => "Workload uses {$utilization}% of usable capacity, leaving {$this->fmtMin($remainingFlexibility)} of buffer.",
+            'No Available Capacity' => 'No study time is available for these dates. Add study hours to see what fits.',
+            'Insufficient Estimates' => count($missingEstimateTasks).' open tasks need time estimates before StudyPilot can add up your workload.',
+            'Overloaded' => "You have {$this->fmtMin($estimatedWorkload)} of work and {$this->fmtMin($usableTotal)} to study. Set aside more time or adjust your priorities.",
+            'Limited Flexibility' => "Your work fits, with {$this->fmtMin($remainingFlexibility)} of study time to spare.",
             default => count($deadlineShortfalls) > 0
-                ? "Weekly total looks manageable ({$utilization}%), but ".count($deadlineShortfalls).' deadline(s) have a short-term capacity shortfall.'
-                : "Workload uses {$utilization}% of usable capacity with {$this->fmtMin($remainingFlexibility)} of flexibility remaining.",
+                ? 'Your work fits overall. Still, '.count($deadlineShortfalls).' tasks may need more time before they’re due.'
+                : "Your work fits, with {$this->fmtMin($remainingFlexibility)} of study time to spare.",
         };
 
         if (count($missingEstimateTasks) > 0 && $estimatedWorkload > 0) {
-            $explanation .= ' Forecast excludes '.count($missingEstimateTasks).' task(s) missing effort estimates.';
+            $explanation .= ' This estimate leaves out '.count($missingEstimateTasks).' tasks that don’t have time estimates.';
         }
 
         return [

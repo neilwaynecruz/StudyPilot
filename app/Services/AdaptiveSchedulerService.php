@@ -286,7 +286,7 @@ final class AdaptiveSchedulerService
                             'block_type' => 'review',
                             'status' => 'proposed',
                             'is_locked' => false,
-                            'reason' => "Independent spaced repetition review for {$cardCount} due/relearning card(s) ({$reviewMinutesPerCard}m/card est.).",
+                            'reason' => "Review {$cardCount} flashcards that are due or need extra practice. Allow about {$reviewMinutesPerCard} minutes per card.",
                         ];
                         $dailyUsed[$dateStr] += $needed;
                         $allocatedTotal += $needed;

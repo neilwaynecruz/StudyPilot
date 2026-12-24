@@ -145,7 +145,7 @@ onMounted(fetchSubjects);
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
                 <h1 class="font-display text-2xl font-bold text-fg">Subjects</h1>
-                <p class="text-sm text-fg-secondary mt-0.5">Manage your semester courses and monitor each subject's health score.</p>
+                <p class="text-sm text-fg-secondary mt-0.5">Organize your classes and see which subjects need attention.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                 <button
@@ -163,7 +163,7 @@ onMounted(fetchSubjects);
             </div>
         </div>
 
-        <LoadingSkeleton v-if="loading" :rows="2" />
+        <LoadingSkeleton v-if="loading" layout="list" label="Loading subjects…" :rows="2" />
 
         <EmptyState
             v-else-if="subjects.length === 0"
@@ -212,7 +212,7 @@ onMounted(fetchSubjects);
                 <!-- Health bar -->
                 <div class="mt-5">
                     <div class="flex items-center justify-between gap-2 mb-1.5">
-                        <span class="text-xs text-fg-muted">Health score</span>
+                        <span class="text-xs text-fg-muted">Subject progress</span>
                         <div class="flex items-center gap-2">
                             <span class="font-mono text-xs font-semibold text-fg">{{ subject.health.score === null ? '—' : `${subject.health.score}%` }}</span>
                             <StatusBadge :label="subject.health.label" />
@@ -267,7 +267,7 @@ onMounted(fetchSubjects);
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label for="sub-diff" class="block text-xs font-medium text-fg-secondary mb-1.5">Difficulty</label>
-                        <select id="sub-diff" v-model="form.difficulty_level" class="input-field">
+                        <select id="sub-diff" v-model="form.difficulty_level" required class="input-field">
                             <option>Easy</option>
                             <option>Moderate</option>
                             <option>Hard</option>
@@ -289,7 +289,7 @@ onMounted(fetchSubjects);
                     </div>
                 </div>
                 <div>
-                    <span class="block text-xs font-medium text-fg-secondary mb-1.5">Color tag</span>
+                    <span class="block text-xs font-medium text-fg-secondary mb-1.5">Color tag <span class="required-mark" aria-hidden="true">*</span><span class="sr-only"> (required)</span></span>
                     <div class="flex flex-wrap gap-2">
                         <button
                             v-for="c in SUBJECT_COLORS"

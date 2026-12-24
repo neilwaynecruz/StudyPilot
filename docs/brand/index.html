@@ -59,6 +59,7 @@
         .diagram p,.favicon-proof p { font-size:.86rem; margin-top:13px }
         .tab-proof { display:flex; gap:clamp(8px,2vw,23px); flex-wrap:wrap; align-items:end; padding:12px; margin-top:14px; background:var(--linen) }
         .tab-proof.night { background:var(--graphite) }
+        .proof-label { margin-top:22px }
         .tab-proof figure { display:grid; justify-items:center; gap:8px }
         .tab-proof figcaption { font:400 .75rem "JetBrains Mono",monospace }
         .palette { display:grid; grid-template-columns:repeat(5,1fr); border:1px solid var(--line); margin-bottom:15px }
@@ -166,6 +167,14 @@
                             <figure><img src="favicon-proof/dark-64.png" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
                         </div>
                         <p>The tile improves separation from browser chrome. The same monogram is used in both themes.</p>
+                        <h3 class="proof-label">Standalone symbol at actual size</h3>
+                        <div class="tab-proof" aria-label="Standalone symbol sizes">
+                            <figure><img src="../../public/brand/studypilot-symbol-light.svg" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+                            <figure><img src="../../public/brand/studypilot-symbol-light.svg" width="24" height="24" alt=""><figcaption>24 px</figcaption></figure>
+                            <figure><img src="../../public/brand/studypilot-symbol-light.svg" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+                            <figure><img src="../../public/brand/studypilot-symbol-light.svg" width="48" height="48" alt=""><figcaption>48 px</figcaption></figure>
+                            <figure><img src="../../public/brand/studypilot-symbol-light.svg" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -194,8 +203,8 @@
             <section id="applications">
                 <div class="section-head"><h2>In the app</h2><p>Chromium screenshots of the integrated landing page, sign-in, registration, desktop dashboard, and mobile drawer.</p></div>
                 <div class="screens">
-                    <figure><a href="screenshots/landing-light.png"><img src="screenshots/landing-light.png" width="1440" height="900" loading="lazy" alt="Landing page in Light Mode"></a><figcaption>Landing page in Light Mode</figcaption></figure>
-                    <figure><a href="screenshots/landing-dark.png"><img src="screenshots/landing-dark.png" width="1440" height="900" loading="lazy" alt="Landing page in Dark Mode"></a><figcaption>Landing page in Dark Mode</figcaption></figure>
+                    <figure><a href="screenshots/landing-light.png"><img src="screenshots/landing-light.png" width="1425" height="1377" loading="lazy" alt="Landing page in Light Mode"></a><figcaption>Landing page in Light Mode</figcaption></figure>
+                    <figure><a href="screenshots/landing-dark.png"><img src="screenshots/landing-dark.png" width="1425" height="1377" loading="lazy" alt="Landing page in Dark Mode"></a><figcaption>Landing page in Dark Mode</figcaption></figure>
                     <figure><a href="screenshots/login-light.png"><img src="screenshots/login-light.png" width="1440" height="900" loading="lazy" alt="Sign-in in Light Mode"></a><figcaption>Sign-in in Light Mode</figcaption></figure>
                     <figure><a href="screenshots/registration-dark.png"><img src="screenshots/registration-dark.png" width="1440" height="900" loading="lazy" alt="Registration in Dark Mode"></a><figcaption>Registration in Dark Mode</figcaption></figure>
                     <figure><a href="screenshots/dashboard-dark.png"><img src="screenshots/dashboard-dark.png" width="1440" height="900" loading="lazy" alt="Desktop dashboard and sidebar"></a><figcaption>Desktop dashboard and sidebar</figcaption></figure>

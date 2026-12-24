@@ -20,6 +20,29 @@ export function formatRelativeDue(days) {
     return `In ${days}d`;
 }
 
+export function formatClockTime(value) {
+    const clock = /(?:^|[T ])([01]\d|2[0-3]):([0-5]\d)/.exec(value ?? '');
+    if (!clock) return '—';
+
+    const hour = Number(clock[1]);
+    return (hour % 12 || 12) + ':' + clock[2] + (hour < 12 ? ' AM' : ' PM');
+}
+
+export function formatClockRange(start, end) {
+    if (!start || !end) return '—';
+    return formatClockTime(start) + ' – ' + formatClockTime(end);
+}
+
+export function forecastLabel(value) {
+    return {
+        'No Available Capacity': 'No study time available',
+        'Insufficient Estimates': 'Missing time estimates',
+        'Limited Flexibility': 'Little time to spare',
+        'Overloaded': 'More study time needed',
+        'Manageable': 'Fits overall',
+    }[value] ?? value;
+}
+
 export function formatMinutes(mins) {
     const total = Number(mins) || 0;
     if (total < 60) return `${total}m`;
@@ -96,6 +119,12 @@ export function healthBarColor(label) {
 }
 
 export function todayIso() {
+    const timezone = typeof document !== 'undefined' ? document.documentElement.dataset.studyTimezone : undefined;
+    if (timezone) {
+        const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+        const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+        return [date.year, date.month, date.day].join('-');
+    }
     const now = new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, '0');

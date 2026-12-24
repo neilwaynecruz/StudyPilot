@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Play, Pause, RotateCcw, CheckCircle2, Circle, Save } from 'lucide-vue-next';
-import api from '@/lib/api';
+import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { todayIso } from '@/lib/format';
@@ -14,15 +14,25 @@ const app = useAppStore();
 const auth = useAuthStore();
 
 // Scope persisted timer state to the signed-in user so accounts never leak state
+function newFocusSessionId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 const storageKey = computed(() => `studypilot_focus_timer_v1_${auth.user?.id || 'guest'}`);
 
 const subjects = ref([]);
 const tasks = ref([]);
 const reviewers = ref([]);
 
+const initialMinutes = Math.min(180, Math.max(1, Math.trunc(Number(route.query.minutes) || 25)));
 const phase = ref('focus'); // focus | break | long_break | stopwatch
 const durations = ref({
-    focus: Number(route.query.minutes) || 25,
+    focus: initialMinutes,
     break: 5,
     long_break: 15,
 });
@@ -36,6 +46,7 @@ let accumulatedPhaseSeconds = 0;
 let accumulatedFocusSeconds = 0;
 let intervalId = null;
 let completionNotified = false;
+let focusSessionId = null;
 
 const selectedType = ref(route.query.reviewer_id ? 'reviewer' : 'task');
 const selectedTaskId = ref(route.query.task_id ? Number(route.query.task_id) : '');
@@ -44,6 +55,7 @@ const linkedStudyBlockId = ref(route.query.study_block_id ? Number(route.query.s
 const notes = ref('');
 const focusRating = ref(4);
 const saving = ref(false);
+const loadingItems = ref(true);
 
 const activeTask = computed(() => tasks.value.find((t) => Number(t.id) === Number(selectedTaskId.value)) || null);
 const activeReviewer = computed(() => reviewers.value.find((r) => Number(r.id) === Number(selectedReviewerId.value)) || null);
@@ -81,14 +93,25 @@ function persistTimer() {
             selectedTaskId: selectedTaskId.value,
             selectedReviewerId: selectedReviewerId.value,
             notes: notes.value,
+            linkedStudyBlockId: linkedStudyBlockId.value,
+            focusSessionId,
+            focusRating: focusRating.value,
         }));
     } catch {
         // storage unavailable
     }
 }
 
+function livePhaseSeconds() {
+    if (!running.value || !startedAtMs) return 0;
+    const elapsed = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
+    return phase.value === 'stopwatch'
+        ? elapsed
+        : Math.min(elapsed, Math.max(0, targetSeconds.value - accumulatedPhaseSeconds));
+}
+
 function syncFromClock() {
-    const live = running.value && startedAtMs ? Math.floor((Date.now() - startedAtMs) / 1000) : 0;
+    const live = livePhaseSeconds();
     phaseElapsedSeconds.value = accumulatedPhaseSeconds + live;
     // Break time is intentionally excluded from logged study seconds
     focusElapsedSeconds.value = isBreak.value ? accumulatedFocusSeconds : accumulatedFocusSeconds + live;
@@ -119,7 +142,7 @@ function switchPhase(next) {
 }
 
 function updateDuration(key, raw) {
-    const clean = Math.min(180, Math.max(1, Number(raw) || 1));
+    const clean = Math.min(180, Math.max(1, Math.trunc(Number(raw) || 1)));
     durations.value[key] = clean;
     if (phase.value === key && !running.value) {
         accumulatedPhaseSeconds = 0;
@@ -136,6 +159,7 @@ function startTimer() {
         remainingSeconds.value = targetSeconds.value;
     }
     completionNotified = false;
+    focusSessionId ??= newFocusSessionId();
     running.value = true;
     startedAtMs = Date.now();
     persistTimer();
@@ -144,7 +168,7 @@ function startTimer() {
 
 function pauseTimer() {
     if (running.value && startedAtMs) {
-        const delta = Math.floor((Date.now() - startedAtMs) / 1000);
+        const delta = livePhaseSeconds();
         accumulatedPhaseSeconds += delta;
         if (!isBreak.value) {
             accumulatedFocusSeconds += delta;
@@ -172,10 +196,11 @@ function resetTimer() {
     if (!isBreak.value) {
         accumulatedFocusSeconds = 0;
         focusElapsedSeconds.value = 0;
+        focusSessionId = null;
     }
     remainingSeconds.value = phase.value === 'stopwatch' ? 0 : targetSeconds.value;
     completionNotified = false;
-    localStorage.removeItem(storageKey.value);
+    persistTimer();
 }
 
 async function toggleSubtask(st) {
@@ -185,27 +210,27 @@ async function toggleSubtask(st) {
             is_completed: !st.is_completed,
         });
         st.is_completed = data.data.is_completed;
+        void app.fetchMilestones(true).catch(() => {});
     } catch {
         app.toast('Could not update subtask.', 'error');
     }
 }
 
 async function finishAndSave() {
-    if (saving.value) return;
+    if (saving.value || loadingItems.value) return;
     pauseTimer();
     const subjectId = resolvedSubjectId.value;
     if (!subjectId) {
         app.toast('Add a subject before saving a session.', 'error');
         return;
     }
-    if (focusElapsedSeconds.value < 60 && (phase.value === 'stopwatch' || isBreak.value)) {
-        app.toast('Complete at least 1 minute of focus time before saving.', 'error');
+    if (focusElapsedSeconds.value < 60) {
+        app.toast('Focus for at least one minute before saving.', 'error');
         return;
     }
-    const mins = phase.value === 'focus' && focusElapsedSeconds.value === 0
-        ? durations.value.focus
-        : Math.max(1, Math.round(focusElapsedSeconds.value / 60));
-
+    const mins = Math.min(720, Math.floor(focusElapsedSeconds.value / 60));
+    focusSessionId ??= newFocusSessionId();
+    persistTimer();
     saving.value = true;
     try {
         await api.post('/study-sessions', {
@@ -213,6 +238,7 @@ async function finishAndSave() {
             task_id: selectedType.value === 'task' && activeTask.value ? activeTask.value.id : null,
             reviewer_id: selectedType.value === 'reviewer' && activeReviewer.value ? activeReviewer.value.id : null,
             study_block_id: linkedStudyBlockId.value || null,
+            focus_session_id: focusSessionId,
             duration_minutes: mins,
             session_date: todayIso(),
             focus_rating: focusRating.value,
@@ -222,10 +248,13 @@ async function finishAndSave() {
         notes.value = '';
         accumulatedFocusSeconds = 0;
         focusElapsedSeconds.value = 0;
+        focusSessionId = null;
+        linkedStudyBlockId.value = null;
         resetTimer();
         router.push('/study-sessions');
-    } catch {
-        app.toast('Could not save session.', 'error');
+        void app.fetchMilestones().catch(() => {});
+    } catch (error) {
+        app.toast(extractErrorMessage(error, 'We couldn’t confirm the save. You can retry this session safely.'), 'error');
     } finally {
         saving.value = false;
     }
@@ -237,10 +266,13 @@ function restoreTimer() {
         if (!raw) return false;
         const saved = JSON.parse(raw);
         if (!saved) return false;
-        const incomingFocusQuery = Boolean(route.query.task_id || route.query.reviewer_id);
-        if (incomingFocusQuery && Number(route.query.task_id || 0) !== Number(saved.selectedTaskId || 0) && Number(route.query.reviewer_id || 0) !== Number(saved.selectedReviewerId || 0)) {
-            return false;
-        }
+        const incomingFocusQuery = route.query.task_id || route.query.reviewer_id || route.query.study_block_id;
+        const conflicts = [
+            [route.query.task_id, saved.selectedTaskId],
+            [route.query.reviewer_id, saved.selectedReviewerId],
+            [route.query.study_block_id, saved.linkedStudyBlockId],
+        ].some(([requested, previous]) => requested && Number(requested) !== Number(previous));
+        if (incomingFocusQuery && conflicts) return false;
         phase.value = saved.phase || 'focus';
         if (saved.durations) durations.value = { ...durations.value, ...saved.durations };
         accumulatedPhaseSeconds = Number(saved.accumulatedPhaseSeconds) || 0;
@@ -249,6 +281,9 @@ function restoreTimer() {
         if (saved.selectedTaskId) selectedTaskId.value = saved.selectedTaskId;
         if (saved.selectedReviewerId) selectedReviewerId.value = saved.selectedReviewerId;
         notes.value = saved.notes || '';
+        linkedStudyBlockId.value = saved.linkedStudyBlockId ?? linkedStudyBlockId.value;
+        focusSessionId = saved.focusSessionId ?? null;
+        focusRating.value = saved.focusRating ?? 4;
         if (saved.running && saved.startedAtMs) {
             startedAtMs = Number(saved.startedAtMs);
             running.value = true;
@@ -284,7 +319,9 @@ onMounted(async () => {
             selectedReviewerId.value = reviewers.value[0].id;
         }
     } catch {
-        app.toast('Failed to load focus items.', 'error');
+        app.toast('Your study items couldn’t load. Reload before saving a session.', 'error');
+    } finally {
+        loadingItems.value = false;
     }
 });
 
@@ -302,8 +339,8 @@ onBeforeUnmount(() => {
             <div>
                 <h1 class="font-display text-2xl font-bold text-fg">Focus mode</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">
-                    Quiet study timer tied directly to your coursework.
-                    <span v-if="linkedStudyBlockId" class="ml-1 font-medium text-accent">Linked to scheduled study block — saving marks the block completed.</span>
+                    Time a study session and link it to a task or study note.
+                    <span v-if="linkedStudyBlockId" class="ml-1 font-medium text-accent">Saving this session also marks the planned study time complete.</span>
                 </p>
             </div>
         </div>
@@ -414,7 +451,7 @@ onBeforeUnmount(() => {
             </div>
 
             <p class="text-[11px] font-mono text-fg-muted mt-5">
-                Focus time logged this session: {{ Math.floor(focusElapsedSeconds / 60) }}m {{ focusElapsedSeconds % 60 }}s
+                Focus time so far {{ Math.floor(focusElapsedSeconds / 60) }}m {{ focusElapsedSeconds % 60 }}s
             </p>
         </section>
 
@@ -491,9 +528,9 @@ onBeforeUnmount(() => {
                         </select>
                     </div>
                 </div>
-                <button type="button" :disabled="saving" @click="finishAndSave" class="btn-primary w-full !py-2.5">
+                <button type="button" :disabled="saving || loadingItems" @click="finishAndSave" class="btn-primary w-full !py-2.5">
                     <Save class="w-4 h-4" aria-hidden="true" />
-                    {{ saving ? 'Saving...' : 'Save study session' }}
+                    {{ saving ? 'Saving…' : 'Save study session' }}
                 </button>
             </section>
         </div>

@@ -355,35 +355,35 @@ final class ScenarioSimulationService
         $notes = [];
 
         if ($delta['required_minutes'] > 0) {
-            $notes[] = 'This scenario increases total required study time by '.$this->fmt($delta['required_minutes']).'.';
+            $notes[] = 'You would need '.$this->fmt($delta['required_minutes']).' more to finish the work.';
         } elseif ($delta['required_minutes'] < 0) {
-            $notes[] = 'This scenario reduces total required study time by '.$this->fmt(abs($delta['required_minutes'])).'.';
+            $notes[] = 'You would need less study time by '.$this->fmt(abs($delta['required_minutes'])).'.';
         }
 
         if ($delta['usable_capacity_minutes'] < 0) {
-            $notes[] = 'Usable study capacity drops by '.$this->fmt(abs($delta['usable_capacity_minutes'])).'.';
+            $notes[] = 'Time available to study goes down by '.$this->fmt(abs($delta['usable_capacity_minutes'])).'.';
         } elseif ($delta['usable_capacity_minutes'] > 0) {
-            $notes[] = 'Adding availability increases usable capacity by '.$this->fmt($delta['usable_capacity_minutes']).'.';
+            $notes[] = 'You have '.$this->fmt($delta['usable_capacity_minutes']).' more to study.';
         }
 
         if ($simulated['usable_capacity_minutes'] === 0) {
-            $notes[] = 'No usable capacity remains in this scenario — restore study windows before accepting any plan.';
+            $notes[] = 'These changes leave no time to study. Add some study hours before planning your work.';
         } elseif ($delta['shortfall_minutes'] > 0) {
-            $notes[] = 'Overall shortfall grows by '.$this->fmt($delta['shortfall_minutes']).' beyond usable capacity.';
+            $notes[] = 'The extra time you need grows by '.$this->fmt($delta['shortfall_minutes']).'.';
         } elseif ($delta['shortfall_minutes'] < 0) {
-            $notes[] = 'Overall shortfall shrinks by '.$this->fmt(abs($delta['shortfall_minutes'])).'.';
+            $notes[] = 'The extra time you need drops by '.$this->fmt(abs($delta['shortfall_minutes'])).'.';
         }
 
         if ($simulated['classification'] === 'Manageable' && count($simulated['deadline_shortfalls']) > 0) {
-            $notes[] = 'Total horizon capacity looks manageable, but '.count($simulated['deadline_shortfalls']).' task(s) face short-term deadline shortfalls.';
+            $notes[] = 'You have enough study time overall. Still, '.count($simulated['deadline_shortfalls']).' tasks may need more time before they’re due.';
         }
 
         if ($delta['shortfall_tasks_count'] > 0) {
-            $notes[] = $delta['shortfall_tasks_count'].' additional task(s) may miss capacity before their due date under greedy-v1.';
+            $notes[] = $delta['shortfall_tasks_count'].' more tasks may need extra study time before they’re due.';
         }
 
         if ($notes === []) {
-            $notes[] = 'No net workload or capacity change compared to your current baseline.';
+            $notes[] = 'The time you need and the time you have stay the same.';
         }
 
         return $notes;
