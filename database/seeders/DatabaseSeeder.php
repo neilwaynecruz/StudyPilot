@@ -9,6 +9,7 @@ use App\Models\FlashcardReview;
 use App\Models\FlashcardReviewSession;
 use App\Models\LearningEvidenceEvent;
 use App\Models\Reviewer;
+use App\Models\StudyBlock;
 use App\Models\StudySession;
 use App\Models\Subject;
 use App\Models\SubjectTopic;
@@ -62,6 +63,7 @@ class DatabaseSeeder extends Seeder
                 $this->seedLearningDemoData($student, $today);
             }
             $this->seedPhase11LearningIntelligenceData($student, $today);
+            $this->seedPhase12RecoveryDemoData($student, $today);
             app(NotificationService::class)->syncForUser($student);
             $this->command?->info('Demo student data verified and enriched idempotently.');
 
@@ -473,9 +475,10 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // Seed Phase 6B learning fixtures and Phase 11 Learning Intelligence dataset
+        // Seed Phase 6B learning fixtures, Phase 11 Learning Intelligence, and Phase 12 recovery blocks
         $this->seedLearningDemoData($student, $today);
         $this->seedPhase11LearningIntelligenceData($student, $today);
+        $this->seedPhase12RecoveryDemoData($student, $today);
 
         // Generate smart notifications and achievements immediately
         app(NotificationService::class)->syncForUser($student);
@@ -1004,5 +1007,94 @@ class DatabaseSeeder extends Seeder
                 'next_week_priorities' => 'Finish the clinic 3NF ERD, clear overdue VLSM subnetting cards before the quiz, and start Cryptography midterm review.',
             ]
         );
+    }
+
+    /**
+     * Idempotently seed realistic study blocks (completed, missed, partially completed, and locked upcoming)
+     * so Phase 12 Smart Recovery demonstrates genuine missed detection and locked-block preservation.
+     */
+    private function seedPhase12RecoveryDemoData(User $student, CarbonImmutable $today): void
+    {
+        if ($student->studyBlocks()->exists()) {
+            return;
+        }
+
+        $subjects = $student->subjects()->get()->keyBy('code');
+        $tasks = $student->tasks()->get()->keyBy('title');
+
+        if (! isset($subjects['IT 304'], $subjects['IT 301'], $subjects['IT 307'])) {
+            return;
+        }
+
+        $netTask = $tasks['VLSM Subnetting Lab Worksheet'] ?? null;
+        $dbTask = $tasks['Finish Database ERD & Schema'] ?? null;
+        $webTask = $tasks['REST API Authentication Module'] ?? null;
+
+        // 1. Completed block from 2 days ago (shows real history)
+        StudyBlock::create([
+            'user_id' => $student->id,
+            'subject_id' => $subjects['IT 301']->id,
+            'task_id' => $dbTask?->id,
+            'scheduled_start' => $today->subDays(2)->setTime(19, 0),
+            'scheduled_end' => $today->subDays(2)->setTime(20, 0),
+            'planned_minutes' => 60,
+            'block_type' => 'planned',
+            'status' => 'completed',
+            'is_locked' => false,
+            'reason' => 'Drafted initial entities and primary keys for clinic ERD.',
+        ]);
+
+        // 2. Elapsed missed study block yesterday evening (detected live by MissedBlockDetectionService)
+        StudyBlock::create([
+            'user_id' => $student->id,
+            'subject_id' => $subjects['IT 304']->id,
+            'task_id' => $netTask?->id,
+            'scheduled_start' => $today->subDay()->setTime(19, 0),
+            'scheduled_end' => $today->subDay()->setTime(20, 0),
+            'planned_minutes' => 60,
+            'block_type' => 'planned',
+            'status' => 'scheduled',
+            'is_locked' => false,
+            'reason' => 'Complete Buildings C & D VLSM subnet ranges.',
+        ]);
+
+        // 3. Partially completed block yesterday 20:15-21:15 (25m logged out of 60m)
+        $partialBlock = StudyBlock::create([
+            'user_id' => $student->id,
+            'subject_id' => $subjects['IT 301']->id,
+            'task_id' => $dbTask?->id,
+            'scheduled_start' => $today->subDay()->setTime(20, 15),
+            'scheduled_end' => $today->subDay()->setTime(21, 15),
+            'planned_minutes' => 60,
+            'block_type' => 'planned',
+            'status' => 'scheduled',
+            'is_locked' => false,
+            'reason' => 'Normalize appointments and lab tests tables to 3NF.',
+        ]);
+
+        StudySession::create([
+            'user_id' => $student->id,
+            'subject_id' => $subjects['IT 301']->id,
+            'task_id' => $dbTask?->id,
+            'study_block_id' => $partialBlock->id,
+            'duration_minutes' => 25,
+            'session_date' => $today->subDay()->toDateString(),
+            'notes' => 'Resolved composite key for lab tests; ran out of time before drawing final ERD.',
+            'focus_rating' => 4,
+        ]);
+
+        // 4. Locked upcoming manual study block tomorrow (preserved untouched during recovery!)
+        StudyBlock::create([
+            'user_id' => $student->id,
+            'subject_id' => $subjects['IT 307']->id,
+            'task_id' => $webTask?->id,
+            'scheduled_start' => $today->addDay()->setTime(19, 0),
+            'scheduled_end' => $today->addDay()->setTime(20, 0),
+            'planned_minutes' => 60,
+            'block_type' => 'manual',
+            'status' => 'scheduled',
+            'is_locked' => true,
+            'reason' => 'Locked pair-coding block for Sanctum route guard tests.',
+        ]);
     }
 }

@@ -227,9 +227,12 @@ onMounted(async () => {
                                     <router-link
                                         v-for="b in cell.blocks"
                                         :key="`b-${b.id}`"
-                                        to="/study-plan"
-                                        class="block rounded px-1.5 py-0.5 text-[10px] font-mono border border-dashed border-accent text-accent bg-accent-soft/60 truncate hover:opacity-90"
-                                        :title="`Study block: ${b.task?.title || b.subject?.name} (${b.planned_minutes}m)`"
+                                        :to="(b.recovery_plan_id || b.block_type === 'recovery') ? '/recovery' : '/study-plan'"
+                                        class="block rounded px-1.5 py-0.5 text-[10px] font-mono border truncate hover:opacity-90"
+                                        :class="(b.recovery_plan_id || b.block_type === 'recovery')
+                                            ? 'border-solid border-accent/60 tone-safe'
+                                            : 'border-dashed border-accent text-accent bg-accent-soft/60'"
+                                        :title="`${(b.recovery_plan_id || b.block_type === 'recovery') ? 'Recovery block' : 'Study block'}: ${b.task?.title || b.subject?.name} (${b.planned_minutes}m)`"
                                     >
                                         {{ formatClockTime(b.scheduled_start) }} {{ b.subject?.code }}
                                     </router-link>

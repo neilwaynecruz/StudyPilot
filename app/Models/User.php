@@ -87,6 +87,11 @@ class User extends Authenticatable
         return $this->hasMany(StudyBlock::class);
     }
 
+    public function recoveryPlans(): HasMany
+    {
+        return $this->hasMany(RecoveryPlan::class);
+    }
+
     public function flashcardDecks(): HasMany
     {
         return $this->hasMany(FlashcardDeck::class);

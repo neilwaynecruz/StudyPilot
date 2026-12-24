@@ -17,6 +17,7 @@ const FlashcardPracticePage = () => import('@/pages/FlashcardPracticePage.vue');
 const ExamPrepPage = () => import('@/pages/ExamPrepPage.vue');
 const StudySessionsPage = () => import('@/pages/StudySessionsPage.vue');
 const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
+const RecoveryAssistantPage = () => import('@/pages/RecoveryAssistantPage.vue');
 const ScenarioSimulatorPage = () => import('@/pages/ScenarioSimulatorPage.vue');
 const TimelinePage = () => import('@/pages/TimelinePage.vue');
 const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
@@ -46,6 +47,7 @@ const routes = [
             { path: 'exam-prep', name: 'exam-prep', component: ExamPrepPage },
             { path: 'study-sessions', name: 'study-sessions', component: StudySessionsPage },
             { path: 'study-plan', name: 'study-plan', component: StudyPlanPage },
+            { path: 'recovery', name: 'recovery', component: RecoveryAssistantPage },
             { path: 'scenarios', name: 'scenarios', component: ScenarioSimulatorPage },
             { path: 'timeline', name: 'timeline', component: TimelinePage },
             { path: 'analytics', name: 'analytics', component: AnalyticsPage },

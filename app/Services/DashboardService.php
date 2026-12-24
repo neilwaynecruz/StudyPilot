@@ -18,6 +18,7 @@ final class DashboardService
         private readonly AdaptiveSchedulerService $schedulerService,
         private readonly ReviewQueueService $reviewQueueService,
         private readonly ?LearningIntelligenceService $learningIntelligenceService = null,
+        private readonly ?RecoveryAssessmentService $recoveryAssessmentService = null,
     ) {}
 
     /**
@@ -127,6 +128,8 @@ final class DashboardService
         $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
         $learningIntelligence = ($this->learningIntelligenceService ?? app(LearningIntelligenceService::class))
             ->compactSummaryForUser($user);
+        $recoveryAssessment = ($this->recoveryAssessmentService ?? app(RecoveryAssessmentService::class))
+            ->assess($user);
         $upcomingExamsCount = $activeTasks
             ->filter(fn ($t) => $t->task_type === 'Exam' && ($this->taskRiskService->daysUntilDue($t) ?? 99) >= 0 && ($this->taskRiskService->daysUntilDue($t) ?? 99) <= 21)
             ->count();
@@ -184,6 +187,15 @@ final class DashboardService
                 'upcoming_exams_count' => $upcomingExamsCount,
             ],
             'learning_intelligence' => $learningIntelligence,
+            'recovery' => [
+                'status' => $recoveryAssessment['status'],
+                'status_label' => $recoveryAssessment['status_label'],
+                'needs_recovery' => (bool) $recoveryAssessment['needs_recovery'],
+                'missed_count' => (int) ($recoveryAssessment['summary']['total_needing_attention'] ?? 0),
+                'missed_shortfall_minutes' => (int) ($recoveryAssessment['summary']['missed_shortfall_minutes'] ?? 0),
+                'recommended_strategy' => $recoveryAssessment['recommended_strategy'],
+                'explanation' => $recoveryAssessment['explanation'],
+            ],
             'forecast_summary' => [
                 'classification' => $forecast['classification'],
                 'utilization_percent' => $forecast['utilization_percent'],

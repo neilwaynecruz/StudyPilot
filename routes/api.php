@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\InsightsController;
 use App\Http\Controllers\Api\LearningIntelligenceController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlannerController;
+use App\Http\Controllers\Api\RecoveryController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ReviewerController;
 use App\Http\Controllers\Api\ScenarioController;
@@ -64,6 +65,14 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/study-blocks/{block}/lock', [PlannerController::class, 'toggleLock']);
     Route::post('/study-blocks/{block}/status', [PlannerController::class, 'updateStatus']);
     Route::delete('/study-blocks/{block}', [PlannerController::class, 'destroyBlock']);
+
+    // Smart Recovery & Adaptive Rescheduling (Phase 12)
+    Route::get('/recovery/assessment', [RecoveryController::class, 'assessment']);
+    Route::post('/recovery/blocks/{block}/resolve', [RecoveryController::class, 'resolveBlock']);
+    Route::post('/recovery/preview', [RecoveryController::class, 'preview'])->middleware('throttle:20,1');
+    Route::post('/recovery/accept', [RecoveryController::class, 'accept'])->middleware('throttle:10,1');
+    Route::post('/recovery/reject', [RecoveryController::class, 'reject'])->middleware('throttle:10,1');
+    Route::get('/recovery/history', [RecoveryController::class, 'history']);
 
     // Subjects (including safe archive/restore)
     Route::post('/subjects/{subject}/archive', [SubjectController::class, 'archive']);

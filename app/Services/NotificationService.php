@@ -13,6 +13,7 @@ final class NotificationService
         private readonly TaskRiskService $taskRiskService,
         private readonly SubjectHealthService $subjectHealthService,
         private readonly ReviewQueueService $reviewQueueService,
+        private readonly ?MissedBlockDetectionService $missedDetectionService = null,
     ) {}
 
     /**
@@ -156,6 +157,29 @@ final class NotificationService
                     "/exam-prep?task_id={$examTask->id}"
                 );
             }
+        }
+
+        // 4d. Calm daily recovery suggestion when missed study blocks can be rescheduled (at most 1/day)
+        $detectedMissed = ($this->missedDetectionService ?? app(MissedBlockDetectionService::class))
+            ->detectForUser($user);
+        $missedActionableCount = (int) (($detectedMissed['counts']['actionable_missed'] ?? 0)
+            + ($detectedMissed['counts']['partially_completed'] ?? 0));
+        if ($studyReminders && $missedActionableCount > 0) {
+            $this->upsert(
+                $user,
+                "recovery-{$todayStr}",
+                $missedActionableCount === 1
+                    ? '1 missed study block can be rescheduled'
+                    : "{$missedActionableCount} missed study blocks can be rescheduled",
+                'Review your remaining workload and pick a recovery schedule when ready.',
+                'study_suggestion',
+                '/recovery'
+            );
+        } else {
+            $user->appNotifications()
+                ->where('is_read', false)
+                ->where('dedupe_key', 'like', 'recovery-%')
+                ->update(['is_read' => true]);
         }
 
         $completedThisWeek = $user->tasks()

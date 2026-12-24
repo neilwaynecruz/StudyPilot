@@ -221,6 +221,7 @@ function focusLink(b) {
     });
     if (b.task_id) params.set('task_id', String(b.task_id));
     if (b.reviewer_id) params.set('reviewer_id', String(b.reviewer_id));
+    if (b.recovery_plan_id || b.block_type === 'recovery') params.set('recovery', '1');
     return `/focus?${params.toString()}`;
 }
 
@@ -239,6 +240,9 @@ onMounted(fetchAll);
                     <option :value="7">Next 7 days</option>
                     <option :value="14">Next 14 days</option>
                 </select>
+                <router-link to="/recovery" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0">
+                    Recovery
+                </router-link>
                 <router-link to="/scenarios" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0">
                     What if?
                 </router-link>
@@ -387,7 +391,7 @@ onMounted(fetchAll);
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-mono text-xs font-semibold text-fg">{{ formatClockRange(b.scheduled_start, b.scheduled_end) }}</span>
                                             <span class="text-sm font-semibold text-fg truncate">{{ b.block_type === 'review' ? `${b.subject?.code} Flashcard Review` : (b.task?.title || b.reviewer?.topic || b.subject?.name) }}</span>
-                                            <StatusBadge v-if="b.block_type === 'recovery'" label="Overdue" />
+                                            <span v-if="b.recovery_plan_id || b.block_type === 'recovery'" class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold tone-safe">Recovery</span>
                                             <span v-else-if="b.block_type === 'review'" class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold tone-review">Recall</span>
                                             <StatusBadge v-if="b.status === 'completed'" label="Completed" />
                                             <StatusBadge v-else-if="b.status === 'missed'" label="Critical" />

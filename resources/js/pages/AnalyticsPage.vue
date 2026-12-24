@@ -28,6 +28,7 @@ const data = ref(null);
 const behavior = ref(null);
 const recommendations = ref([]);
 const topicGaps = ref(null);
+const recoveryHistory = ref(null);
 const behaviorDays = ref(30);
 const loading = ref(true);
 
@@ -143,16 +144,18 @@ function heatCellClass(minutes) {
 async function load() {
     loading.value = true;
     try {
-        const [aRes, bRes, rRes, gRes] = await Promise.all([
+        const [aRes, bRes, rRes, gRes, recRes] = await Promise.all([
             api.get('/analytics'),
             api.get('/analytics/behavior', { params: { days: behaviorDays.value } }),
             api.get('/recommendations'),
             api.get('/learning-intelligence/gaps').catch(() => ({ data: { data: null } })),
+            api.get('/recovery/history').catch(() => ({ data: null })),
         ]);
         data.value = aRes.data;
         behavior.value = bRes.data;
         recommendations.value = rRes.data.data || [];
         topicGaps.value = gRes.data?.data || null;
+        recoveryHistory.value = recRes.data?.data || null;
     } catch {
         app.toast('Failed to load analytics.', 'error');
     } finally {
@@ -264,6 +267,35 @@ onMounted(load);
                         <div class="font-mono font-semibold text-fg mt-0.5">
                             {{ data.planning.block_completion_rate === null ? 'Not enough activity yet' : `${data.planning.block_completion_rate}%` }}
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section v-if="recoveryHistory?.outcomes" class="panel px-5 py-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                    <h2 class="font-display text-sm font-semibold text-fg">Schedule recovery outcomes</h2>
+                    <router-link to="/recovery" class="text-[11px] font-medium text-accent hover:underline">Open recovery assistant</router-link>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                    <div>
+                        <div class="text-xs text-fg-muted">Plans applied</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ recoveryHistory.outcomes.plans_accepted }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Recovery blocks completed / pending</div>
+                        <div class="font-mono font-semibold text-accent mt-0.5">
+                            {{ recoveryHistory.outcomes.recovery_blocks_completed }} / {{ recoveryHistory.outcomes.recovery_blocks_pending }}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Workload rescheduled</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">
+                            {{ formatMinutes(recoveryHistory.outcomes.workload_rescheduled_minutes) }}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-fg-muted">Deadlines met after recovery</div>
+                        <div class="font-mono font-semibold text-fg mt-0.5">{{ recoveryHistory.outcomes.deadlines_recovered }}</div>
                     </div>
                 </div>
             </section>

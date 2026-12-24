@@ -146,6 +146,16 @@ onMounted(load);
                                 </p>
                             </div>
                         </div>
+
+                        <div v-if="task.missed_blocks?.length" class="mt-3 rounded-[10px] border border-line bg-canvas/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-fg-secondary">
+                                <strong class="text-fg">{{ task.missed_blocks.length }} missed study {{ task.missed_blocks.length === 1 ? 'block' : 'blocks' }}</strong>
+                                linked to this task can be rescheduled around your upcoming availability.
+                            </span>
+                            <router-link to="/recovery" class="font-medium text-accent hover:underline shrink-0">
+                                Open recovery assistant
+                            </router-link>
+                        </div>
                     </section>
 
                     <section class="panel p-6">
@@ -191,6 +201,7 @@ onMounted(load);
                             <div class="flex justify-between"><dt class="text-fg-muted">Countdown</dt><dd class="font-medium text-fg">{{ formatRelativeDue(task.days_until_due) }}</dd></div>
                             <div class="flex justify-between"><dt class="text-fg-muted">Difficulty</dt><dd class="font-medium text-fg">{{ task.difficulty }}</dd></div>
                             <div class="flex justify-between"><dt class="text-fg-muted">Est. effort</dt><dd class="font-mono font-medium text-fg">{{ task.estimated_hours }}h</dd></div>
+                            <div v-if="task.status !== 'Completed' && task.remaining_workload?.has_estimate" class="flex justify-between"><dt class="text-fg-muted">Remaining effort</dt><dd class="font-mono font-medium text-fg">{{ formatMinutes(task.remaining_workload.remaining_minutes) }}</dd></div>
                             <div v-if="task.status !== 'Completed'" class="flex justify-between"><dt class="text-fg-muted">Priority score</dt><dd class="font-mono font-semibold text-accent">{{ task.priority_score }} pts</dd></div>
                         </dl>
                     </section>

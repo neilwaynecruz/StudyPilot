@@ -10,6 +10,7 @@ import {
     GraduationCap,
     Clock,
     ListOrdered,
+    LifeBuoy,
     SlidersHorizontal,
     ClipboardCheck,
     CalendarDays,
@@ -87,6 +88,7 @@ const navGroups = [
         label: 'Planning',
         items: [
             { name: 'Study Plan', to: '/study-plan', icon: ListOrdered },
+            { name: 'Recovery', to: '/recovery', icon: LifeBuoy },
             { name: 'Exam Prep', to: '/exam-prep', icon: GraduationCap },
             { name: 'What if?', to: '/scenarios', icon: SlidersHorizontal },
         ],

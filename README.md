@@ -15,7 +15,7 @@
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" />
   <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" />
   <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?style=flat-square&logo=mysql&logoColor=white" />
-  <img alt="PHPUnit 49 Passing" src="https://img.shields.io/badge/Tests-49%20passing%20(503%20assertions)-276A55?style=flat-square" />
+  <img alt="PHPUnit 54 Passing" src="https://img.shields.io/badge/Tests-54%20passing%20(588%20assertions)-276A55?style=flat-square" />
 </p>
 
 <p>
@@ -76,7 +76,7 @@ flowchart LR
 ### 2. Adaptive Planning & Decision Support
 - **Availability & Study Preferences** — Recurring weekly study windows, date-specific exceptions (extra time or blocked days), preferred block lengths, break durations, daily study caps, and daily flashcard review limits.
 - **Workload Forecasting** — Computes gross vs. usable study capacity, remaining task + review demand, uncapped overload percentage (`>100%` when overloaded), and per-deadline shortfalls.
-- **Adaptive Scheduler (`greedy-v1`)** — Generates conflict-free study blocks across your real availability, lets you lock important blocks, protects against stale-plan overwrites (`409 Conflict` SHA-256 fingerprint), and supports minimal-disruption rescheduling when you miss a block.
+- **Adaptive Scheduler (`greedy-v1`) & Smart Recovery Assistant** — Generates conflict-free study blocks across your real availability, detects missed or partially completed blocks without double-counting effort, compares **4 recovery strategies** (`Balanced`, `Deadline-First`, `Light`, `Focused`) with inline pre-approval time adjustments, preserves locked/manual/completed blocks, guards against stale overwrites (`409 Conflict` SHA-256 fingerprint + idempotency key), and tracks live recovery outcomes.
 - **What-If Scenario Simulator** — Explore hypothetical tasks, moved deadlines, or reduced study hours in isolation (pure in-memory simulation; never mutates your database).
 
 ### 3. Focus, Active Recall & Exam Preparation
@@ -106,6 +106,7 @@ Every recommendation in StudyPilot comes from transparent, auditable rules in [`
 | **Academic Risk Meter** | `AcademicRiskService` | Overdue work, 7-day deadlines, hard tasks, ignored subjects, weak topics | `Low`, `Moderate`, `High`, or `Critical Week` risk level |
 | **Workload Forecast** | `WorkloadForecastService` | Active tasks, due flashcards, weekly availability & exceptions | Usable capacity vs. required hours + deadline shortfall warnings |
 | **Adaptive Scheduler** | `AdaptiveSchedulerService` | Forecast demand, locked blocks, availability windows, preferences | Explainable study blocks (`greedy-v1`) + stale-plan guard |
+| **Smart Recovery** | `MissedBlockDetectionService`, `RecoveryAssessmentService`, `RecoverySchedulingService` | Elapsed blocks, logged sessions, true remaining effort, availability, locked blocks | 6 calm recovery statuses, 4 distinct strategy previews, transactional approval & live outcomes |
 | **Spaced Repetition** | `SpacedRepetitionService` | Recall rating (`Again`, `Hard`, `Good`, `Easy`), learning step, interval | Next review timestamp (`1m`/`10m` steps, `1–90d` interval ladder) |
 | **Topic Mastery** | `TopicMasteryService` | Scheduled & practice recall events, consistency, SRS maturity, recency | `mastery-v1` score (`0–100` or `Insufficient Data`) + separate confidence divergence |
 | **Knowledge Gaps** | `KnowledgeGapService` | Topic mastery, relearning/overdue cards, upcoming exams, available resources | 6-state gap labels + 5-part grounded recommendations merged into `RecommendationService` |
@@ -264,7 +265,7 @@ php vendor/bin/pint --test
 npm run build
 ```
 
-> **Verified baseline:** 49 passing tests (503 assertions) on MySQL 8.4, clean Laravel Pint check, zero Composer/NPM production advisories, and production Vite bundle (`app` entry ~72.6 kB gzip, lazy-loaded Chart.js chunk ~70.3 kB gzip).
+> **Verified baseline:** 54 passing tests (588 assertions) on MySQL 8.4, 118 API routes, 23 migrations, clean Laravel Pint check, zero Composer/NPM production advisories, and production Vite bundle (`app` entry ~72.7 kB gzip, lazy-loaded `RecoveryAssistantPage` ~9.4 kB gzip, Chart.js chunk ~70.3 kB gzip).
 
 ---
 
@@ -285,7 +286,7 @@ Want to explore the engineering decisions, math, or deployment checklist in deta
 | :--- | :--- |
 | **Overview & Guide** | [Case Study](CASE_STUDY.md) · [User Guide](docs/USER_GUIDE.md) · [System Architecture](docs/ARCHITECTURE.md) · [Product Experience](docs/PRODUCT_EXPERIENCE.md) |
 | **Design & Brand** | [Design System](docs/DESIGN_SYSTEM.md) · [Brand Identity](docs/BRAND_IDENTITY.md) · [Brand Showcase](docs/brand/index.html) · [UX Writing Guide](docs/UX_WRITING_GUIDE.md) |
-| **Smart Engines & Algorithms** | [Smart Algorithms](docs/SMART_ALGORITHMS.md) · [Planning Architecture](docs/PLANNING_ARCHITECTURE.md) · [Scheduling (`greedy-v1`)](docs/SCHEDULING_ALGORITHM.md) · [Workload Forecasting](docs/WORKLOAD_FORECASTING.md) · [Scenario Simulation](docs/SCENARIO_SIMULATION.md) |
+| **Smart Engines & Algorithms** | [Smart Algorithms](docs/SMART_ALGORITHMS.md) · [Planning Architecture](docs/PLANNING_ARCHITECTURE.md) · [Scheduling (`greedy-v1`)](docs/SCHEDULING_ALGORITHM.md) · [Workload Forecasting](docs/WORKLOAD_FORECASTING.md) · [Scenario Simulation](docs/SCENARIO_SIMULATION.md) · [Recovery Architecture](docs/RECOVERY_ARCHITECTURE.md) · [Missed Study Detection](docs/MISSED_STUDY_DETECTION.md) · [Recovery Assessment](docs/RECOVERY_ASSESSMENT.md) · [Recovery Scheduling](docs/RECOVERY_SCHEDULING_ALGORITHM.md) · [Recovery Strategies](docs/RECOVERY_STRATEGIES.md) · [Recovery Approval](docs/RECOVERY_APPROVAL_WORKFLOW.md) · [Recovery Security](docs/RECOVERY_SECURITY.md) · [Recovery User Guide](docs/RECOVERY_USER_GUIDE.md) |
 | **Learning & Analytics** | [Learning Intelligence](docs/LEARNING_INTELLIGENCE_ARCHITECTURE.md) · [Topic Mastery (`mastery-v1`)](docs/TOPIC_MASTERY_ALGORITHM.md) · [Learning Evidence](docs/LEARNING_EVIDENCE.md) · [Knowledge Gaps](docs/KNOWLEDGE_GAP_DETECTION.md) · [Learning Recommendations](docs/LEARNING_RECOMMENDATIONS.md) · [Learning Architecture](docs/LEARNING_ARCHITECTURE.md) · [Spaced Repetition (`interval-v1`)](docs/SPACED_REPETITION_ALGORITHM.md) · [Exam Preparation](docs/EXAM_PREPARATION.md) · [Behavioral Analytics](docs/BEHAVIORAL_ANALYTICS.md) · [Weekly Review](docs/WEEKLY_REVIEW.md) · [Milestone Catalog](docs/MILESTONE_CATALOG.md) |
 | **Security, QA & Deployment** | [Security Audit](docs/SECURITY_AUDIT.md) · [Production Readiness](docs/PRODUCTION_READINESS.md) · [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) · [Backup & Recovery](docs/BACKUP_AND_RECOVERY.md) · [Privacy & Data](docs/PRIVACY_AND_DATA.md) · [Accessibility Report](docs/ACCESSIBILITY_REPORT.md) · [Performance Report](docs/PERFORMANCE_REPORT.md) · [Test Report](docs/TEST_REPORT.md) |
 

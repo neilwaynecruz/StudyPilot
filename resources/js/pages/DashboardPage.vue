@@ -496,6 +496,30 @@ onMounted(load);
                 </section>
             </div>
 
+            <!-- Concise Smart Recovery Strip (Phase 12E) -->
+            <section
+                v-if="data.recovery?.needs_recovery"
+                class="panel px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+            >
+                <div class="min-w-0 space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-semibold text-fg">Schedule recovery</span>
+                        <span class="rounded-md px-2 py-0.5 text-[11px] font-semibold tone-warn">
+                            {{ data.recovery.status_label }}
+                        </span>
+                        <span v-if="data.recovery.missed_count > 0" class="font-mono text-fg-muted">
+                            {{ data.recovery.missed_count }} missed {{ data.recovery.missed_count === 1 ? 'block' : 'blocks' }} · {{ formatMinutes(data.recovery.missed_shortfall_minutes) }}
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-fg-secondary">{{ data.recovery.explanation }}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <router-link to="/recovery" class="btn-secondary !py-1.5 !text-xs">
+                        Review recovery options <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
+                    </router-link>
+                </div>
+            </section>
+
             <!-- Concise Learning Intelligence Strip (Phase 11E) -->
             <section
                 v-if="data.learning_intelligence && (data.learning_intelligence.top_gap || data.learning_intelligence.measured_topics > 0)"

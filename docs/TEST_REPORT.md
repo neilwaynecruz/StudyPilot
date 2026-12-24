@@ -1,4 +1,4 @@
-# StudyPilot — Test & Verification Report (Phase 4–6A)
+# StudyPilot — Test & Verification Report (Phases 4–12)
 
 ## 1. Test Environment
 - **OS:** Windows (Laragon)
@@ -8,12 +8,20 @@
   - **SQLite `:memory:`** (default `phpunit.xml` configuration)
 - **Timezone:** `Asia/Manila` (`config/app.php`)
 
-## 2. Automated Test Suite Results (Phase 11 — Learning Intelligence & Topic Mastery)
+## 2. Automated Test Suite Results (Phase 12 — Smart Recovery & Adaptive Study Planning)
 Command executed against real **MySQL 8.4** (`studypilot_test`):
 ```powershell
 $env:DB_CONNECTION='mysql'; $env:DB_DATABASE='studypilot_test'; php artisan test --compact
 ```
-Result: **`passed — 49 tests, 503 assertions, 19.39s`** · Laravel Pint: **`passed`** · `composer audit`: **`0` advisories** · `npm audit --omit=dev`: **`0` vulnerabilities** · `npm run build`: **`2.10s`**
+Result: **`passed — 54 tests, 588 assertions, 18.46s`** · Laravel Pint: **`passed`** · `composer audit`: **`0` advisories** · `npm audit --omit=dev`: **`0` vulnerabilities** · `npm run build`: **`2.45s`** · Migrations: **`23` applied** · API routes: **`118`**
+
+### Phase 12 New Test Suites (MySQL 8.4 Verified)
+- `tests/Feature/RecoveryDetectionPhase12BTest.php`: `Asia/Manila` missed vs in-progress 15-minute grace window, `>= 80%` session completion exclusion, completed-outside-block exclusion, non-double-counted remaining effort (subtasks + logged sessions), all 6 calm assessment statuses, and cross-user block resolution isolation (`404`) — **PASS**
+- `tests/Feature/RecoverySchedulingPhase12CTest.php`: Strategy differentiation across `balanced`, `deadline_first`, `light`, and `focused` on the shared `AdaptiveSchedulerService` (`greedy-v1`), zero mutation on preview, locked/manual/completed preservation, daily cap & availability enforcement, and honest shortfall reporting — **PASS**
+- `tests/Feature/RecoveryApprovalPhase12DTest.php`: Transactional acceptance marking replaced unlocked/missed blocks `'rescheduled'`, SHA-256 fingerprint stale-state `409 Conflict`, atomic `idempotency_key` replay safety, server-side hard-constraint validation on student `edited_blocks` (`422` on availability/overlap/ownership violations), non-mutating rejection logging, and live recovery outcomes — **PASS**
+
+### Previous Baseline (Phase 11 — Learning Intelligence & Topic Mastery)
+Result: **`passed — 49 tests, 503 assertions, 19.39s`**
 
 ### Phase 11 New Test Suites (MySQL 8.4 Verified)
 - `tests/Feature/TopicManagementPhase11BTest.php` (`3` tests / `44` assertions): Hierarchical topic CRUD, ancestor cycle prevention (`422`), cascade archive & parent-chain restore, cross-user isolation (`404`), cross-subject parent/link rejection (`422`), multi-topic resource linking without duplication, topic-filtered review queue, and exam-topic structured linking — **PASS**
@@ -68,8 +76,8 @@ Result: **`passed — 38 tests, 367 assertions, 11.93s`**
 - `php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan optimize:clear`: **PASS**
 - MySQL backup-and-restore rehearsal (`mysqldump` → `studypilot_restore_test`): `1/5/12/9 === 1/5/12/9` (**PASS**)
 - `php vendor/bin/pint --test --no-ansi`: **`passed`**
-- `npm run build`: succeeded in `2.15s`, zero Vite chunk warnings (`app-Bx1RT8QW.js` `193.79 kB` / `72.33 kB` gzip; `BotanicalHorizon` `0.99 kB` gzip; `DashboardPage` `21.00 kB`; `FocusModePage` `14.27 kB`; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
-- Route count: `97` API routes (`php artisan route:list --path=api`).
+- `npm run build`: succeeded in `2.45s`, zero Vite chunk warnings (`app-DiJOxBx8.js` `194.68 kB` / `72.74 kB` gzip; `RecoveryAssistantPage` `33.66 kB` / `9.43 kB` gzip; Chart.js lazy chunk `203.78 kB` / `70.33 kB` gzip).
+- Route count: `118` API routes (`php artisan route:list --path=api --except-vendor`).
 
 ## 4. Browser Verification Summary
 See [BROWSER_TEST_REPORT.md](BROWSER_TEST_REPORT.md) for live Chromium QA results across Phase 5 and Phase 6A (including light/dark modes and `390×844` mobile layout).

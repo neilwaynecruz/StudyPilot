@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Task;
+use App\Services\MissedBlockDetectionService;
+use App\Services\RemainingWorkloadService;
 use App\Services\StudyLoadService;
 use App\Services\TaskRiskService;
 use Illuminate\Http\JsonResponse;
@@ -140,7 +142,9 @@ class TaskController extends Controller
         Request $request,
         Task $task,
         TaskRiskService $riskService,
-        StudyLoadService $studyLoadService
+        StudyLoadService $studyLoadService,
+        RemainingWorkloadService $remainingWorkloadService,
+        MissedBlockDetectionService $missedDetectionService
     ): JsonResponse {
         abort_if($task->user_id !== $request->user()->id, 404);
 
@@ -158,6 +162,20 @@ class TaskController extends Controller
             'notes' => $s->notes,
             'focus_rating' => $s->focus_rating,
         ])->values();
+
+        $remaining = $remainingWorkloadService->evaluateTask($task);
+        $payload['remaining_workload'] = [
+            'remaining_minutes' => $remaining['remaining_minutes'],
+            'logged_minutes' => $remaining['logged_session_minutes'],
+            'has_estimate' => ! $remaining['missing_estimate'],
+            'effective_progress_percent' => $remaining['effective_progress_percent'],
+        ];
+
+        $detected = $missedDetectionService->detectForUser($request->user());
+        $payload['missed_blocks'] = array_values(array_filter(
+            array_merge($detected['actionable_missed'], $detected['partially_completed']),
+            fn (array $b): bool => (int) ($b['task_id'] ?? 0) === $task->id
+        ));
 
         return response()->json(['data' => $payload]);
     }

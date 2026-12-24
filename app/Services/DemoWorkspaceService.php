@@ -7,6 +7,7 @@ use App\Models\Flashcard;
 use App\Models\FlashcardDeck;
 use App\Models\LearningEvidenceEvent;
 use App\Models\Reviewer;
+use App\Models\StudyBlock;
 use App\Models\StudySession;
 use App\Models\Subject;
 use App\Models\SubjectTopic;
@@ -62,7 +63,7 @@ final class DemoWorkspaceService
             'semester' => $semester,
         ]);
 
-        Task::create([
+        $netTask = Task::create([
             'user_id' => $user->id,
             'subject_id' => $net->id,
             'title' => 'VLSM Subnetting Lab',
@@ -278,6 +279,33 @@ final class DemoWorkspaceService
             'session_date' => $today->toDateString(),
             'notes' => 'Decomposed clinic appointment schema into 3NF and verified transitive dependencies.',
             'focus_rating' => 4,
+        ]);
+
+        // Phase 12 realistic missed block + locked upcoming block for isolated demo visitors
+        StudyBlock::create([
+            'user_id' => $user->id,
+            'subject_id' => $net->id,
+            'task_id' => $netTask->id,
+            'scheduled_start' => $today->subDay()->setTime(19, 0),
+            'scheduled_end' => $today->subDay()->setTime(20, 0),
+            'planned_minutes' => 60,
+            'block_type' => 'planned',
+            'status' => 'scheduled',
+            'is_locked' => false,
+            'reason' => 'Complete remaining VLSM host allocation calculations.',
+        ]);
+
+        StudyBlock::create([
+            'user_id' => $user->id,
+            'subject_id' => $dbms->id,
+            'task_id' => $examTask->id,
+            'scheduled_start' => $today->addDay()->setTime(19, 0),
+            'scheduled_end' => $today->addDay()->setTime(20, 0),
+            'planned_minutes' => 60,
+            'block_type' => 'manual',
+            'status' => 'scheduled',
+            'is_locked' => true,
+            'reason' => 'Locked exam review block.',
         ]);
 
         return $user;

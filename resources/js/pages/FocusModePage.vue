@@ -53,6 +53,7 @@ const selectedType = ref(route.query.reviewer_id ? 'reviewer' : 'task');
 const selectedTaskId = ref(route.query.task_id ? Number(route.query.task_id) : '');
 const selectedReviewerId = ref(route.query.reviewer_id ? Number(route.query.reviewer_id) : '');
 const linkedStudyBlockId = ref(route.query.study_block_id ? Number(route.query.study_block_id) : null);
+const isRecoveryBlock = computed(() => route.query.recovery === '1');
 const notes = ref('');
 const focusRating = ref(4);
 const saving = ref(false);
@@ -341,7 +342,8 @@ onBeforeUnmount(() => {
                 <h1 class="font-display text-2xl font-bold text-fg">Focus mode</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">
                     Time a study session and link it to a task or study note.
-                    <span v-if="linkedStudyBlockId" class="ml-1 font-medium text-accent">Saving this session also marks the planned study time complete.</span>
+                    <span v-if="linkedStudyBlockId && isRecoveryBlock" class="ml-1 font-medium text-accent">Recovery block — saving this session updates your recovery plan progress.</span>
+                    <span v-else-if="linkedStudyBlockId" class="ml-1 font-medium text-accent">Saving this session also marks the planned study time complete.</span>
                 </p>
             </div>
         </div>

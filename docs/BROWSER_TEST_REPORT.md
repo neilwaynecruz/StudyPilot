@@ -1,4 +1,23 @@
-# StudyPilot — Browser Test Report (Phases 5–11)
+# StudyPilot — Browser Test Report (Phases 5–12)
+
+## Phase 12 Live Chromium QA (Smart Recovery & Adaptive Study Planning)
+- **URL:** `http://127.0.0.1:8000` (Laravel `artisan serve` + Vite production build, MySQL 8.4 `studypilot`)
+- **Viewports Verified:** Desktop `1440×900`, Laptop `1280×800`, Mobile `390×844`
+- **Themes Verified:** Light Mode and Dark Mode
+- **Console / Network:** `0` console errors; `0` uncaught page errors; `0` post-login HTTP `>= 400` responses (1 expected pre-login `GET /api/me` `401` before Guest Demo sign-in).
+- **Verified Workflows (Isolated Guest Demo Workspace — Maya Santos DB untouched):**
+  - `/dashboard` (Light `1440×900`): Calm **Schedule recovery** strip (`Deadline at Risk · 1 missed block · 1h`) linking to `/recovery` — **PASS**
+  - `/recovery` (`Plan recovery` tab, Light `1440×900` + Dark `1280×800` + Mobile Dark `390×844`): Status hero (`Remaining work: 4h 2m`, `Open capacity: 6h 55m`, `58.3%`), missed activity resolution list (`VLSM Subnetting Lab` with `Already done` & `Dismiss`), switching across all 4 strategies (`Balanced`, `Deadline-First`, `Light`, `Focused`), before-vs-after daily workload bars, preserved locked block (`SQL Normalization Exam · Dec 26 · 1h`), inline `Adjust` time/duration edit (`35m -> 30m`), `RecoveryApprovalDialog`, and `POST /api/recovery/accept` (`HTTP 200`) — **PASS**
+  - `/recovery` (`History & outcomes (1)` tab): 6-metric outcomes strip (`Plans applied: 1`, `Blocks pending: 8`, `Rescheduled time: 3h 17m`) and live history entry — **PASS**
+  - Integrated Modules: `/study-plan` (`Recovery` button + calm `Recovery` `tone-safe` badges + untouched locked block), `/timeline` (`Month` view showing recovery & locked blocks), `/weekly-review` (`Recovery plans / blocks completed: 1 · 0/3` + link), `/tasks/{id}` (`Remaining effort: 1h 24m`), and `/analytics` (**Schedule recovery outcomes** panel after post-QA fix below) — **PASS**
+  - Responsive overflow checks (`1440×900`, `1280×800`, `390×844`): `0` overflowing controls and clean mobile drawer toggle — **PASS**
+- **Defect Caught & Re-verified Live:**
+  - `AnalyticsPage.vue` initially read `recRes.data` instead of `recRes.data?.data` and mismatched `outcomes` field names (`plans_accepted`, `recovery_blocks_pending`, `workload_rescheduled_minutes`). Fixed, rebuilt (`npm run build`), and re-verified on `http://127.0.0.1:8000/analytics` (`Plans applied: 1`, `Recovery blocks completed / pending: 0 / 8`, `Workload rescheduled: 3h 17m`, `0` errors) — **PASS**
+- **Not Tested Live in Chromium (Covered by MySQL PHPUnit Suite):**
+  - Triggering a `409 Conflict` stale fingerprint race and `idempotency_key` replay in the browser UI (verified in `RecoveryApprovalPhase12DTest`).
+  - Completing a recovery block end-to-end inside Focus Mode (verified in `PlanningPhase6ATest` & `RecoveryApprovalPhase12DTest`).
+
+---
 
 ## Phase 11 Live Chromium QA (Learning Intelligence & Topic Mastery)
 - **URL:** `http://127.0.0.1:8000` (Laravel `artisan serve` + Vite production build, MySQL 8.4 `studypilot`)

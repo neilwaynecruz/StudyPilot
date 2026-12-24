@@ -123,6 +123,10 @@ onMounted(() => loadWeek());
                         <div class="flex justify-between"><dt class="text-fg-secondary">Planned blocks</dt><dd class="font-mono font-semibold text-fg">{{ review.planning.total_blocks }} ({{ formatMinutes(review.planning.planned_minutes) }})</dd></div>
                         <div class="flex justify-between"><dt class="text-fg-secondary">Study time logged for blocks</dt><dd class="font-mono font-semibold text-accent">{{ formatMinutes(review.planning.actual_linked_minutes) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-fg-secondary">Completed / missed / cancelled</dt><dd class="font-mono font-semibold text-fg">{{ review.planning.completed_blocks }} / {{ review.planning.missed_blocks }} / {{ review.planning.cancelled_blocks }}</dd></div>
+                        <div v-if="review.recovery && (review.recovery.plans_accepted > 0 || review.recovery.total_blocks > 0)" class="flex justify-between pt-1.5 border-t border-line">
+                            <dt class="text-fg-secondary">Recovery plans / blocks completed</dt>
+                            <dd class="font-mono font-semibold text-accent">{{ review.recovery.plans_accepted }} · {{ review.recovery.completed_blocks }}/{{ review.recovery.total_blocks }}</dd>
+                        </div>
                     </dl>
                 </section>
 
@@ -158,6 +162,7 @@ onMounted(() => loadWeek());
                 <div class="flex flex-wrap gap-2 pt-1">
                     <router-link to="/scenarios" class="btn-secondary !py-1.5 !text-xs">Simulate next week</router-link>
                     <router-link to="/study-plan" class="btn-secondary !py-1.5 !text-xs">Open study plan</router-link>
+                    <router-link to="/recovery" class="btn-secondary !py-1.5 !text-xs">Recovery assistant</router-link>
                 </div>
             </section>
 

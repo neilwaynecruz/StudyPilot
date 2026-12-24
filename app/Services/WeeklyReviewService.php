@@ -83,6 +83,11 @@ final class WeeklyReviewService
         $linkedMinutes = $linkedBlockIds !== []
             ? (int) $user->studySessions()->whereIn('study_block_id', $linkedBlockIds)->sum('duration_minutes')
             : 0;
+        $acceptedRecoveryPlans = $user->recoveryPlans()
+            ->where('status', 'accepted')
+            ->whereBetween('decided_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()])
+            ->count();
+        $recoveryBlocks = $blocks->filter(fn ($b) => $b->recovery_plan_id !== null || $b->block_type === 'recovery');
 
         // 4. Learning activity inside the selected week (scheduled vs free kept separate)
         $reviews = $user->flashcardReviews()
@@ -136,9 +141,17 @@ final class WeeklyReviewService
                 'total_blocks' => $blocks->count(),
                 'completed_blocks' => $blocks->where('status', 'completed')->count(),
                 'missed_blocks' => $blocks->where('status', 'missed')->count(),
+                'rescheduled_blocks' => $blocks->where('status', 'rescheduled')->count(),
                 'cancelled_blocks' => $blocks->where('status', 'cancelled')->count(),
                 'planned_minutes' => $plannedMinutes,
                 'actual_linked_minutes' => $linkedMinutes,
+            ],
+            'recovery' => [
+                'plans_accepted' => $acceptedRecoveryPlans,
+                'total_blocks' => $recoveryBlocks->count(),
+                'completed_blocks' => $recoveryBlocks->where('status', 'completed')->count(),
+                'pending_blocks' => $recoveryBlocks->where('status', 'scheduled')->count(),
+                'missed_again_blocks' => $recoveryBlocks->where('status', 'missed')->count(),
             ],
             'learning' => [
                 'scheduled_reviews_count' => $scheduledReviews->count(),

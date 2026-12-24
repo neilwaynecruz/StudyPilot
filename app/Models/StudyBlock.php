@@ -9,13 +9,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudyBlock extends Model
 {
-    public const STATUSES = ['scheduled', 'completed', 'missed', 'cancelled'];
+    public const STATUSES = ['scheduled', 'completed', 'missed', 'cancelled', 'rescheduled'];
 
     public const TYPES = ['task', 'reviewer', 'review', 'recovery', 'manual'];
 
     protected $fillable = [
         'user_id',
         'study_plan_id',
+        'recovery_plan_id',
+        'rescheduled_from_block_id',
         'subject_id',
         'task_id',
         'reviewer_id',
@@ -48,6 +50,16 @@ class StudyBlock extends Model
     public function studyPlan(): BelongsTo
     {
         return $this->belongsTo(StudyPlan::class);
+    }
+
+    public function recoveryPlan(): BelongsTo
+    {
+        return $this->belongsTo(RecoveryPlan::class);
+    }
+
+    public function rescheduledFromBlock(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'rescheduled_from_block_id');
     }
 
     public function subject(): BelongsTo

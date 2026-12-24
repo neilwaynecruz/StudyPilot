@@ -18,11 +18,14 @@ final class AdaptiveSchedulerService
         private readonly WorkloadForecastService $forecastService,
         private readonly StudyLoadService $studyLoadService,
         private readonly ReviewQueueService $reviewQueueService,
+        private readonly ?RemainingWorkloadService $remainingWorkloadService = null,
     ) {}
 
     /**
      * Generate a non-destructive proposed schedule preview.
+     * Supports optional strategy overrides (Phase 12C) while preserving exact greedy-v1 defaults.
      *
+     * @param  array<string, mixed>  $options
      * @return array<string, mixed>
      */
     public function preview(
@@ -31,6 +34,7 @@ final class AdaptiveSchedulerService
         int $days = 7,
         bool $replaceUnlocked = true,
         ?CarbonImmutable $now = null,
+        array $options = [],
     ): array {
         $now ??= CarbonImmutable::now();
         $days = max(1, min(14, $days));
@@ -38,6 +42,22 @@ final class AdaptiveSchedulerService
         $end = $start->addDays($days - 1)->startOfDay();
 
         $prefs = $this->availabilityService->preferencesFor($user);
+        $preferredBlockMin = isset($options['preferred_block_minutes'])
+            ? max($prefs->min_block_minutes, min($prefs->max_block_minutes, (int) $options['preferred_block_minutes']))
+            : $prefs->preferred_block_minutes;
+        $breakMinutes = isset($options['break_minutes'])
+            ? max($prefs->break_minutes, (int) $options['break_minutes'])
+            : $prefs->break_minutes;
+        $dailyHardCap = isset($options['daily_cap_minutes'])
+            ? max($prefs->min_block_minutes, min($prefs->max_daily_study_minutes, (int) $options['daily_cap_minutes']))
+            : $prefs->max_daily_study_minutes;
+        $ordering = (string) ($options['ordering'] ?? 'standard');
+        $spreadDailySoftCap = (bool) ($options['spread_daily_soft_cap'] ?? false);
+        $maxSubjectsPerDay = isset($options['max_subjects_per_day']) ? (int) $options['max_subjects_per_day'] : null;
+        $topicGapBoosts = is_array($options['topic_gap_subject_boosts'] ?? null) ? $options['topic_gap_subject_boosts'] : [];
+        $useRemainingService = (bool) ($options['use_remaining_workload_service'] ?? false);
+        $recoveryTaskIds = array_flip(array_map('intval', $options['recovery_task_ids'] ?? []));
+
         $windows = $this->availabilityService->windowsForPeriod($user, $start, $end, true, $now);
         $forecast = $this->forecastService->forecastForPeriod($user, $start, $days, $now);
 
@@ -64,10 +84,12 @@ final class AdaptiveSchedulerService
         // Build mutable free intervals and daily allocated tracker from preserved blocks
         $freeByDate = $windows;
         $dailyUsed = [];
+        $dailySubjects = [];
         $alreadyAllocatedByTask = [];
 
         foreach (array_keys($freeByDate) as $dateStr) {
             $dailyUsed[$dateStr] = 0;
+            $dailySubjects[$dateStr] = [];
         }
 
         foreach ($preservedBlocks as $block) {
@@ -80,27 +102,31 @@ final class AdaptiveSchedulerService
             // Reserve break cushion around preserved blocks
             $freeByDate[$dateStr] = $this->availabilityService->subtractInterval(
                 $freeByDate[$dateStr],
-                [max(0, $sMin - $prefs->break_minutes), min(1440, $eMin + $prefs->break_minutes)]
+                [max(0, $sMin - $breakMinutes), min(1440, $eMin + $breakMinutes)]
             );
             $dailyUsed[$dateStr] += (int) $block->planned_minutes;
+            $dailySubjects[$dateStr][$block->subject_id] = true;
             if ($block->task_id) {
                 $alreadyAllocatedByTask[$block->task_id] = ($alreadyAllocatedByTask[$block->task_id] ?? 0) + (int) $block->planned_minutes;
             }
         }
 
         // Eligible active tasks from non-archived subjects
-        $activeTasks = $user->tasks()
-            ->with('subject')
+        $activeTasksQuery = $user->tasks()
+            ->with($useRemainingService ? ['subject', 'subtasks', 'studySessions'] : ['subject'])
             ->where('status', '!=', 'Completed')
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-            ->get();
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'));
+        $activeTasks = $activeTasksQuery->get();
 
         $missingEstimates = [];
         $candidates = [];
         $priorityWeight = ['High' => 3, 'Medium' => 2, 'Low' => 1];
+        $remService = $useRemainingService ? ($this->remainingWorkloadService ?? app(RemainingWorkloadService::class)) : null;
 
         foreach ($activeTasks as $task) {
-            $rem = $this->forecastService->remainingMinutes($task);
+            $rem = $remService
+                ? $remService->evaluateTask($task)['remaining_minutes']
+                : $this->forecastService->remainingMinutes($task);
             if ($rem === null) {
                 $missingEstimates[] = [
                     'task_id' => $task->id,
@@ -120,19 +146,47 @@ final class AdaptiveSchedulerService
             $scored = $this->studyLoadService->scoreTask($task);
             $dueStr = $task->due_date?->toDateString();
             $isOverdue = $dueStr !== null && $dueStr < $now->toDateString();
+            $focusScore = $scored['priority_score']
+                + ($topicGapBoosts[$task->subject_id] ?? 0)
+                + (in_array($task->task_type, ['Exam', 'Project'], true) ? 15 : 0)
+                + (isset($recoveryTaskIds[$task->id]) ? 10 : 0);
 
             $candidates[] = [
                 'task' => $task,
                 'due_date' => $dueStr,
                 'is_overdue' => $isOverdue,
+                'is_recovery_task' => isset($recoveryTaskIds[$task->id]),
                 'remaining_minutes' => $netRem,
                 'priority_score' => $scored['priority_score'],
+                'focus_score' => $focusScore,
                 'priority_weight' => $priorityWeight[$task->priority] ?? 0,
             ];
         }
 
-        // Deterministic deadline-aware ordering: overdue recovery -> earliest deadline within 2 days -> priority score -> due_date -> remaining -> id
-        usort($candidates, function (array $a, array $b) use ($now): int {
+        // Deterministic ordering per selected profile (default preserves exact greedy-v1 order)
+        usort($candidates, function (array $a, array $b) use ($now, $ordering): int {
+            if ($ordering === 'deadline_first') {
+                if ($a['is_overdue'] !== $b['is_overdue']) {
+                    return $a['is_overdue'] ? -1 : 1;
+                }
+
+                return strcmp($a['due_date'] ?? '9999-99-99', $b['due_date'] ?? '9999-99-99')
+                    ?: ($b['priority_score'] <=> $a['priority_score'])
+                    ?: ($b['remaining_minutes'] <=> $a['remaining_minutes'])
+                    ?: ($a['task']->id <=> $b['task']->id);
+            }
+
+            if ($ordering === 'focused') {
+                if ($a['is_overdue'] !== $b['is_overdue']) {
+                    return $a['is_overdue'] ? -1 : 1;
+                }
+
+                return ($b['focus_score'] <=> $a['focus_score'])
+                    ?: strcmp($a['due_date'] ?? '9999-99-99', $b['due_date'] ?? '9999-99-99')
+                    ?: ($b['remaining_minutes'] <=> $a['remaining_minutes'])
+                    ?: ($a['task']->id <=> $b['task']->id);
+            }
+
             if ($a['is_overdue'] !== $b['is_overdue']) {
                 return $a['is_overdue'] ? -1 : 1;
             }
@@ -149,6 +203,13 @@ final class AdaptiveSchedulerService
                 ?: ($a['task']->id <=> $b['task']->id);
         });
 
+        // For Balanced / Light strategies, compute a soft daily spread target so work distributes smoothly across open days
+        $openDaysCount = count(array_filter($freeByDate, fn ($ivs) => $this->availabilityService->totalMinutes($ivs) >= $prefs->min_block_minutes));
+        $totalCandidateMinutes = array_sum(array_column($candidates, 'remaining_minutes'));
+        $softSpreadCap = ($spreadDailySoftCap && $openDaysCount > 0)
+            ? max($preferredBlockMin, min($dailyHardCap, (int) ceil(($totalCandidateMinutes / $openDaysCount) * 1.15)))
+            : $dailyHardCap;
+
         $proposedBlocks = [];
         $unallocatedTasks = [];
         $allocatedTotal = 0;
@@ -159,81 +220,108 @@ final class AdaptiveSchedulerService
             $rem = $cand['remaining_minutes'];
             $dueStr = $cand['due_date'];
             $isOverdue = $cand['is_overdue'];
+            $isRecoveryTask = (bool) ($cand['is_recovery_task'] ?? false);
             $partsCreated = 0;
 
-            foreach (array_keys($freeByDate) as $dateStr) {
+            // Two passes when soft spread cap or subject-switching cap is active:
+            // Pass 0 enforces soft preference; Pass 1 falls back to hard cap before leaving work unallocated
+            $passes = ($softSpreadCap < $dailyHardCap || $maxSubjectsPerDay !== null) ? [0, 1] : [1];
+
+            foreach ($passes as $pass) {
                 if ($rem <= 0) {
                     break;
                 }
-                // Respect deadline cutoff for non-overdue tasks
-                if (! $isOverdue && $dueStr !== null && $dateStr > $dueStr) {
-                    break;
-                }
+                $effectiveDailyCap = $pass === 0 ? $softSpreadCap : $dailyHardCap;
+                $enforceSubjectCap = $pass === 0 && $maxSubjectsPerDay !== null;
 
-                $dailyRemainingCap = $prefs->max_daily_study_minutes - $dailyUsed[$dateStr];
-                if ($dailyRemainingCap < $prefs->min_block_minutes) {
-                    continue;
-                }
+                foreach (array_keys($freeByDate) as $dateStr) {
+                    if ($rem <= 0) {
+                        break;
+                    }
+                    // Respect deadline cutoff for non-overdue tasks
+                    if (! $isOverdue && $dueStr !== null && $dateStr > $dueStr) {
+                        break;
+                    }
 
-                $nextIntervals = [];
-                foreach ($freeByDate[$dateStr] as [$s, $e]) {
-                    $cursor = $s;
-                    while ($rem > 0 && $dailyRemainingCap >= $prefs->min_block_minutes && ($e - $cursor) >= $prefs->min_block_minutes) {
-                        $slot = min($e - $cursor, $dailyRemainingCap, $prefs->max_block_minutes);
-                        $want = $rem <= $prefs->max_block_minutes ? $rem : min($prefs->preferred_block_minutes, $rem);
-                        $alloc = min($slot, $want);
+                    if (
+                        $enforceSubjectCap
+                        && ! isset($dailySubjects[$dateStr][$task->subject_id])
+                        && count($dailySubjects[$dateStr]) >= $maxSubjectsPerDay
+                    ) {
+                        continue;
+                    }
 
-                        // Avoid tiny trailing scraps smaller than min_block_minutes unless it's the final remaining minutes of the task
-                        if ($alloc < $prefs->min_block_minutes && $rem >= $prefs->min_block_minutes) {
-                            break;
+                    $dailyRemainingCap = $effectiveDailyCap - $dailyUsed[$dateStr];
+                    if ($dailyRemainingCap < $prefs->min_block_minutes) {
+                        continue;
+                    }
+
+                    $nextIntervals = [];
+                    foreach ($freeByDate[$dateStr] as [$s, $e]) {
+                        $cursor = $s;
+                        while ($rem > 0 && $dailyRemainingCap >= $prefs->min_block_minutes && ($e - $cursor) >= $prefs->min_block_minutes) {
+                            $slot = min($e - $cursor, $dailyRemainingCap, $prefs->max_block_minutes);
+                            $want = $rem <= $preferredBlockMin ? $rem : min($preferredBlockMin, $rem);
+                            if ($rem <= $prefs->max_block_minutes && $rem > $preferredBlockMin && $ordering !== 'light' && ! $spreadDailySoftCap) {
+                                $want = $rem;
+                            }
+                            $alloc = min($slot, $want);
+
+                            // Avoid tiny trailing scraps smaller than min_block_minutes unless it's the final remaining minutes of the task
+                            if ($alloc < $prefs->min_block_minutes && $rem >= $prefs->min_block_minutes) {
+                                break;
+                            }
+                            $alloc = max(1, (int) $alloc);
+
+                            $blockStart = CarbonImmutable::parse("{$dateStr} 00:00:00")->addMinutes($cursor);
+                            $blockEnd = $blockStart->addMinutes($alloc);
+                            $partsCreated++;
+
+                            $reason = $isOverdue
+                                ? "Overdue recovery block for \"{$task->title}\" (due {$dueStr})."
+                                : ($isRecoveryTask
+                                    ? "Recovery block for \"{$task->title}\" ahead of {$dueStr}."
+                                    : ($partsCreated > 1
+                                        ? "Split across multiple blocks to stay within your {$preferredBlockMin}m preferred duration before {$dueStr}."
+                                        : "Scheduled before {$dueStr} (priority score {$cand['priority_score']} pts)."));
+
+                            $proposedBlocks[] = [
+                                'subject_id' => $task->subject_id,
+                                'subject' => $task->subject ? [
+                                    'id' => $task->subject->id,
+                                    'name' => $task->subject->name,
+                                    'code' => $task->subject->code,
+                                    'color' => $task->subject->color,
+                                ] : null,
+                                'task_id' => $task->id,
+                                'task_title' => $task->title,
+                                'reviewer_id' => null,
+                                'scheduled_start' => $blockStart->format('Y-m-d H:i:s'),
+                                'scheduled_end' => $blockEnd->format('Y-m-d H:i:s'),
+                                'date' => $dateStr,
+                                'planned_minutes' => $alloc,
+                                'block_type' => ($isOverdue || $isRecoveryTask) ? 'recovery' : 'task',
+                                'status' => 'proposed',
+                                'is_locked' => false,
+                                'reason' => $reason,
+                            ];
+
+                            $rem -= $alloc;
+                            $dailyUsed[$dateStr] += $alloc;
+                            $dailySubjects[$dateStr][$task->subject_id] = true;
+                            $dailyRemainingCap -= $alloc;
+                            $allocatedTotal += $alloc;
+
+                            // Reserve break gap after allocated block
+                            $cursor += $alloc + $breakMinutes;
                         }
-                        $alloc = max(1, (int) $alloc);
 
-                        $blockStart = CarbonImmutable::parse("{$dateStr} 00:00:00")->addMinutes($cursor);
-                        $blockEnd = $blockStart->addMinutes($alloc);
-                        $partsCreated++;
-
-                        $reason = $isOverdue
-                            ? "Overdue recovery block for \"{$task->title}\" (due {$dueStr})."
-                            : ($partsCreated > 1
-                                ? "Split across multiple blocks to stay within your {$prefs->preferred_block_minutes}m preferred duration before {$dueStr}."
-                                : "Scheduled before {$dueStr} (priority score {$cand['priority_score']} pts).");
-
-                        $proposedBlocks[] = [
-                            'subject_id' => $task->subject_id,
-                            'subject' => $task->subject ? [
-                                'id' => $task->subject->id,
-                                'name' => $task->subject->name,
-                                'code' => $task->subject->code,
-                                'color' => $task->subject->color,
-                            ] : null,
-                            'task_id' => $task->id,
-                            'task_title' => $task->title,
-                            'reviewer_id' => null,
-                            'scheduled_start' => $blockStart->format('Y-m-d H:i:s'),
-                            'scheduled_end' => $blockEnd->format('Y-m-d H:i:s'),
-                            'date' => $dateStr,
-                            'planned_minutes' => $alloc,
-                            'block_type' => $isOverdue ? 'recovery' : 'task',
-                            'status' => 'proposed',
-                            'is_locked' => false,
-                            'reason' => $reason,
-                        ];
-
-                        $rem -= $alloc;
-                        $dailyUsed[$dateStr] += $alloc;
-                        $dailyRemainingCap -= $alloc;
-                        $allocatedTotal += $alloc;
-
-                        // Reserve break gap after allocated block
-                        $cursor += $alloc + $prefs->break_minutes;
+                        if ($cursor < $e) {
+                            $nextIntervals[] = [$cursor, $e];
+                        }
                     }
-
-                    if ($cursor < $e) {
-                        $nextIntervals[] = [$cursor, $e];
-                    }
+                    $freeByDate[$dateStr] = $nextIntervals;
                 }
-                $freeByDate[$dateStr] = $nextIntervals;
             }
 
             if ($rem > 0) {
@@ -264,7 +352,7 @@ final class AdaptiveSchedulerService
             $needed = min($prefs->max_block_minutes, max($prefs->min_block_minutes, $subjectCards->count() * $reviewMinutesPerCard));
 
             foreach (array_keys($freeByDate) as $dateStr) {
-                $dailyRemainingCap = $prefs->max_daily_study_minutes - $dailyUsed[$dateStr];
+                $dailyRemainingCap = $dailyHardCap - $dailyUsed[$dateStr];
                 if ($dailyRemainingCap < $needed) {
                     continue;
                 }
@@ -290,7 +378,7 @@ final class AdaptiveSchedulerService
                         ];
                         $dailyUsed[$dateStr] += $needed;
                         $allocatedTotal += $needed;
-                        $nextCursor = $s + $needed + $prefs->break_minutes;
+                        $nextCursor = $s + $needed + $breakMinutes;
                         if ($nextCursor < $e) {
                             $freeByDate[$dateStr][$idx] = [$nextCursor, $e];
                         } else {
@@ -487,6 +575,8 @@ final class AdaptiveSchedulerService
         return [
             'id' => $b->id,
             'study_plan_id' => $b->study_plan_id,
+            'recovery_plan_id' => $b->recovery_plan_id,
+            'rescheduled_from_block_id' => $b->rescheduled_from_block_id,
             'subject_id' => $b->subject_id,
             'task_id' => $b->task_id,
             'reviewer_id' => $b->reviewer_id,
