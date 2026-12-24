@@ -48,7 +48,14 @@ const dimensions = computed(() => {
     return list;
 });
 
+const attemptSlots = computed(() => {
+    const items = mastery.value?.attempt_strip || [];
+    const total = Math.max(14, items.length);
+    return Array.from({ length: total }, (_, idx) => items[idx] || null);
+});
+
 function tickClass(item) {
+    if (!item) return 'bg-muted/65';
     if (item.rating === 'easy' || item.rating === 'good' || item.rating === 'correct') {
         return 'bg-[var(--brand-accent)]';
     }
@@ -59,10 +66,11 @@ function tickClass(item) {
 }
 
 function tickHeight(item) {
-    if (item.rating === 'easy' || item.rating === 'correct') return 'h-7';
-    if (item.rating === 'good') return 'h-5';
-    if (item.rating === 'hard') return 'h-3.5';
-    return 'h-2.5';
+    if (!item) return 'h-[6px]';
+    if (item.rating === 'easy' || item.rating === 'correct') return 'h-[22px]';
+    if (item.rating === 'good') return 'h-[16px]';
+    if (item.rating === 'hard') return 'h-[11px]';
+    return 'h-[7px]';
 }
 </script>
 
@@ -124,28 +132,28 @@ function tickHeight(item) {
             </div>
 
             <!-- Segmented Recent Attempt Strip -->
-            <div v-if="mastery.attempt_strip?.length" class="pt-2 border-t border-line">
-                <div class="flex items-center justify-between text-[11px] text-fg-muted mb-1.5">
+            <div v-if="mastery.attempt_strip?.length" class="pt-2.5 border-t border-line">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-fg-muted mb-2">
                     <span>Recent practice pattern ({{ mastery.attempt_strip.length }})</span>
                     <span>Last: {{ formatTimeAgo(mastery.evidence?.last_practiced_at) }}</span>
                 </div>
                 <div
-                    class="flex items-end gap-1 h-8 px-2 py-1 rounded-lg bg-surface border border-line"
+                    class="grid grid-cols-[repeat(14,minmax(0,1fr))] items-end gap-1.5 h-10 px-2.5 py-2 rounded-lg bg-surface border border-line"
                     role="img"
                     :aria-label="`${mastery.attempt_strip.filter((a) => a.is_positive).length} positive out of ${mastery.attempt_strip.length} recent practice attempts`"
                 >
                     <span
-                        v-for="(item, idx) in mastery.attempt_strip"
+                        v-for="(item, idx) in attemptSlots"
                         :key="idx"
-                        class="flex-1 max-w-[14px] rounded-sm transition-all"
-                        :class="[tickClass(item), tickHeight(item), !item.is_scheduled ? 'opacity-65' : '']"
-                        :title="`${item.rating} (${item.is_scheduled ? 'scheduled' : 'practice'}) · ${formatShortDate(item.occurred_at)}`"
+                        class="w-full rounded-[3px] transition-all"
+                        :class="[tickClass(item), tickHeight(item), item && !item.is_scheduled ? 'opacity-65' : '']"
+                        :title="item ? `${item.rating} (${item.is_scheduled ? 'scheduled' : 'practice'}) · ${formatShortDate(item.occurred_at)}` : 'Upcoming practice slot'"
                     />
                 </div>
-                <div class="flex items-center gap-3 text-[10px] text-fg-muted mt-1">
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[var(--brand-accent)]" /> Good / Easy</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[var(--accent-gold)]" /> Hard</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[var(--accent-coral)]" /> Again</span>
+                <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[10.5px] text-fg-muted mt-2">
+                    <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-[2px] bg-[var(--brand-accent)]" /> Good / Easy</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-[2px] bg-[var(--accent-gold)]" /> Hard</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-[2px] bg-[var(--accent-coral)]" /> Again</span>
                 </div>
             </div>
 
