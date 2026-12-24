@@ -273,28 +273,28 @@ onMounted(load);
 
             <section v-if="recoveryHistory?.outcomes" class="panel px-5 py-4">
                 <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                    <h2 class="font-display text-sm font-semibold text-fg">Schedule recovery outcomes</h2>
-                    <router-link to="/recovery" class="text-[11px] font-medium text-accent hover:underline">Open recovery assistant</router-link>
+                    <h2 class="font-display text-sm font-semibold text-fg">Catch-up results</h2>
+                    <router-link to="/recovery" class="text-[11px] font-medium text-accent hover:underline">Open schedule recovery</router-link>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                     <div>
-                        <div class="text-xs text-fg-muted">Plans applied</div>
+                        <div class="text-xs text-fg-muted">Plans used</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ recoveryHistory.outcomes.plans_accepted }}</div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Recovery blocks completed / pending</div>
+                        <div class="text-xs text-fg-muted">Done / upcoming</div>
                         <div class="font-mono font-semibold text-accent mt-0.5">
                             {{ recoveryHistory.outcomes.recovery_blocks_completed }} / {{ recoveryHistory.outcomes.recovery_blocks_pending }}
                         </div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Workload rescheduled</div>
+                        <div class="text-xs text-fg-muted">Time moved</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">
                             {{ formatMinutes(recoveryHistory.outcomes.workload_rescheduled_minutes) }}
                         </div>
                     </div>
                     <div>
-                        <div class="text-xs text-fg-muted">Deadlines met after recovery</div>
+                        <div class="text-xs text-fg-muted">Deadlines met</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ recoveryHistory.outcomes.deadlines_recovered }}</div>
                     </div>
                 </div>

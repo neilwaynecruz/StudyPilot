@@ -12,12 +12,12 @@ use Illuminate\Support\Facades\Schema;
 final class RecoveryAssessmentService
 {
     public const STATUS_LABELS = [
-        'on_track' => 'On Track',
-        'needs_rescheduling' => 'Needs Rescheduling',
-        'recovery_recommended' => 'Recovery Recommended',
-        'high_workload' => 'High Workload',
-        'deadline_at_risk' => 'Deadline at Risk',
-        'no_available_time' => 'No Available Study Time',
+        'on_track' => 'On track',
+        'needs_rescheduling' => 'Needs a small shift',
+        'recovery_recommended' => 'Time to catch up',
+        'high_workload' => 'Heavy week',
+        'deadline_at_risk' => 'Tight deadlines',
+        'no_available_time' => 'No study hours set',
     ];
 
     public function __construct(
@@ -223,16 +223,16 @@ final class RecoveryAssessmentService
         int $completedOutsideCount,
     ): string {
         $outsideNote = $completedOutsideCount > 0
-            ? " {$completedOutsideCount} skipped block(s) were excluded because you already completed the linked task."
+            ? " {$completedOutsideCount} skipped session(s) were ignored because you already finished the task."
             : '';
 
         return match ($status) {
-            'no_available_time' => 'No open study hours are configured for this period yet. Add your available study windows in Settings so StudyPilot can suggest realistic recovery slots.'.$outsideNote,
-            'deadline_at_risk' => "{$deadlineShortfallsCount} upcoming deadline(s) need more time than your currently open study windows before they are due. Compare recovery strategies below to protect your highest priorities first.".$outsideNote,
-            'high_workload' => 'Remaining work ('.$this->fmt($trueRemainingMinutes).') exceeds your available study capacity ('.$this->fmt($usableCapacity).') for this period. A focused or deadline-first plan can help you prioritize what matters most.'.$outsideNote,
-            'recovery_recommended' => "{$actionableCount} recent study block(s) (".$this->fmt($shortfallMinutes).' remaining) can be folded smoothly back into your open week.'.$outsideNote,
-            'needs_rescheduling' => '1 recent study block ('.$this->fmt($shortfallMinutes).') was missed, and you have room this week to move it without overloading your schedule.'.$outsideNote,
-            default => 'Your schedule is on track — no missed study blocks need recovery right now.'.$outsideNote,
+            'no_available_time' => 'You haven’t set open study hours for this week yet. Add your hours in Settings so StudyPilot can suggest times.'.$outsideNote,
+            'deadline_at_risk' => "{$deadlineShortfallsCount} upcoming deadline(s) need more time than you have open before they’re due. Pick a catch-up plan below to protect what’s due first.".$outsideNote,
+            'high_workload' => 'You have '.$this->fmt($trueRemainingMinutes).' of work left and '.$this->fmt($usableCapacity).' of free study time. Pick a plan below to focus on what matters most.'.$outsideNote,
+            'recovery_recommended' => "You missed {$actionableCount} study time(s) (".$this->fmt($shortfallMinutes).' left). You have room to move them into this week.'.$outsideNote,
+            'needs_rescheduling' => 'You missed 1 study time ('.$this->fmt($shortfallMinutes).'), and you have space this week to move it easily.'.$outsideNote,
+            default => 'You’re on track — nothing needs to be rescheduled right now.'.$outsideNote,
         };
     }
 

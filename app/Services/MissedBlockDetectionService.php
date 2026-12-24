@@ -214,14 +214,14 @@ final class MissedBlockDetectionService
     {
         return match ($classification) {
             'actionable_missed' => $taskTitle
-                ? "Scheduled {$planned}m block passed with no logged session; \"{$taskTitle}\" still has unfinished work."
-                : "Scheduled {$planned}m study block passed with no logged session.",
-            'partially_completed' => "Logged {$loggedMinutes}m of {$planned}m planned; only the remaining time needs recovery.",
+                ? "Missed {$planned}m session — \"{$taskTitle}\" still has work left."
+                : "Missed {$planned}m study session.",
+            'partially_completed' => "Logged {$loggedMinutes}m of {$planned}m — only the rest needs to be moved.",
             'completed_outside_block' => $taskTitle
-                ? "This block was skipped, but \"{$taskTitle}\" is already marked complete — no recovery needed."
-                : 'Covered by completed work — no recovery needed.',
-            'in_progress' => 'Currently in progress or within the 15-minute wrap-up window.',
-            'rescheduled' => 'Replaced by an accepted recovery plan.',
+                ? "Skipped this session, but \"{$taskTitle}\" is already done."
+                : 'Already covered by finished work.',
+            'in_progress' => 'In progress or wrapping up now.',
+            'rescheduled' => 'Moved to a new study time.',
             default => '',
         };
     }

@@ -23,20 +23,20 @@ final class RecoverySchedulingService
     /** @var array<string, array{label: string, tagline: string}> */
     public const STRATEGY_META = [
         'balanced' => [
-            'label' => 'Balanced Recovery',
-            'tagline' => 'Spreads remaining work evenly across your open days without overloading any single evening.',
+            'label' => 'Balanced',
+            'tagline' => 'Spreads your work evenly across open days so no single evening feels too heavy.',
         ],
         'deadline_first' => [
-            'label' => 'Deadline-First Recovery',
-            'tagline' => 'Front-loads nearest due dates and overdue tasks first to protect tight deadlines.',
+            'label' => 'Deadlines first',
+            'tagline' => 'Puts overdue and soonest deadlines first to protect tight due dates.',
         ],
         'light' => [
-            'label' => 'Light Recovery',
-            'tagline' => 'Uses shorter sessions, extra break cushions, and a gentler daily cap to ease back in smoothly.',
+            'label' => 'Light pace',
+            'tagline' => 'Shorter sessions, longer breaks, and a gentler daily limit to ease back in.',
         ],
         'focused' => [
-            'label' => 'Focused Recovery',
-            'tagline' => 'Prioritizes highest-impact tasks and weak topics with deeper blocks and minimal subject switching.',
+            'label' => 'Deep focus',
+            'tagline' => 'Longer blocks on top tasks and weak topics with fewer subject switches.',
         ],
     ];
 
@@ -734,38 +734,38 @@ final class RecoverySchedulingService
             ->all();
 
         $movedSummary = $missedCount > 0 || $replacedCount > 0
-            ? "Replaces {$missedCount} missed/partial block(s) and {$replacedCount} unlocked future block(s) with {$proposedCount} fresh study block(s), while keeping all {$lockedCount} locked or manual block(s) untouched."
-            : "Creates {$proposedCount} study block(s) across your open availability while preserving {$lockedCount} locked or manual block(s).";
+            ? "Adds {$proposedCount} new study time(s), updates {$missedCount} missed and {$replacedCount} unlocked time(s), and keeps all {$lockedCount} locked time(s) untouched."
+            : "Adds {$proposedCount} study time(s) in your free hours and keeps all {$lockedCount} locked time(s) untouched.";
 
         $prioritizedSummary = $topTaskTitles !== []
-            ? 'Prioritized first: '.implode(', ', $topTaskTitles).'.'
-            : 'No unfinished tasks with time estimates required scheduling.';
+            ? 'Starts with: '.implode(', ', $topTaskTitles).'.'
+            : 'No unfinished tasks needed scheduling.';
 
         $daySummary = $activeDays !== []
             ? match ($strategy) {
-                'balanced' => 'Distributed smoothly across '.count($activeDays).' available day(s) to avoid heavy cramming on a single evening.',
-                'deadline_first' => 'Front-loaded into your earliest available windows ('.implode(', ', array_slice($activeDays, 0, 3)).') ahead of approaching deadlines.',
-                'light' => 'Scheduled shorter blocks with extra break cushions across '.count($activeDays).' day(s) under a gentler daily limit.',
-                'focused' => 'Grouped into deeper focus sessions across '.count($activeDays).' day(s), limiting daily subject switching.',
-                default => 'Scheduled across '.count($activeDays).' available day(s).',
+                'balanced' => 'Spread evenly across '.count($activeDays).' open day(s) to avoid cramming.',
+                'deadline_first' => 'Placed in your earliest open hours ('.implode(', ', array_slice($activeDays, 0, 3)).') ahead of due dates.',
+                'light' => 'Uses shorter sessions and extra breaks across '.count($activeDays).' day(s).',
+                'focused' => 'Uses longer focus sessions across '.count($activeDays).' day(s) with less switching.',
+                default => 'Scheduled across '.count($activeDays).' open day(s).',
             }
-        : 'No available open study windows were found in this period.';
+        : 'No open study hours were found in this period.';
 
         $manageabilitySummary = $feasible
-            ? 'All estimated remaining work fits within your configured availability and daily limits.'
+            ? 'All estimated work fits into your open study hours and daily limit.'
             : ((int) $assessment['summary']['usable_capacity_minutes'] === 0
-                ? 'Recovery cannot schedule blocks yet because no open study availability is configured for this period.'
-                : count($unallocatedTasks).' task(s) still have remaining work that does not fit before their deadlines under this strategy.');
+                ? 'Add open study hours in Settings before creating a catch-up plan.'
+                : count($unallocatedTasks).' task(s) still need more study time before their due dates under this option.');
 
         $atRiskSummary = $unallocatedTasks !== []
-            ? implode('; ', array_map(fn ($u) => "{$u['title']} ({$u['unallocated_minutes']}m remaining)", array_slice($unallocatedTasks, 0, 3)))
-            : 'No remaining deadline shortfalls under this proposal.';
+            ? implode('; ', array_map(fn ($u) => "{$u['title']} ({$u['unallocated_minutes']}m left)", array_slice($unallocatedTasks, 0, 3)))
+            : 'Everything fits before its deadline.';
 
         $limitations = $unallocatedTasks !== []
             ? ($strategy === 'light'
-                ? 'Light Recovery intentionally caps daily study time to prevent burnout. Switch to Deadline-First or add temporary availability in Settings to cover the shortfall.'
-                : 'Your configured availability windows and daily study limit cannot absorb all remaining hours before every deadline. Consider adding a temporary availability exception or adjusting priorities.')
-            : 'All hard constraints (availability windows, locked blocks, break cushions, and daily study limits) are fully satisfied.';
+                ? 'Light pace caps daily study hours to avoid burnout. Try Deadlines first or add extra study hours in Settings.'
+                : 'Your current study hours and daily limit aren’t enough for every deadline. Add extra hours in Settings or adjust your priorities.')
+            : 'Fits all your study hours, breaks, daily limit, and locked times.';
 
         return [
             'moved_summary' => $movedSummary,

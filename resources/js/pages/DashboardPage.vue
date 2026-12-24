@@ -508,14 +508,14 @@ onMounted(load);
                             {{ data.recovery.status_label }}
                         </span>
                         <span v-if="data.recovery.missed_count > 0" class="font-mono text-fg-muted">
-                            {{ data.recovery.missed_count }} missed {{ data.recovery.missed_count === 1 ? 'block' : 'blocks' }} · {{ formatMinutes(data.recovery.missed_shortfall_minutes) }}
+                            {{ data.recovery.missed_count }} missed · {{ formatMinutes(data.recovery.missed_shortfall_minutes) }} left
                         </span>
                     </div>
                     <p class="text-xs sm:text-sm text-fg-secondary">{{ data.recovery.explanation }}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     <router-link to="/recovery" class="btn-secondary !py-1.5 !text-xs">
-                        Review recovery options <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
+                        Catch up <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
                     </router-link>
                 </div>
             </section>

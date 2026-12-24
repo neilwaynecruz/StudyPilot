@@ -24,7 +24,7 @@ function submit() {
 <template>
     <ModalDialog
         :open="open"
-        title="Review & apply recovery plan"
+        title="Apply this catch-up plan?"
         :subtitle="plan ? `${plan.strategy_label} · ${plan.period_start} to ${plan.period_end}` : ''"
         max-width="max-w-lg"
         @close="emit('close')"
@@ -38,46 +38,46 @@ function submit() {
                 <div class="flex items-start gap-2">
                     <CheckCircle2 class="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                        Schedules <strong class="text-fg">{{ plan.metrics.blocks_count }}</strong> recovery/review block(s)
+                        Adds <strong class="text-fg">{{ plan.metrics.blocks_count }}</strong> new study time(s)
                         ({{ formatMinutes(plan.metrics.planned_new_minutes) }})
-                        <span v-if="hasEdits" class="text-accent font-medium">including your time adjustments</span>
-                        and marks <strong class="text-fg">{{ plan.metrics.missed_addressed_count + plan.metrics.replaced_unlocked_count }}</strong>
-                        missed or unlocked block(s) as rescheduled.
+                        <span v-if="hasEdits" class="text-accent font-medium">with your time edits</span>
+                        and updates <strong class="text-fg">{{ plan.metrics.missed_addressed_count + plan.metrics.replaced_unlocked_count }}</strong>
+                        missed or unlocked time(s).
                     </span>
                 </div>
 
                 <div class="flex items-start gap-2">
                     <Lock class="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                        Keeps all <strong class="text-fg">{{ plan.metrics.preserved_locked_count }}</strong> locked/manual blocks and all completed study sessions untouched.
+                        Keeps your <strong class="text-fg">{{ plan.metrics.preserved_locked_count }}</strong> locked time(s) and finished sessions untouched.
                     </span>
                 </div>
 
                 <div v-if="plan.metrics.unallocated_minutes > 0" class="flex items-start gap-2 text-[var(--tone-warn-fg)]">
                     <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                        <strong>{{ formatMinutes(plan.metrics.unallocated_minutes) }}</strong> of work still exceeds available windows before deadlines — you can add availability in Settings anytime.
+                        <strong>{{ formatMinutes(plan.metrics.unallocated_minutes) }}</strong> still needs extra study time before deadlines — you can add more hours in Settings anytime.
                     </span>
                 </div>
             </div>
 
             <div>
-                <label for="recovery-note-input" class="block text-xs font-medium text-fg-secondary mb-1">Optional note for your recovery history</label>
+                <label for="recovery-note-input" class="block text-xs font-medium text-fg-secondary mb-1">Optional note</label>
                 <input
                     id="recovery-note-input"
                     v-model="note"
                     type="text"
                     maxlength="500"
-                    placeholder="e.g., Shifted missed Tuesday blocks after lab overrun"
+                    placeholder="e.g., Moved missed Tuesday study time"
                     class="input-field text-xs"
                 />
             </div>
         </div>
 
         <template #footer>
-            <button type="button" class="btn-secondary" :disabled="loading" @click="emit('close')">Keep current schedule</button>
+            <button type="button" class="btn-secondary" :disabled="loading" @click="emit('close')">Cancel</button>
             <button type="button" class="btn-primary" :disabled="loading" @click="submit">
-                {{ loading ? 'Applying…' : 'Apply recovery plan' }}
+                {{ loading ? 'Applying…' : 'Apply plan' }}
             </button>
         </template>
     </ModalDialog>

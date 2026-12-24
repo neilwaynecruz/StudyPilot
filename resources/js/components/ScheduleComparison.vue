@@ -70,12 +70,12 @@ function barWidth(mins, cap) {
         <section v-if="plan.daily_comparison?.length" class="panel p-5 space-y-3">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                    <h3 class="font-display text-sm font-semibold text-fg">Daily workload comparison</h3>
-                    <p class="text-xs text-fg-muted">Original scheduled load versus this proposed recovery plan against your open capacity.</p>
+                    <h3 class="font-display text-sm font-semibold text-fg">Daily study hours: before vs. after</h3>
+                    <p class="text-xs text-fg-muted">Compare your current schedule with this new plan.</p>
                 </div>
                 <div class="flex items-center gap-3 text-[11px] text-fg-muted">
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-muted" /> Original</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-[var(--brand-accent)]" /> Proposed</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-muted" /> Current</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-[var(--brand-accent)]" /> New plan</span>
                 </div>
             </div>
 
@@ -118,9 +118,9 @@ function barWidth(mins, cap) {
                 <div>
                     <h3 class="font-display text-base font-semibold text-fg flex items-center gap-2">
                         <CalendarDays class="w-4 h-4 text-accent" aria-hidden="true" />
-                        Proposed schedule ({{ activeBlocks.length }} {{ activeBlocks.length === 1 ? 'block' : 'blocks' }})
+                        New study times ({{ activeBlocks.length }})
                     </h3>
-                    <p class="text-xs text-fg-muted mt-0.5">Review or adjust individual times before approving. Nothing changes until you apply.</p>
+                    <p class="text-xs text-fg-muted mt-0.5">Tweak any time below before you apply.</p>
                 </div>
                 <button
                     v-if="hasEdits"
@@ -155,7 +155,7 @@ function barWidth(mins, cap) {
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="text-sm font-medium text-fg">{{ b.task_title || b.subject?.name || 'Study session' }}</span>
                                         <span class="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium" :class="b.block_type === 'review' ? 'tone-review' : 'tone-safe'">
-                                            {{ b.block_type === 'review' ? 'Recall review' : 'Recovery' }}
+                                            {{ b.block_type === 'review' ? 'Flashcards' : 'Catch-up' }}
                                         </span>
                                     </div>
                                     <div class="text-[11px] text-fg-muted mt-0.5">
@@ -207,10 +207,10 @@ function barWidth(mins, cap) {
             <section class="panel p-4 space-y-2.5">
                 <div class="flex items-center gap-2 text-xs font-semibold text-fg">
                     <Lock class="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                    Unchanged locked &amp; manual blocks ({{ plan.preserved_blocks?.length || 0 }})
+                    Locked times — unchanged ({{ plan.preserved_blocks?.length || 0 }})
                 </div>
                 <p v-if="!plan.preserved_blocks?.length" class="text-xs text-fg-muted">
-                    No locked or manual blocks in this period.
+                    No locked study times in this period.
                 </p>
                 <ul v-else class="space-y-1.5 text-xs">
                     <li v-for="lb in plan.preserved_blocks" :key="lb.id" class="flex items-center justify-between gap-2 text-fg-secondary">
@@ -223,10 +223,10 @@ function barWidth(mins, cap) {
             <section class="panel p-4 space-y-2.5">
                 <div class="flex items-center gap-2 text-xs font-semibold text-fg">
                     <AlertCircle class="w-3.5 h-3.5 text-[var(--tone-warn-fg)]" aria-hidden="true" />
-                    Unscheduled remaining work ({{ plan.unallocated_tasks?.length || 0 }})
+                    Extra time needed ({{ plan.unallocated_tasks?.length || 0 }})
                 </div>
                 <p v-if="!plan.unallocated_tasks?.length" class="text-xs text-[var(--tone-safe-fg)]">
-                    All estimated remaining tasks fit within this recovery proposal.
+                    Everything fits into this plan.
                 </p>
                 <ul v-else class="space-y-2 text-xs">
                     <li v-for="u in plan.unallocated_tasks" :key="u.task_id" class="rounded-lg tone-warn px-3 py-2">

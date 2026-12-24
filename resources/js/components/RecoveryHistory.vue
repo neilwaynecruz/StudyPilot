@@ -13,23 +13,23 @@ defineProps({
         <!-- Non-judgmental Recovery Outcome Indicators -->
         <section v-if="outcomes" class="panel px-5 py-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
             <div class="sm:pr-3">
-                <div class="text-xs text-fg-muted">Plans applied</div>
+                <div class="text-xs text-fg-muted">Plans used</div>
                 <div class="font-display text-xl font-bold text-fg mt-0.5">{{ outcomes.plans_accepted }}</div>
             </div>
             <div class="pt-3 sm:pt-0 sm:px-3">
-                <div class="text-xs text-fg-muted">Blocks completed</div>
+                <div class="text-xs text-fg-muted">Done</div>
                 <div class="font-display text-xl font-bold text-accent mt-0.5">{{ outcomes.recovery_blocks_completed }}</div>
             </div>
             <div class="pt-3 sm:pt-0 sm:px-3">
-                <div class="text-xs text-fg-muted">Blocks pending</div>
+                <div class="text-xs text-fg-muted">Upcoming</div>
                 <div class="font-display text-xl font-bold text-fg mt-0.5">{{ outcomes.recovery_blocks_pending }}</div>
             </div>
             <div class="pt-3 sm:pt-0 sm:px-3">
-                <div class="text-xs text-fg-muted">Rescheduled time</div>
+                <div class="text-xs text-fg-muted">Time moved</div>
                 <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(outcomes.workload_rescheduled_minutes) }}</div>
             </div>
             <div class="pt-3 sm:pt-0 sm:px-3">
-                <div class="text-xs text-fg-muted">Deadlines recovered</div>
+                <div class="text-xs text-fg-muted">Deadlines met</div>
                 <div class="font-display text-xl font-bold text-[var(--tone-safe-fg)] mt-0.5">{{ outcomes.deadlines_recovered }}</div>
             </div>
             <div class="pt-3 sm:pt-0 sm:pl-3">
@@ -43,12 +43,12 @@ defineProps({
         <!-- History List -->
         <section class="panel overflow-hidden">
             <div class="px-5 py-4 border-b border-line">
-                <h2 class="font-display text-base font-semibold text-fg">Recovery history</h2>
-                <p class="text-xs text-fg-muted mt-0.5">Private record of recovery plans you applied or declined, and how they went.</p>
+                <h2 class="font-display text-base font-semibold text-fg">Past catch-up plans</h2>
+                <p class="text-xs text-fg-muted mt-0.5">Plans you applied or skipped, and how they went.</p>
             </div>
 
             <div v-if="history.length === 0" class="px-5 py-10 text-center text-xs text-fg-muted">
-                No recovery decisions recorded yet.
+                No past plans yet.
             </div>
 
             <ul v-else class="divide-y divide-line">

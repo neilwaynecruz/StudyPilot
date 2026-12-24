@@ -182,15 +182,15 @@ onMounted(() => fetchAll(false));
         <!-- Editorial Header -->
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div class="min-w-0">
-                <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">Recovery Assistant</h1>
+                <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">Schedule recovery</h1>
                 <p class="text-sm text-fg-secondary mt-1 max-w-2xl">
-                    Missed a study block or hit a busy week? Compare realistic recovery plans and apply changes only when you approve.
+                    Missed a study time or fell behind? Compare ways to catch up — nothing changes until you approve.
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <select
                     v-model.number="days"
-                    aria-label="Recovery planning horizon"
+                    aria-label="Days to plan"
                     class="input-field !w-auto !py-2 text-xs font-medium"
                     @change="fetchAll(true)"
                 >
@@ -199,7 +199,7 @@ onMounted(() => fetchAll(false));
                 </select>
                 <button type="button" class="btn-secondary !py-2 !text-xs" :disabled="comparing || loading" @click="refreshPreviews">
                     <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': comparing }" aria-hidden="true" />
-                    Recalculate
+                    Refresh
                 </button>
             </div>
         </div>
@@ -214,7 +214,7 @@ onMounted(() => fetchAll(false));
                 :class="activeTab === 'plan' ? 'border-accent text-fg' : 'border-transparent text-fg-muted hover:text-fg'"
                 @click="activeTab = 'plan'"
             >
-                Plan recovery
+                Catch-up options
             </button>
             <button
                 type="button"
@@ -224,7 +224,7 @@ onMounted(() => fetchAll(false));
                 :class="activeTab === 'history' ? 'border-accent text-fg' : 'border-transparent text-fg-muted hover:text-fg'"
                 @click="activeTab = 'history'"
             >
-                History &amp; outcomes ({{ historyData.history.length }})
+                History ({{ historyData.history.length }})
             </button>
         </div>
 
@@ -248,10 +248,10 @@ onMounted(() => fetchAll(false));
             <div v-if="staleConflict" role="alert" class="rounded-xl tone-warn px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div class="flex items-start gap-2">
                     <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>Your tasks, availability, or study blocks changed while you were reviewing this preview. Recalculate to apply a fresh plan.</span>
+                    <span>Your schedule changed while you were looking. Refresh to see updated options.</span>
                 </div>
                 <button type="button" class="btn-secondary !py-1.5 !text-xs shrink-0 self-start sm:self-auto" @click="refreshPreviews">
-                    Refresh preview
+                    Refresh options
                 </button>
             </div>
 
@@ -271,10 +271,10 @@ onMounted(() => fetchAll(false));
                         <div>
                             <h2 class="font-display text-xl sm:text-2xl font-bold text-fg leading-snug">
                                 {{ assessment.status === 'on_track'
-                                    ? 'Your study schedule is on track'
+                                    ? 'Your schedule is on track'
                                     : assessment.status === 'no_available_time'
-                                        ? 'Set your study hours to unlock recovery plans'
-                                        : 'Let’s rebalance your week smoothly' }}
+                                        ? 'Add your study hours to get catch-up options'
+                                        : 'Let’s adjust your week' }}
                             </h2>
                             <p class="text-sm text-fg-secondary mt-1.5 leading-relaxed">
                                 {{ assessment.explanation }}
@@ -288,7 +288,7 @@ onMounted(() => fetchAll(false));
                             to="/settings#availability"
                             class="btn-primary !py-2 !text-xs"
                         >
-                            <CalendarClock class="w-3.5 h-3.5" aria-hidden="true" /> Set study availability
+                            <CalendarClock class="w-3.5 h-3.5" aria-hidden="true" /> Set study hours
                         </router-link>
                         <button
                             v-else-if="currentPlan && currentPlan.metrics.blocks_count > 0"
@@ -296,14 +296,14 @@ onMounted(() => fetchAll(false));
                             class="btn-primary !py-2 !text-xs"
                             @click="approvalError = ''; approvalOpen = true"
                         >
-                            Review &amp; apply {{ currentPlan.strategy_label }}
+                            Apply {{ currentPlan.strategy_label }} plan
                             <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <router-link to="/study-plan" class="btn-secondary !py-2 !text-xs">
-                            Open Study Plan
+                            Study plan
                         </router-link>
                         <router-link to="/scenarios" class="btn-ghost !text-xs">
-                            <SlidersHorizontal class="w-3.5 h-3.5" aria-hidden="true" /> Test what-if changes
+                            <SlidersHorizontal class="w-3.5 h-3.5" aria-hidden="true" /> What if?
                         </router-link>
                     </div>
                 </section>
@@ -311,7 +311,7 @@ onMounted(() => fetchAll(false));
                 <section class="lg:col-span-4 panel p-5 flex flex-col justify-between gap-4">
                     <div class="space-y-3">
                         <div class="flex items-baseline justify-between">
-                            <span class="text-xs font-medium text-fg-muted">Remaining workload vs. capacity</span>
+                            <span class="text-xs font-medium text-fg-muted">Work vs. free time</span>
                             <span class="font-mono text-sm font-bold text-fg">
                                 {{ assessment.summary.utilization_percent === null ? '—' : `${assessment.summary.utilization_percent}%` }}
                             </span>
@@ -331,13 +331,13 @@ onMounted(() => fetchAll(false));
                         </div>
                         <div class="grid grid-cols-2 gap-3 text-xs pt-1">
                             <div>
-                                <div class="text-fg-muted">Remaining work</div>
+                                <div class="text-fg-muted">Work left</div>
                                 <div class="font-display text-lg font-bold text-fg mt-0.5">
                                     {{ formatMinutes(assessment.summary.true_remaining_workload_minutes) }}
                                 </div>
                             </div>
                             <div>
-                                <div class="text-fg-muted">Open capacity</div>
+                                <div class="text-fg-muted">Free time</div>
                                 <div class="font-display text-lg font-bold text-accent mt-0.5">
                                     {{ formatMinutes(assessment.summary.usable_capacity_minutes) }}
                                 </div>
@@ -348,11 +348,11 @@ onMounted(() => fetchAll(false));
                     <div class="grid grid-cols-3 gap-2 pt-3 border-t border-line text-center">
                         <div>
                             <div class="font-display text-base font-bold text-fg">{{ assessment.summary.total_needing_attention }}</div>
-                            <div class="text-[10.5px] text-fg-muted">Missed/partial</div>
+                            <div class="text-[10.5px] text-fg-muted">Missed</div>
                         </div>
                         <div>
                             <div class="font-display text-base font-bold text-fg">{{ assessment.summary.deadline_shortfalls_count }}</div>
-                            <div class="text-[10.5px] text-fg-muted">At risk</div>
+                            <div class="text-[10.5px] text-fg-muted">Tight due</div>
                         </div>
                         <div>
                             <div class="font-display text-base font-bold text-fg">{{ assessment.summary.due_flashcards_count }}</div>
@@ -366,11 +366,11 @@ onMounted(() => fetchAll(false));
             <section v-if="assessment.missed_blocks.length || assessment.completed_outside_block.length" class="panel overflow-hidden">
                 <div class="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h2 class="font-display text-base font-semibold text-fg">Activities needing attention ({{ assessment.missed_blocks.length }})</h2>
-                        <p class="text-xs text-fg-muted mt-0.5">Elapsed blocks with unfinished work. Already-completed tasks are automatically excluded.</p>
+                        <h2 class="font-display text-base font-semibold text-fg">Missed study times ({{ assessment.missed_blocks.length }})</h2>
+                        <p class="text-xs text-fg-muted mt-0.5">Unfinished sessions you missed. Tasks you already finished are skipped.</p>
                     </div>
                     <span v-if="assessment.completed_outside_block.length" class="rounded-md tone-safe px-2.5 py-1 text-[11px] font-medium">
-                        {{ assessment.completed_outside_block.length }} skipped block(s) already completed outside schedule
+                        {{ assessment.completed_outside_block.length }} already finished outside schedule
                     </span>
                 </div>
 
@@ -401,7 +401,7 @@ onMounted(() => fetchAll(false));
                                 <div class="text-xs text-fg-muted mt-0.5">
                                     Originally {{ formatShortDate(mb.date) }} · {{ formatClockRange(mb.scheduled_start, mb.scheduled_end) }}
                                     <template v-if="mb.task?.remaining_minutes !== null && mb.task?.remaining_minutes !== undefined">
-                                        · <strong class="text-fg-secondary">{{ formatMinutes(mb.task.remaining_minutes) }} true remaining</strong>
+                                        · <strong class="text-fg-secondary">{{ formatMinutes(mb.task.remaining_minutes) }} left</strong>
                                     </template>
                                 </div>
                                 <p class="text-[11px] text-fg-muted mt-0.5">{{ mb.note }}</p>
@@ -433,8 +433,8 @@ onMounted(() => fetchAll(false));
             <!-- 4 Recovery Strategy Comparison Selector -->
             <section class="space-y-3">
                 <div>
-                    <h2 class="font-display text-base font-semibold text-fg">Compare recovery strategies</h2>
-                    <p class="text-xs text-fg-muted mt-0.5">All four strategies respect your availability, locked blocks, break cushions, and daily study limits.</p>
+                    <h2 class="font-display text-base font-semibold text-fg">Choose how to catch up</h2>
+                    <p class="text-xs text-fg-muted mt-0.5">Every option fits your study hours, daily limit, breaks, and locked times.</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -465,15 +465,15 @@ onMounted(() => fetchAll(false));
                                 <span class="font-mono font-semibold text-fg">{{ formatMinutes(strategies[key].metrics.planned_new_minutes) }}</span>
                             </div>
                             <div>
-                                <span class="text-fg-muted block">Peak day</span>
+                                <span class="text-fg-muted block">Busiest day</span>
                                 <span class="font-mono font-semibold text-fg">{{ formatMinutes(strategies[key].metrics.peak_daily_minutes) }}</span>
                             </div>
                             <div>
-                                <span class="text-fg-muted block">Active days</span>
+                                <span class="text-fg-muted block">Study days</span>
                                 <span class="font-mono font-semibold text-fg">{{ strategies[key].metrics.active_days_count }}d</span>
                             </div>
                             <div>
-                                <span class="text-fg-muted block">Shortfall</span>
+                                <span class="text-fg-muted block">Extra needed</span>
                                 <span
                                     class="font-mono font-semibold"
                                     :class="strategies[key].metrics.unallocated_minutes > 0 ? 'text-[var(--tone-warn-fg)]' : 'text-[var(--tone-safe-fg)]'"
@@ -509,7 +509,7 @@ onMounted(() => fetchAll(false));
                                 :disabled="currentPlan.metrics.blocks_count === 0"
                                 @click="approvalError = ''; approvalOpen = true"
                             >
-                                Approve &amp; apply plan
+                                Review &amp; apply
                             </button>
                         </div>
                     </div>
@@ -524,7 +524,7 @@ onMounted(() => fetchAll(false));
                             <p class="text-fg-secondary leading-relaxed">{{ currentPlan.explanations.day_selection_summary }} {{ currentPlan.explanations.prioritized_summary }}</p>
                         </div>
                         <div class="rounded-xl bg-canvas/60 border border-line p-3 space-y-1">
-                            <div class="font-semibold text-fg">Feasibility &amp; limits</div>
+                            <div class="font-semibold text-fg">What fits</div>
                             <p class="text-fg-secondary leading-relaxed">{{ currentPlan.explanations.limitations }}</p>
                         </div>
                     </div>
