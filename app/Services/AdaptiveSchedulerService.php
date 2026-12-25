@@ -22,6 +22,40 @@ final class AdaptiveSchedulerService
     ) {}
 
     /**
+     * Load shared read-only scheduling inputs once so multi-strategy comparisons reuse them in memory.
+     *
+     * @return array<string, mixed>
+     */
+    public function loadPreviewSnapshot(
+        User $user,
+        CarbonImmutable $start,
+        int $days,
+        CarbonImmutable $now,
+        bool $useRemainingService = true,
+    ): array {
+        $start = $start->startOfDay();
+        $end = $start->addDays(max(1, min(14, $days)) - 1)->startOfDay();
+
+        return [
+            'windows' => $this->availabilityService->windowsForPeriod($user, $start, $end, true, $now),
+            'forecast' => $this->forecastService->forecastForPeriod($user, $start, $days, $now),
+            'existing_blocks' => $user->studyBlocks()
+                ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
+                ->where('status', 'scheduled')
+                ->whereBetween('scheduled_start', [$start->startOfDay(), $end->endOfDay()])
+                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+                ->orderBy('scheduled_start')
+                ->get(),
+            'active_tasks' => $user->tasks()
+                ->with($useRemainingService ? ['subject', 'subtasks', 'studySessions'] : ['subject'])
+                ->where('status', '!=', 'Completed')
+                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+                ->get(),
+            'review_queue' => $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now),
+        ];
+    }
+
+    /**
      * Generate a non-destructive proposed schedule preview.
      * Supports optional strategy overrides (Phase 12C) while preserving exact greedy-v1 defaults.
      *
@@ -58,11 +92,12 @@ final class AdaptiveSchedulerService
         $useRemainingService = (bool) ($options['use_remaining_workload_service'] ?? false);
         $recoveryTaskIds = array_flip(array_map('intval', $options['recovery_task_ids'] ?? []));
 
-        $windows = $this->availabilityService->windowsForPeriod($user, $start, $end, true, $now);
-        $forecast = $this->forecastService->forecastForPeriod($user, $start, $days, $now);
+        $snapshot = is_array($options['snapshot'] ?? null) ? $options['snapshot'] : null;
+        $windows = $snapshot['windows'] ?? $this->availabilityService->windowsForPeriod($user, $start, $end, true, $now);
+        $forecast = $snapshot['forecast'] ?? $this->forecastService->forecastForPeriod($user, $start, $days, $now);
 
         // Existing scheduled blocks within the horizon
-        $existingBlocks = $user->studyBlocks()
+        $existingBlocks = $snapshot['existing_blocks'] ?? $user->studyBlocks()
             ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
             ->where('status', 'scheduled')
             ->whereBetween('scheduled_start', [$start->startOfDay(), $end->endOfDay()])
@@ -75,11 +110,10 @@ final class AdaptiveSchedulerService
             return $b->is_locked || $b->block_type === 'manual' || ! $replaceUnlocked;
         })->values();
 
-        $replacedBlockIds = $existingBlocks
+        $replacedBlockModels = $existingBlocks
             ->reject(fn (StudyBlock $b) => $preservedBlocks->contains('id', $b->id))
-            ->pluck('id')
-            ->values()
-            ->all();
+            ->values();
+        $replacedBlockIds = $replacedBlockModels->pluck('id')->all();
 
         // Build mutable free intervals and daily allocated tracker from preserved blocks
         $freeByDate = $windows;
@@ -112,11 +146,11 @@ final class AdaptiveSchedulerService
         }
 
         // Eligible active tasks from non-archived subjects
-        $activeTasksQuery = $user->tasks()
+        $activeTasks = $snapshot['active_tasks'] ?? $user->tasks()
             ->with($useRemainingService ? ['subject', 'subtasks', 'studySessions'] : ['subject'])
             ->where('status', '!=', 'Completed')
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'));
-        $activeTasks = $activeTasksQuery->get();
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->get();
 
         $missingEstimates = [];
         $candidates = [];
@@ -340,7 +374,7 @@ final class AdaptiveSchedulerService
         }
 
         // Schedule independent due flashcard review blocks only in remaining open capacity (never displacing tasks)
-        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $reviewQueue = $snapshot['review_queue'] ?? $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
         $dueCardsBySubject = collect($reviewQueue['cards'])
             ->filter(fn (array $c) => ($c['deck']['subject']['id'] ?? null) !== null && $c['state'] !== 'new')
             ->groupBy(fn (array $c) => $c['deck']['subject']['id']);
@@ -421,6 +455,7 @@ final class AdaptiveSchedulerService
             'generated_at' => $now->toIso8601String(),
             'proposed_blocks' => $proposedBlocks,
             'preserved_blocks' => $preservedBlocks->map(fn (StudyBlock $b) => $this->formatBlock($b))->values()->all(),
+            'replaced_blocks' => $replacedBlockModels->map(fn (StudyBlock $b) => $this->formatBlock($b))->values()->all(),
             'replaced_block_ids' => $replacedBlockIds,
             'allocated_minutes' => $allocatedTotal,
             'unallocated_workload_minutes' => array_sum(array_column($unallocatedTasks, 'unallocated_minutes')),

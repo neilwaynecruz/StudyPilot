@@ -60,10 +60,13 @@ RUN composer install \
 COPY . .
 COPY --from=frontend /app/public/build ./public/build
 
-# Finalize optimized Composer autoloader (also runs package:discover cleanly)
+# Finalize optimized Composer autoloader and pre-build static caches (routes, views, storage link)
 RUN rm -f bootstrap/cache/*.php \
     && composer dump-autoload --optimize --no-dev --no-interaction \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public \
+    && php artisan storage:link --no-interaction || true \
+    && php artisan route:cache --no-interaction \
+    && php artisan view:cache --no-interaction \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwX storage bootstrap/cache
 

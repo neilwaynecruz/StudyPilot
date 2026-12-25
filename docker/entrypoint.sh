@@ -11,13 +11,10 @@ sed -ri "s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache
 
-# Ensure public storage symlink exists (ignore if already linked)
-php artisan storage:link --no-interaction >/dev/null 2>&1 || true
-
-# Cache runtime configuration from Render environment variables first
+# Cache runtime configuration from Render environment variables (routes & views are pre-cached in image)
 php artisan config:cache --no-interaction
 
-# Run pending database migrations with brief retries for serverless DB cold starts (TiDB Cloud)
+# Run pending database migrations with brief retries for serverless DB cold starts (set RUN_MIGRATIONS=false once migrated for faster boots)
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     attempt=1
     until php artisan migrate --force --no-interaction; do
@@ -30,8 +27,5 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
         sleep 3
     done
 fi
-
-php artisan route:cache --no-interaction
-php artisan view:cache --no-interaction
 
 exec "$@"

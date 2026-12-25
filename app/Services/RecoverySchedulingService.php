@@ -51,6 +51,7 @@ final class RecoverySchedulingService
      * Generate a non-destructive preview for a single recovery strategy.
      *
      * @param  array<string, mixed>|null  $precomputedAssessment
+     * @param  array<string, mixed>|null  $sharedSnapshot
      * @return array<string, mixed>
      */
     public function previewStrategy(
@@ -59,6 +60,7 @@ final class RecoverySchedulingService
         int $days = 7,
         ?CarbonImmutable $now = null,
         ?array $precomputedAssessment = null,
+        ?array $sharedSnapshot = null,
     ): array {
         if (! isset(self::STRATEGY_META[$strategy])) {
             throw ValidationException::withMessages(['strategy' => 'Unsupported recovery strategy.']);
@@ -97,6 +99,10 @@ final class RecoverySchedulingService
             $gapSubjectBoosts
         );
 
+        if ($sharedSnapshot !== null) {
+            $options['snapshot'] = $sharedSnapshot;
+        }
+
         $proposal = $this->scheduler->preview($user, $start, $days, true, $now, $options);
 
         // Attach lineage source block IDs onto proposed blocks where applicable
@@ -109,17 +115,8 @@ final class RecoverySchedulingService
             return $pb;
         }, $proposal['proposed_blocks']);
 
-        // Original unlocked future blocks that would be replaced
-        $replacedBlocks = ! empty($proposal['replaced_block_ids'])
-            ? $user->studyBlocks()
-                ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
-                ->whereIn('id', $proposal['replaced_block_ids'])
-                ->orderBy('scheduled_start')
-                ->get()
-                ->map(fn (StudyBlock $b) => $this->scheduler->formatBlock($b))
-                ->values()
-                ->all()
-            : [];
+        // Original unlocked future blocks that would be replaced (already formatted from scheduler snapshot)
+        $replacedBlocks = $proposal['replaced_blocks'] ?? [];
 
         // Build per-day before vs after comparison
         $dailyByDate = [];
@@ -229,11 +226,20 @@ final class RecoverySchedulingService
     public function compareAll(User $user, int $days = 7, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
-        $assessment = $this->assessmentService->assess($user, $days, $now);
+        $days = max(1, min(14, $days));
+        $start = $now->startOfDay();
+
+        // Load scheduling inputs once and reuse across assessment + all 4 strategies
+        $snapshot = $this->scheduler->loadPreviewSnapshot($user, $start, $days, $now, true);
+        $assessment = $this->assessmentService->assess($user, $days, $now, [
+            'forecast' => $snapshot['forecast'],
+            'review_queue' => $snapshot['review_queue'],
+            'active_tasks' => $snapshot['active_tasks'],
+        ]);
 
         $strategies = [];
         foreach (RecoveryPlan::STRATEGIES as $strategy) {
-            $strategies[$strategy] = $this->previewStrategy($user, $strategy, $days, $now, $assessment);
+            $strategies[$strategy] = $this->previewStrategy($user, $strategy, $days, $now, $assessment, $snapshot);
         }
 
         return [
