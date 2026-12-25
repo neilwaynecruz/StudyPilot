@@ -47,12 +47,16 @@ class VerifyEmailNotification extends Notification
                 ['mail.studypilot-action', 'mail.studypilot-action-text'],
                 [
                     'subjectLine' => 'Verify your StudyPilot email',
-                    'heading' => 'Verify your email address',
+                    'preheader' => 'Confirm your email address for StudyPilot within 60 minutes.',
+                    'category' => 'Email verification',
+                    'heading' => 'Confirm your email address',
                     'recipientName' => (string) ($notifiable->name ?: 'there'),
-                    'intro' => 'Please confirm your email address so password resets and account updates reach you reliably.',
+                    'intro' => 'Thanks for setting up your StudyPilot workspace. Confirm your email address below so password resets and account updates reach you reliably.',
                     'actionLabel' => 'Verify email address',
                     'actionUrl' => $spaUrl,
-                    'expiryNote' => 'This verification link expires in 60 minutes.',
+                    'accountEmail' => (string) $notifiable->getEmailForVerification(),
+                    'expiryNote' => '60 minutes',
+                    'securityNote' => 'Signed link unique to your account.',
                     'outro' => 'If you did not create a StudyPilot account, you can safely ignore this email.',
                 ]
             );

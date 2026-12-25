@@ -33,13 +33,17 @@ class ResetPasswordNotification extends Notification
                 ['mail.studypilot-action', 'mail.studypilot-action-text'],
                 [
                     'subjectLine' => 'Reset your StudyPilot password',
+                    'preheader' => "Use this link within {$expireMinutes} minutes to choose a new StudyPilot password.",
+                    'category' => 'Account security',
                     'heading' => 'Reset your password',
                     'recipientName' => (string) ($notifiable->name ?: 'there'),
-                    'intro' => 'We received a request to reset the password for your StudyPilot account. Click the button below to choose a new password.',
+                    'intro' => 'We received a request to reset the password for your StudyPilot workspace. Select the button below to set a new password.',
                     'actionLabel' => 'Reset password',
                     'actionUrl' => $url,
-                    'expiryNote' => "This link expires in {$expireMinutes} minutes and can only be used once.",
-                    'outro' => 'If you did not ask for this, you can safely ignore this email.',
+                    'accountEmail' => (string) $notifiable->getEmailForPasswordReset(),
+                    'expiryNote' => "{$expireMinutes} minutes (single use)",
+                    'securityNote' => 'Resetting signs out all other active devices.',
+                    'outro' => 'If you did not request a password reset, you can safely ignore this email — your password will stay unchanged.',
                 ]
             );
         $mail->actionUrl = $url;
