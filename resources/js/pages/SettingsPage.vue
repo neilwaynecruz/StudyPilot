@@ -483,7 +483,7 @@ onMounted(() => {
                     <div class="text-sm font-semibold text-fg truncate">{{ auth.user?.name || 'Student' }}</div>
                     <p class="text-xs text-fg-muted mt-0.5">Upload a photo and crop, rotate, or apply filters.</p>
                     <div class="flex flex-wrap items-center gap-2 mt-2.5">
-                        <button type="button" class="btn-secondary !py-1.5 !px-3 !text-xs" @click="avatarModalOpen = true">
+                        <button type="button" class="btn-secondary py-1.5! px-3! text-xs!" @click="avatarModalOpen = true">
                             <Camera class="w-3.5 h-3.5" aria-hidden="true" />
                             {{ auth.user?.avatar_url ? 'Edit photo' : 'Upload photo' }}
                         </button>
@@ -543,7 +543,7 @@ onMounted(() => {
                             <span class="rounded-md tone-warn px-2 py-1 font-medium">Email not verified</span>
                             <button
                                 type="button"
-                                class="btn-secondary !py-1.5 !px-2.5 !text-xs"
+                                class="btn-secondary py-1.5! px-2.5! text-xs!"
                                 :disabled="resendingVerify"
                                 @click="resendVerification"
                             >

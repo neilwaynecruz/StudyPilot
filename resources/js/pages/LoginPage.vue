@@ -106,7 +106,7 @@ async function loginDemo() {
         </header>
 
         <main class="flex-1 flex items-center justify-center p-5">
-            <div class="w-full max-w-[400px] space-y-5">
+            <div class="w-full max-w-100 space-y-5">
                 <div>
                     <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">
                         {{ challengeToken ? 'Two-factor check' : 'Sign in' }}
@@ -141,7 +141,7 @@ async function loginDemo() {
                                 type="text"
                                 :inputmode="useRecoveryCode ? 'text' : 'numeric'"
                                 :autocomplete="useRecoveryCode ? 'off' : 'one-time-code'"
-                                :maxlength="useRecoveryCode ? 12 : 6"
+                                :maxlength="useRecoveryCode ? 12 : 9"
                                 required
                                 autofocus
                                 :placeholder="useRecoveryCode ? 'ABCD-1234' : '123456'"
@@ -149,7 +149,7 @@ async function loginDemo() {
                             />
                         </div>
 
-                        <button type="submit" :disabled="loading" class="btn-primary w-full !py-2.5">
+                        <button type="submit" :disabled="loading" class="btn-primary w-full py-2.5!">
                             {{ loading ? 'Verifying...' : 'Verify and sign in' }}
                         </button>
 
@@ -201,7 +201,7 @@ async function loginDemo() {
                                         required
                                         autocomplete="current-password"
                                         placeholder="Enter password"
-                                        class="input-field !pr-10"
+                                        class="input-field pr-10!"
                                     />
                                     <button
                                         type="button"
@@ -214,7 +214,7 @@ async function loginDemo() {
                                     </button>
                                 </div>
                             </div>
-                            <button type="submit" :disabled="loading" class="btn-primary w-full !py-2.5">
+                            <button type="submit" :disabled="loading" class="btn-primary w-full py-2.5!">
                                 {{ loading ? 'Signing in...' : 'Sign in' }}
                             </button>
                         </form>

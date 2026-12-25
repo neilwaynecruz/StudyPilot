@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -109,23 +110,27 @@ class TwoFactorAuthService
             return false;
         }
 
-        $hashes = $user->two_factor_recovery_codes;
-        if (! is_array($hashes) || $hashes === []) {
-            return false;
-        }
+        return DB::transaction(function () use ($user, $normalized): bool {
+            $lockedUser = User::whereKey($user->id)->lockForUpdate()->first();
+            $hashes = $lockedUser?->two_factor_recovery_codes;
 
-        foreach ($hashes as $index => $hash) {
-            if (is_string($hash) && Hash::check($normalized, $hash)) {
-                unset($hashes[$index]);
-                $user->forceFill([
-                    'two_factor_recovery_codes' => array_values($hashes),
-                ])->save();
-
-                return true;
+            if (! $lockedUser || ! is_array($hashes) || $hashes === []) {
+                return false;
             }
-        }
 
-        return false;
+            foreach ($hashes as $index => $hash) {
+                if (is_string($hash) && Hash::check($normalized, $hash)) {
+                    unset($hashes[$index]);
+                    $lockedUser->forceFill([
+                        'two_factor_recovery_codes' => array_values($hashes),
+                    ])->save();
+
+                    return true;
+                }
+            }
+
+            return false;
+        });
     }
 
     public function createChallengeToken(User $user): string

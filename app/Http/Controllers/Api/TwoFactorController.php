@@ -24,6 +24,12 @@ class TwoFactorController extends Controller
             ], 422);
         }
 
+        if ($user->hasTwoFactorEnabled()) {
+            return response()->json([
+                'message' => 'Two-factor authentication is already enabled. Turn it off before setting up a new authenticator.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
         ]);
@@ -52,6 +58,12 @@ class TwoFactorController extends Controller
     public function confirm(Request $request): JsonResponse
     {
         $user = $request->user();
+
+        if ($user->hasTwoFactorEnabled()) {
+            return response()->json([
+                'message' => 'Two-factor authentication is already active.',
+            ], 422);
+        }
 
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:16'],

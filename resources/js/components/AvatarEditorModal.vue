@@ -99,6 +99,7 @@ function resetEdits() {
     contrast.value = 100;
     saturation.value = 100;
     warmth.value = 0;
+    nextTick(drawPreview);
 }
 
 function loadImageSrc(src, isObjectUrl = false) {
@@ -264,6 +265,9 @@ function exportAvatarDataUri() {
     if (uri.length > 275000) {
         uri = out.toDataURL('image/jpeg', 0.76);
     }
+    if (uri.length > 275000) {
+        uri = out.toDataURL('image/jpeg', 0.62);
+    }
     return uri;
 }
 
@@ -377,7 +381,7 @@ onBeforeUnmount(revokeObjectUrl);
                 <p class="text-[11px] text-fg-muted">Drag to reposition · Scroll or slide to zoom</p>
 
                 <!-- Zoom slider -->
-                <div class="w-full max-w-[248px] flex items-center gap-2">
+                <div class="w-full max-w-62 flex items-center gap-2">
                     <button
                         type="button"
                         class="p-1.5 rounded-lg border border-line bg-canvas text-fg-secondary hover:text-fg transition"
@@ -407,16 +411,16 @@ onBeforeUnmount(revokeObjectUrl);
 
                 <!-- Transform actions -->
                 <div class="flex flex-wrap items-center justify-center gap-1.5">
-                    <button type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" title="Rotate left" @click="rotateBy(-90)">
+                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Rotate left" @click="rotateBy(-90)">
                         <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" title="Rotate right" @click="rotateBy(90)">
+                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Rotate right" @click="rotateBy(90)">
                         <RotateCw class="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     <button
                         type="button"
-                        class="btn-secondary !px-2.5 !py-1.5 !text-xs"
-                        :class="{ '!border-accent !text-accent': flipH }"
+                        class="btn-secondary px-2.5! py-1.5! text-xs!"
+                        :class="{ 'border-accent! text-accent!': flipH }"
                         title="Flip horizontal"
                         @click="flipH = !flipH"
                     >
@@ -424,14 +428,14 @@ onBeforeUnmount(revokeObjectUrl);
                     </button>
                     <button
                         type="button"
-                        class="btn-secondary !px-2.5 !py-1.5 !text-xs"
-                        :class="{ '!border-accent !text-accent': flipV }"
+                        class="btn-secondary px-2.5! py-1.5! text-xs!"
+                        :class="{ 'border-accent! text-accent!': flipV }"
                         title="Flip vertical"
                         @click="flipV = !flipV"
                     >
                         <FlipVertical2 class="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" title="Reset edits" @click="resetEdits">
+                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Reset edits" @click="resetEdits">
                         <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
                         Reset
                     </button>

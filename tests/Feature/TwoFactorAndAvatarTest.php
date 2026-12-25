@@ -53,6 +53,13 @@ class TwoFactorAndAvatarTest extends TestCase
         $recoveryCodes = $confirm->json('recovery_codes');
         $this->assertCount(8, $recoveryCodes);
 
+        // Once active, setup/confirm cannot silently overwrite 2FA or regenerate codes without password
+        $this->postJson('/api/two-factor/setup', ['current_password' => 'password123'])
+            ->assertStatus(422);
+        $this->postJson('/api/two-factor/confirm', ['code' => $totp->generateCode($secret, time() + 60)])
+            ->assertStatus(422);
+        $this->assertTrue($user->fresh()->hasTwoFactorEnabled());
+
         // Secrets must never leak in /api/me or /api/account/export
         $this->getJson('/api/me')
             ->assertOk()

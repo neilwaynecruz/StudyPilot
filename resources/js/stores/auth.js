@@ -69,7 +69,11 @@ export const useAuthStore = defineStore('auth', {
 
         setUser(user) {
             this.user = user;
-            localStorage.setItem('studypilot_user', JSON.stringify(user));
+            try {
+                localStorage.setItem('studypilot_user', JSON.stringify(user));
+            } catch {
+                // Ignore storage quota errors in restricted browsing modes
+            }
         },
 
         async updateEngagement(preferences) {

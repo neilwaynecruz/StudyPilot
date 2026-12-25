@@ -241,10 +241,10 @@ function downloadRecoveryCodes() {
                             type="text"
                             inputmode="numeric"
                             autocomplete="one-time-code"
-                            maxlength="6"
+                            maxlength="9"
                             required
                             placeholder="123456"
-                            class="input-field max-w-[180px] font-mono tracking-[0.25em] text-center"
+                            class="input-field max-w-45 font-mono tracking-[0.25em] text-center"
                         />
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -270,16 +270,16 @@ function downloadRecoveryCodes() {
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" class="btn-secondary !text-xs" @click="copyRecoveryCodes">
+                    <button type="button" class="btn-secondary text-xs!" @click="copyRecoveryCodes">
                         <Check v-if="copiedCodes" class="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                         <Copy v-else class="w-3.5 h-3.5" aria-hidden="true" />
                         {{ copiedCodes ? 'Copied' : 'Copy all' }}
                     </button>
-                    <button type="button" class="btn-secondary !text-xs" @click="downloadRecoveryCodes">
+                    <button type="button" class="btn-secondary text-xs!" @click="downloadRecoveryCodes">
                         <Download class="w-3.5 h-3.5" aria-hidden="true" />
                         Download .txt
                     </button>
-                    <button type="button" class="btn-primary !text-xs ml-auto" @click="recoveryCodes = []; resetFlow()">
+                    <button type="button" class="btn-primary text-xs! ml-auto" @click="recoveryCodes = []; resetFlow()">
                         I saved these codes
                     </button>
                 </div>
@@ -292,7 +292,7 @@ function downloadRecoveryCodes() {
                     <span class="font-medium text-fg">{{ remainingCodes }}</span> backup recovery {{ remainingCodes === 1 ? 'code' : 'codes' }} remaining.
                 </p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" class="btn-secondary !text-xs" @click="step = 'regen'">
+                    <button type="button" class="btn-secondary text-xs!" @click="step = 'regen'">
                         <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
                         New recovery codes
                     </button>

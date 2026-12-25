@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
 
         <!-- Sidebar (always visible on lg+, clean overlay drawer on mobile) -->
         <aside
-            class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[248px] bg-sidebar backdrop-blur-md border-r border-line flex-col shrink-0 lg:flex"
+            class="fixed lg:sticky top-0 left-0 z-50 h-screen w-62 bg-sidebar backdrop-blur-md border-r border-line flex-col shrink-0 lg:flex"
             :class="app.sidebarOpen ? 'flex' : 'hidden lg:flex'"
         >
             <div class="h-14 px-4 flex items-center justify-between border-b border-line">
@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
                         >
                             <div
                                 v-if="notifOpen"
-                                class="absolute right-0 mt-2 w-[340px] max-w-[90vw] rounded-[12px] bg-surface border border-line overflow-hidden z-50"
+                                class="absolute right-0 mt-2 w-85 max-w-[90vw] rounded-[12px] bg-surface border border-line overflow-hidden z-50"
                                 style="box-shadow: var(--shadow-dialog)"
                             >
                                 <div class="px-4 py-3 border-b border-line flex items-center justify-between">
@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
                 </div>
             </header>
 
-            <main id="main-content" class="flex-1 w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7" :class="route.name === 'settings' ? '' : 'max-w-[1280px]'">
+            <main id="main-content" class="flex-1 w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7" :class="route.name === 'settings' ? '' : 'max-w-320'">
                 <router-view />
             </main>
         </div>
