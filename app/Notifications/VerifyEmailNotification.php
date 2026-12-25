@@ -41,12 +41,23 @@ class VerifyEmailNotification extends Notification
             'signature' => $query['signature'] ?? '',
         ]);
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject('Verify your StudyPilot email')
-            ->greeting("Hi {$notifiable->name},")
-            ->line('Please confirm your email address so password resets and account notices reach you reliably.')
-            ->action('Verify email address', $spaUrl)
-            ->line('This verification link expires in 60 minutes.')
-            ->line('If you did not create a StudyPilot account, you can safely ignore this email.');
+            ->view(
+                ['mail.studypilot-action', 'mail.studypilot-action-text'],
+                [
+                    'subjectLine' => 'Verify your StudyPilot email',
+                    'heading' => 'Verify your email address',
+                    'recipientName' => (string) ($notifiable->name ?: 'there'),
+                    'intro' => 'Please confirm your email address so password resets and account updates reach you reliably.',
+                    'actionLabel' => 'Verify email address',
+                    'actionUrl' => $spaUrl,
+                    'expiryNote' => 'This verification link expires in 60 minutes.',
+                    'outro' => 'If you did not create a StudyPilot account, you can safely ignore this email.',
+                ]
+            );
+        $mail->actionUrl = $spaUrl;
+
+        return $mail;
     }
 }

@@ -27,12 +27,23 @@ class ResetPasswordNotification extends Notification
         $url = "{$baseUrl}/reset-password?token={$this->token}&email={$email}";
         $expireMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject('Reset your StudyPilot password')
-            ->greeting("Hi {$notifiable->name},")
-            ->line('We received a request to reset the password for your StudyPilot account.')
-            ->action('Reset password', $url)
-            ->line("This link expires in {$expireMinutes} minutes.")
-            ->line('If you did not ask for this, you can safely ignore this email.');
+            ->view(
+                ['mail.studypilot-action', 'mail.studypilot-action-text'],
+                [
+                    'subjectLine' => 'Reset your StudyPilot password',
+                    'heading' => 'Reset your password',
+                    'recipientName' => (string) ($notifiable->name ?: 'there'),
+                    'intro' => 'We received a request to reset the password for your StudyPilot account. Click the button below to choose a new password.',
+                    'actionLabel' => 'Reset password',
+                    'actionUrl' => $url,
+                    'expiryNote' => "This link expires in {$expireMinutes} minutes and can only be used once.",
+                    'outro' => 'If you did not ask for this, you can safely ignore this email.',
+                ]
+            );
+        $mail->actionUrl = $url;
+
+        return $mail;
     }
 }
