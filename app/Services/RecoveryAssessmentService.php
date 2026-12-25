@@ -51,7 +51,7 @@ final class RecoveryAssessmentService
         $detection = $precomputed['detection'] ?? $this->detectionService->detectForUser($user, $days, $now);
         $forecast = $precomputed['forecast'] ?? $this->forecastService->forecastForPeriod($user, $start, $days, $now, null, $allActiveTasks);
         $academicRisk = $precomputed['academic_risk'] ?? $this->academicRiskService->evaluateForUser($user);
-        $reviewQueue = $precomputed['review_queue'] ?? $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $reviewQueue = $precomputed['review_queue'] ?? $this->reviewQueueService->build($user, now: $now, includeCards: false);
 
         // Compute non-double-counted remaining workload across active tasks due within horizon (or overdue)
         $activeTasks = $allActiveTasks

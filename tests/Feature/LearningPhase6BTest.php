@@ -140,6 +140,75 @@ class LearningPhase6BTest extends TestCase
         $this->assertNull($analytics['recall_success_rate']);
     }
 
+    public function test_finishing_reviews_twice_records_only_one_study_session_and_uses_saved_ratings(): void
+    {
+        $user = User::factory()->create();
+        $subject = $this->makeSubject($user);
+        $deck = $user->flashcardDecks()->create(['subject_id' => $subject->id, 'name' => 'Study deck']);
+        $start = CarbonImmutable::now();
+        $block = $user->studyBlocks()->create([
+            'subject_id' => $subject->id,
+            'scheduled_start' => $start,
+            'scheduled_end' => $start->addMinutes(15),
+            'planned_minutes' => 15,
+            'block_type' => 'review',
+            'status' => 'scheduled',
+        ]);
+        Sanctum::actingAs($user);
+        $input = ['mode' => 'free', 'deck_id' => $deck->id, 'study_block_id' => $block->id];
+
+        $empty = $this->postJson('/api/reviews/sessions', $input)->assertCreated()->json('session.id');
+        $this->postJson("/api/reviews/sessions/{$empty}/complete", ['duration_seconds' => 120])
+            ->assertOk()->assertJsonPath('data.study_session_id', null);
+        $this->assertSame('scheduled', $block->refresh()->status);
+
+        $card = $user->flashcards()->create(['deck_id' => $deck->id, 'front' => 'Question', 'back' => 'Answer']);
+        $session = $this->postJson('/api/reviews/sessions', $input)->assertCreated()->json('session.id');
+        $rating = ['flashcard_id' => $card->id, 'rating' => 'good', 'idempotency_key' => 'practice-rating'];
+        $this->postJson("/api/reviews/sessions/{$session}/submit", $rating)->assertOk();
+
+        $completed = $this->postJson("/api/reviews/sessions/{$session}/complete", ['duration_seconds' => 120])
+            ->assertOk()->assertJsonPath('data.cards_reviewed', 1)
+            ->assertJsonPath('data.rating_breakdown', ['again' => 0, 'hard' => 0, 'good' => 1, 'easy' => 0]);
+        $studySessionId = $completed->json('data.study_session_id');
+        $this->assertNotNull($studySessionId);
+        $this->postJson("/api/reviews/sessions/{$session}/complete", ['duration_seconds' => 240])
+            ->assertOk()->assertJsonPath('data.study_session_id', $studySessionId)
+            ->assertJsonPath('data.duration_seconds', 120);
+        $this->postJson("/api/reviews/sessions/{$session}/submit", $rating)->assertUnprocessable();
+        $this->assertSame('completed', $block->refresh()->status);
+        $this->assertSame(1, $user->studySessions()->count());
+        $this->assertSame(2, (int) $user->studySessions()->findOrFail($studySessionId)->duration_minutes);
+    }
+
+    public function test_review_queue_prioritizes_due_cards_and_reports_the_same_count_in_weekly_review(): void
+    {
+        $user = User::factory()->create();
+        $subject = $this->makeSubject($user);
+        $deck = $user->flashcardDecks()->create(['subject_id' => $subject->id, 'name' => 'Study deck']);
+        $now = CarbonImmutable::now();
+        $cards = [];
+        foreach ([
+            'new' => ['new', null],
+            'later' => ['review', $now->addDays(2)],
+            'overdue' => ['review', $now->subDay()],
+            'learning' => ['learning', $now->subHours(2)],
+            'relearning' => ['relearning', $now->subHour()],
+            'oldest' => ['review', $now->subDays(3)],
+        ] as $name => [$state, $dueAt]) {
+            $cards[$name] = $user->flashcards()->create([
+                'deck_id' => $deck->id, 'front' => $name, 'back' => 'Answer', 'state' => $state, 'due_at' => $dueAt,
+            ])->id;
+        }
+        Sanctum::actingAs($user);
+        $queue = $this->getJson('/api/reviews/queue')->assertOk()->assertJsonPath('counts.included_today', 5);
+        $this->assertSame(
+            [$cards['relearning'], $cards['learning'], $cards['oldest'], $cards['overdue'], $cards['new']],
+            array_column($queue->json('cards'), 'id'),
+        );
+        $this->getJson('/api/weekly-review')->assertOk()->assertJsonPath('outlook.current_due_flashcards', 5);
+    }
+
     public function test_exam_prep_indicators_and_planner_review_block_integration(): void
     {
         $user = User::factory()->create();

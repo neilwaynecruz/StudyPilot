@@ -25,6 +25,8 @@ final class DashboardService
     /**
      * Compose the full Dashboard command center payload.
      *
+     * @suppress PHP6613
+     *
      * @return array<string, mixed>
      */
     public function buildForUser(User $user): array
@@ -39,7 +41,7 @@ final class DashboardService
             $subject->tasks->each->setRelation('subject', $subject);
             $subject->reviewers->each->setRelation('subject', $subject);
         }
-        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $reviewQueue = $this->reviewQueueService->build($user, now: $now, includeCards: false);
         $detectedMissed = ($this->missedDetectionService ?? app(MissedBlockDetectionService::class))
             ->detectForUser($user, 7, $now, $subjects);
         $rawBlocks = $detectedMissed['raw_blocks'] ?? collect();

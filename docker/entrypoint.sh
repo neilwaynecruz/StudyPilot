@@ -14,18 +14,9 @@ chown -R www-data:www-data storage bootstrap/cache
 # Cache runtime configuration from Render environment variables (routes & views are pre-cached in image)
 php artisan config:cache --no-interaction
 
-# Run pending database migrations with brief retries for serverless DB cold starts (set RUN_MIGRATIONS=false once migrated for faster boots)
+# Use a single release migration job and RUN_MIGRATIONS=false on web replicas when available.
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
-    attempt=1
-    until php artisan migrate --force --no-interaction; do
-        if [ "$attempt" -ge 3 ]; then
-            echo "Database migration failed after 3 attempts." >&2
-            exit 1
-        fi
-        echo "Migration attempt ${attempt} failed; retrying in 3s..."
-        attempt=$((attempt + 1))
-        sleep 3
-    done
+    php artisan migrate --force --no-interaction
 fi
 
 exec "$@"

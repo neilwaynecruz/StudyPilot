@@ -143,12 +143,17 @@ final class SpacedRepetitionService
         $now ??= CarbonImmutable::now();
 
         return DB::transaction(function () use ($user, $session, $flashcardId, $rating, $idempotencyKey, $expectedVersion, $now): array {
+            $session = $user->flashcardReviewSessions()->lockForUpdate()->findOrFail($session->id);
+            abort_unless($session->status === 'active', 422, 'This review session is no longer active.');
+
             $existing = FlashcardReview::query()
                 ->where('user_id', $user->id)
                 ->where('idempotency_key', $idempotencyKey)
                 ->first();
 
             if ($existing) {
+                abort_if($existing->review_session_id !== $session->id || $existing->flashcard_id !== $flashcardId, 409, 'This rating belongs to another review. Reload the session and try again.');
+
                 $card = Flashcard::query()->where('user_id', $user->id)->findOrFail($existing->flashcard_id);
 
                 return [
@@ -161,7 +166,7 @@ final class SpacedRepetitionService
 
             /** @var Flashcard $card */
             $card = Flashcard::query()
-                ->with('deck.subject')
+                ->with('deck:id,subject_id,archived_at', 'deck.subject:id,archived_at')
                 ->where('user_id', $user->id)
                 ->whereKey($flashcardId)
                 ->lockForUpdate()
@@ -240,7 +245,7 @@ final class SpacedRepetitionService
                 'duplicate' => false,
                 'summary' => $summary,
             ];
-        });
+        }, attempts: 3);
     }
 
     private function intraday(

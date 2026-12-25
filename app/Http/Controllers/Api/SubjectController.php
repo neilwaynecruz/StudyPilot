@@ -93,7 +93,7 @@ class SubjectController extends Controller
         SubjectTopicService $topicService,
         TopicMasteryService $masteryService,
     ): JsonResponse {
-        abort_if($subject->user_id !== $request->user()->id, 404);
+        abort_if($subject->getAttribute('user_id') !== $request->user()->id, 404);
 
         $subject->load([
             'tasks' => fn ($q) => $q->with('subtasks')->orderBy('due_date'),
@@ -146,7 +146,7 @@ class SubjectController extends Controller
         ])->values();
 
         $topicsOverview = $topicService->forSubject($request->user(), $subject, false);
-        $masteryMap = $masteryService->evaluateAllForUser($request->user(), $subject->id, false);
+        $masteryMap = $masteryService->evaluateAllForUser($request->user(), $subject->getKey(), false);
         $attachMastery = function (array $nodes) use (&$attachMastery, $masteryMap): array {
             return array_map(function (array $node) use (&$attachMastery, $masteryMap): array {
                 $node['mastery'] = $masteryMap[$node['id']] ?? null;
@@ -170,7 +170,7 @@ class SubjectController extends Controller
 
     public function update(Request $request, Subject $subject, SubjectHealthService $healthService): JsonResponse
     {
-        abort_if($subject->user_id !== $request->user()->id, 404);
+        abort_if($subject->getAttribute('user_id') !== $request->user()->id, 404);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -194,7 +194,7 @@ class SubjectController extends Controller
 
     public function archive(Request $request, Subject $subject, SubjectHealthService $healthService): JsonResponse
     {
-        abort_if($subject->user_id !== $request->user()->id, 404);
+        abort_if($subject->getAttribute('user_id') !== $request->user()->id, 404);
 
         $cancelledBlocks = DB::transaction(function () use ($subject): int {
             $subject->update(['archived_at' => now()]);
@@ -209,7 +209,7 @@ class SubjectController extends Controller
         $subject->load(['tasks', 'reviewers', 'studySessions']);
 
         return response()->json([
-            'message' => "Archived {$subject->name}. Historical tasks, reviewers, and sessions are preserved.",
+            'message' => "Archived {$subject->getAttribute('name')}. Historical tasks, reviewers, and sessions are preserved.",
             'cancelled_future_blocks' => $cancelledBlocks,
             'data' => $this->formatSubject($subject, $healthService),
         ]);
@@ -217,19 +217,19 @@ class SubjectController extends Controller
 
     public function restore(Request $request, Subject $subject, SubjectHealthService $healthService): JsonResponse
     {
-        abort_if($subject->user_id !== $request->user()->id, 404);
+        abort_if($subject->getAttribute('user_id') !== $request->user()->id, 404);
         $subject->update(['archived_at' => null]);
         $subject->load(['tasks', 'reviewers', 'studySessions']);
 
         return response()->json([
-            'message' => "Restored {$subject->name} to your active subjects.",
+            'message' => "Restored {$subject->getAttribute('name')} to your active subjects.",
             'data' => $this->formatSubject($subject, $healthService),
         ]);
     }
 
     public function destroy(Request $request, Subject $subject): JsonResponse
     {
-        abort_if($subject->user_id !== $request->user()->id, 404);
+        abort_if($subject->getAttribute('user_id') !== $request->user()->id, 404);
 
         $subject->delete();
 
@@ -242,20 +242,15 @@ class SubjectController extends Controller
     private function formatSubject(Subject $subject, SubjectHealthService $healthService): array
     {
         return [
-            'id' => $subject->id,
-            'name' => $subject->name,
-            'code' => $subject->code,
-            'instructor' => $subject->instructor,
-            'schedule' => $subject->schedule,
-            'difficulty_level' => $subject->difficulty_level,
-            'color' => $subject->color,
-            'semester' => $subject->semester,
-            'description' => $subject->description,
-            'archived_at' => $subject->archived_at?->toIso8601String(),
+            ...$subject->only([
+                'id', 'name', 'code', 'instructor', 'schedule',
+                'difficulty_level', 'color', 'semester', 'description',
+            ]),
+            'archived_at' => $subject->getAttribute('archived_at')?->toIso8601String(),
             'is_archived' => $subject->isArchived(),
             'future_blocks_count' => $subject->studyBlocks()->where('status', 'scheduled')->where('scheduled_start', '>=', now())->count(),
             'health' => $healthService->evaluate($subject),
-            'created_at' => $subject->created_at?->toIso8601String(),
+            'created_at' => $subject->getAttribute('created_at')?->toIso8601String(),
         ];
     }
 }

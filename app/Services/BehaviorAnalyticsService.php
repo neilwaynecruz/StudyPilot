@@ -20,9 +20,11 @@ final class BehaviorAnalyticsService
     ) {}
 
     /**
+     * @suppress PHP6613
+     *
      * @return array<string, mixed>
      */
-    public function buildForUser(User $user, int $days = 30, ?CarbonImmutable $now = null): array
+    public function buildForUser(User $user, int $days = 30, ?CarbonImmutable $now = null, bool $includeLearning = true): array
     {
         $now ??= CarbonImmutable::now();
         $days = in_array($days, [14, 30, 90], true) ? $days : 30;
@@ -32,9 +34,8 @@ final class BehaviorAnalyticsService
 
         // Study sessions in reporting period
         $sessions = $user->studySessions()
-            ->with('subject:id,name,code,color,archived_at')
             ->whereBetween('session_date', [$start->toDateString(), $today->toDateString()])
-            ->get();
+            ->get(['subject_id', 'study_block_id', 'session_date', 'duration_minutes']);
 
         $activeDates = $sessions->pluck('session_date')
             ->filter()
@@ -61,22 +62,26 @@ final class BehaviorAnalyticsService
             : $user->studySessions()
                 ->whereBetween('session_date', [$today->subDays(27)->toDateString(), $today->toDateString()])
                 ->get(['session_date', 'duration_minutes']);
+        $minutesByDay = $heatmapSessions->groupBy(fn ($s) => $s->session_date?->toDateString())
+            ->map->sum('duration_minutes');
         $heatmap = [];
         for ($d = 27; $d >= 0; $d--) {
             $day = $today->subDays($d);
             $dayStr = $day->toDateString();
-            $mins = (int) $heatmapSessions->filter(fn ($s) => $s->session_date && $s->session_date->toDateString() === $dayStr)->sum('duration_minutes');
             $heatmap[] = [
                 'date' => $dayStr,
                 'label' => $day->format('M j'),
-                'minutes' => $mins,
+                'minutes' => (int) $minutesByDay->get($dayStr, 0),
             ];
         }
 
         // Subject engagement
-        $subjects = $user->subjects()->with(['tasks' => fn ($q) => $q->where('status', '!=', 'Completed')])->get();
-        $engagement = $subjects->map(function ($s) use ($sessions, $today): array {
-            $subSessions = $sessions->where('subject_id', $s->id);
+        $subjects = $user->subjects()
+            ->withCount(['tasks as active_tasks_count' => fn ($q) => $q->where('status', '!=', 'Completed')])
+            ->get();
+        $sessionsBySubject = $sessions->groupBy('subject_id');
+        $engagement = $subjects->map(function ($s) use ($sessionsBySubject, $today): array {
+            $subSessions = $sessionsBySubject->get($s->id, collect());
             $lastDate = $subSessions->pluck('session_date')->filter()->max();
             $daysSince = $lastDate ? (int) CarbonImmutable::parse($lastDate->toDateString())->diffInDays($today, false) : null;
 
@@ -89,7 +94,7 @@ final class BehaviorAnalyticsService
                 'minutes' => (int) $subSessions->sum('duration_minutes'),
                 'sessions_count' => $subSessions->count(),
                 'days_since_last_study' => $daysSince,
-                'active_tasks_count' => $s->tasks->count(),
+                'active_tasks_count' => $s->active_tasks_count,
             ];
         })->sortByDesc('minutes')->values()->all();
 
@@ -98,7 +103,7 @@ final class BehaviorAnalyticsService
             ->where('status', 'Completed')
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$start->startOfDay(), $now])
-            ->get();
+            ->get(['completed_at', 'due_date']);
 
         $withDeadline = $completedInPeriod->filter(fn ($t) => $t->due_date !== null);
         $onTime = 0;
@@ -124,18 +129,17 @@ final class BehaviorAnalyticsService
         // Planned vs Actual (strictly cohort of elapsed non-cancelled blocks + linked study sessions — zero double-counting)
         $elapsedBlocks = $user->studyBlocks()
             ->whereBetween('scheduled_start', [$start->startOfDay(), $now])
-            ->get();
+            ->get(['id', 'status', 'planned_minutes']);
         $eligibleBlocks = $elapsedBlocks->whereIn('status', ['scheduled', 'completed', 'missed']);
         $completedBlocks = $elapsedBlocks->where('status', 'completed');
         $missedBlocks = $elapsedBlocks->where('status', 'missed');
         $cancelledBlocks = $elapsedBlocks->where('status', 'cancelled');
 
         $eligibleBlockIds = $eligibleBlocks->pluck('id')->all();
-        $linkedSessions = $eligibleBlockIds !== []
-            ? $user->studySessions()->whereIn('study_block_id', $eligibleBlockIds)->get()
-            : collect();
         $unlinkedMinutes = (int) $sessions->whereNull('study_block_id')->sum('duration_minutes');
-        $actualLinkedMinutes = (int) $linkedSessions->sum('duration_minutes');
+        $actualLinkedMinutes = $eligibleBlockIds !== []
+            ? (int) $user->studySessions()->whereIntegerInRaw('study_block_id', $eligibleBlockIds)->sum('duration_minutes')
+            : 0;
         $eligiblePlannedMinutes = (int) $eligibleBlocks->sum('planned_minutes');
 
         $plannedVsActualRatio = $eligiblePlannedMinutes > 0
@@ -205,7 +209,7 @@ final class BehaviorAnalyticsService
             'subject_engagement' => $engagement,
             'effort_estimation' => $effortInsights,
             'patterns' => $patterns,
-            'learning' => $this->learningAnalyticsService->buildForUser($user, $now),
+            ...($includeLearning ? ['learning' => $this->learningAnalyticsService->buildForUser($user, $now)] : []),
         ];
     }
 
@@ -217,6 +221,7 @@ final class BehaviorAnalyticsService
     private function computeEffortInsights(User $user): array
     {
         $completed = $user->tasks()
+            ->select('task_type', 'estimated_hours')
             ->withSum('studySessions as linked_minutes', 'duration_minutes')
             ->where('status', 'Completed')
             ->whereNotNull('estimated_hours')

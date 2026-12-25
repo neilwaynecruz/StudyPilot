@@ -119,13 +119,14 @@ final class NotificationService
         }
 
         // 4b. Grouped flashcard review reminder (auto-resolved when zero due)
-        $queue = $reviewQueue ?? $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
-        $dueReviewTotal = (int) ($queue['counts']['overdue'] + $queue['counts']['due_learning'] + $queue['counts']['due_review']);
+        $queue = $reviewQueue ?? ($studyReminders ? $this->reviewQueueService->build($user, includeCards: false) : null);
+        $counts = $queue['counts'] ?? ['overdue' => 0, 'due_learning' => 0, 'due_review' => 0];
+        $dueReviewTotal = $counts['overdue'] + $counts['due_learning'] + $counts['due_review'];
         if ($studyReminders && $dueReviewTotal > 0) {
             $pendingInserts["flashcards-due-{$todayStr}"] = [
                 'title' => $dueReviewTotal === 1 ? '1 flashcard due for review' : "{$dueReviewTotal} flashcards due for review",
-                'message' => $queue['counts']['overdue'] > 0
-                    ? "{$queue['counts']['overdue']} overdue review(s) waiting in your active recall queue."
+                'message' => $counts['overdue'] > 0
+                    ? "{$counts['overdue']} overdue review(s) waiting in your active recall queue."
                     : 'Keep intervals fresh with a quick active recall session today.',
                 'type' => 'study_suggestion',
                 'action_url' => '/flashcards/practice',

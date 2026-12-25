@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, Lightbulb, RotateCcw, RotateCw, Clock, Flame, Sparkles } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
@@ -24,7 +24,7 @@ const loading = ref(true);
 const submitting = ref(false);
 const finishing = ref(false);
 const session = ref(null);
-const queue = ref([]);
+const queue = shallowRef([]);
 const currentIndex = ref(0);
 const showHint = ref(false);
 const revealed = ref(false);
@@ -34,10 +34,10 @@ const errorMessage = ref('');
 const completedSummary = ref(null);
 const startedAtMs = ref(Date.now());
 const elapsedSeconds = ref(0);
-const ratingsCount = ref({ again: 0, hard: 0, good: 0, easy: 0 });
 const ratingHistory = ref([]); // ordered rating string per completed card
 const recallStreak = ref(0);
 const pendingIdemKey = ref('');
+const pendingRating = ref(null);
 
 // Card exit & touch-swipe animation state
 const exitingRating = ref(null); // null | again | hard | good | easy
@@ -48,9 +48,6 @@ let pointerAxis = null;
 let suppressNextClick = false;
 let feedbackTimer = null;
 let tickHandle = null;
-// Serialized FIFO chain so optimistic UI advances immediately while writes stay strictly ordered
-let submitChain = Promise.resolve();
-let inFlightSubmits = 0;
 
 const currentCard = computed(() => queue.value[currentIndex.value] || null);
 const remainingCount = computed(() => Math.max(0, queue.value.length - currentIndex.value));
@@ -144,10 +141,10 @@ function persistRecovery() {
         studyBlockId,
         topicId,
         pendingIdemKey: pendingIdemKey.value,
+        pendingRating: pendingRating.value,
         queue: queue.value,
         currentIndex: currentIndex.value,
         startedAtMs: startedAtMs.value,
-        ratingsCount: ratingsCount.value,
         ratingHistory: ratingHistory.value,
         recallStreak: recallStreak.value,
     }));
@@ -167,21 +164,28 @@ async function initSession() {
                     && (saved.studyBlockId ?? null) === (studyBlockId ?? null)
                     && (saved.topicId ?? null) === (topicId ?? null);
                 const data = matches ? (await api.get('/reviews/sessions/' + saved.session_id)).data : null;
+                if (data?.data?.status === 'completed') {
+                    completedSummary.value = data.data;
+                    localStorage.removeItem(storageKey.value);
+                    return;
+                }
                 if (data?.data?.status === 'active' && Array.isArray(saved.queue) && saved.currentIndex <= saved.queue.length) {
                     session.value = data.data;
                     mode.value = data.data.mode;
                     queue.value = saved.queue;
                     currentIndex.value = saved.currentIndex;
                     startedAtMs.value = saved.startedAtMs || Date.now();
-                    ratingsCount.value = saved.ratingsCount || { again: 0, hard: 0, good: 0, easy: 0 };
                     ratingHistory.value = Array.isArray(saved.ratingHistory) ? saved.ratingHistory : [];
                     recallStreak.value = Number(saved.recallStreak) || 0;
                     pendingIdemKey.value = saved.pendingIdemKey || generateIdemKey();
+                    pendingRating.value = saved.pendingRating ?? null;
+                    revealed.value = Boolean(pendingRating.value);
                     if (currentIndex.value === queue.value.length) await finishSession(queue.value.length === 0);
                     loading.value = false;
                     return;
                 }
-            } catch {
+            } catch (error) {
+                if (!(error instanceof SyntaxError) && error.response?.status !== 404) throw error;
                 localStorage.removeItem(storageKey.value);
             }
         }
@@ -200,6 +204,7 @@ async function initSession() {
         recallStreak.value = 0;
         startedAtMs.value = Date.now();
         pendingIdemKey.value = generateIdemKey();
+        pendingRating.value = null;
         persistRecovery();
 
         if (queue.value.length === 0) {
@@ -213,7 +218,7 @@ async function initSession() {
 }
 
 function toggleFlip() {
-    if (suppressNextClick || exitingRating.value || finishing.value) {
+    if (suppressNextClick || submitting.value || finishing.value) {
         suppressNextClick = false;
         return;
     }
@@ -225,91 +230,65 @@ function isReducedMotion() {
         || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-function instantRatingSummary(rating) {
-    if (mode.value !== 'scheduled') {
-        return 'Recorded as practice — scheduled review date unchanged.';
-    }
-    return {
-        again: 'Marked Again — scheduled soon.',
-        hard: 'Marked Hard — saving interval…',
-        good: 'Marked Good — saving interval…',
-        easy: 'Marked Easy — saving interval…',
-    }[rating] || 'Rating recorded.';
-}
-
 async function submitRating(rating) {
-    if (!revealed.value || !currentCard.value || !session.value || exitingRating.value || finishing.value) return;
+    if (!revealed.value || !currentCard.value || !session.value || submitting.value || finishing.value) return;
+    if (pendingRating.value && pendingRating.value !== rating) return;
 
     errorMessage.value = '';
     const card = currentCard.value;
-    const sessionId = session.value.id;
-    const idemKey = pendingIdemKey.value || generateIdemKey();
     const cardIndex = currentIndex.value;
-    const isLastCard = cardIndex + 1 >= queue.value.length;
-
-    // 1. Optimistic immediate state update + instant feedback (0ms perceived latency)
-    ratingsCount.value[rating] = (ratingsCount.value[rating] || 0) + 1;
-    ratingHistory.value[cardIndex] = rating;
-    recallStreak.value = ['good', 'easy'].includes(rating) ? recallStreak.value + 1 : 0;
-    showEphemeralFeedback(instantRatingSummary(rating), rating);
-
-    // 2. Enqueue the actual API submission in a strict FIFO background queue
-    inFlightSubmits += 1;
-    submitting.value = true;
-    const payload = {
-        flashcard_id: card.id,
-        rating,
-        idempotency_key: idemKey,
-        expected_version: card.version,
-    };
-
-    submitChain = submitChain
-        .then(async () => {
-            const { data } = await api.post(`/reviews/sessions/${sessionId}/submit`, payload);
-            if (data.summary) {
-                showEphemeralFeedback(data.summary, data.review?.rating ?? rating);
-            }
-            app.invalidateCache('flashcards');
-        })
-        .catch((e) => {
-            const status = e.response?.status;
-            if (status === 409) {
-                errorMessage.value = 'This card changed in another tab. Return to your flashcards and open a fresh review.';
-                localStorage.removeItem(storageKey.value);
-            } else {
-                errorMessage.value = extractErrorMessage(e, 'Could not save review rating. Try again.');
-            }
-        })
-        .finally(() => {
-            inFlightSubmits = Math.max(0, inFlightSubmits - 1);
-            submitting.value = inFlightSubmits > 0;
-        });
-
-    // 3. Play snappy directional exit immediately without waiting for network round-trip
-    if (!isReducedMotion()) {
-        exitingRating.value = rating;
-        await new Promise((resolve) => window.setTimeout(resolve, 210));
-        exitingRating.value = null;
-    }
-
-    revealed.value = false;
-    showHint.value = false;
-    currentIndex.value = cardIndex + 1;
-    pendingIdemKey.value = generateIdemKey();
+    pendingRating.value = rating;
+    pendingIdemKey.value ||= generateIdemKey();
     persistRecovery();
+    submitting.value = true;
 
-    if (isLastCard) {
-        await finishSession(false);
+    try {
+        const response = api.post(`/reviews/sessions/${session.value.id}/submit`, {
+            flashcard_id: card.id,
+            rating,
+            idempotency_key: pendingIdemKey.value,
+            expected_version: card.version,
+        });
+        if (!isReducedMotion()) {
+            exitingRating.value = rating;
+            const animation = new Promise((resolve) => window.setTimeout(resolve, 210));
+            await Promise.allSettled([response, animation]);
+        }
+        const { data } = await response;
+        const confirmedRating = data.review?.rating ?? rating;
+        ratingHistory.value[cardIndex] = confirmedRating;
+        recallStreak.value = ['good', 'easy'].includes(confirmedRating) ? recallStreak.value + 1 : 0;
+        showEphemeralFeedback(data.summary, confirmedRating);
+        app.invalidateCache('flashcards');
+        revealed.value = false;
+        showHint.value = false;
+        currentIndex.value = cardIndex + 1;
+        pendingIdemKey.value = generateIdemKey();
+        pendingRating.value = null;
+        persistRecovery();
+    } catch (e) {
+        errorMessage.value = e.response?.status === 409
+            ? 'This card changed in another tab. Return to your flashcards and start a fresh review.'
+            : extractErrorMessage(e, 'We couldn’t confirm your rating. Tap the same rating to retry.');
+        if (e.response?.status === 409) {
+            pendingRating.value = null;
+            localStorage.removeItem(storageKey.value);
+        }
+        return;
+    } finally {
+        exitingRating.value = null;
+        submitting.value = false;
     }
+
+    if (!currentCard.value) await finishSession(false);
 }
 
 async function finishSession(skipLog = false) {
-    if (!session.value || finishing.value) return;
+    if (!session.value || finishing.value || submitting.value || pendingRating.value) return;
     finishing.value = true;
+    errorMessage.value = '';
     try {
-        // Guarantee every optimistic background rating finishes before completing the session
-        await submitChain;
-        const duration = Math.max(0, Math.round((Date.now() - startedAtMs.value) / 1000));
+        const duration = Math.min(28800, Math.max(0, Math.round((Date.now() - startedAtMs.value) / 1000)));
         const { data } = await api.post(`/reviews/sessions/${session.value.id}/complete`, {
             duration_seconds: duration,
             study_block_id: studyBlockId,
@@ -329,7 +308,7 @@ async function finishSession(skipLog = false) {
 
 // Optional horizontal swipe after reveal (left = Again, right = Good), preserving vertical scroll
 function onCardPointerDown(e) {
-    if (!revealed.value || exitingRating.value || finishing.value || isReducedMotion()) return;
+    if (!revealed.value || submitting.value || finishing.value || isReducedMotion()) return;
     if (e.target?.closest?.('button, a')) return;
     pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     pointerAxis = null;
@@ -377,7 +356,7 @@ function onCardPointerUp(e) {
 function handleKeydown(e) {
     const tag = e.target?.tagName;
     if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag) || e.target?.isContentEditable) return;
-    if (!currentCard.value || completedSummary.value || loading.value || exitingRating.value) return;
+    if (!currentCard.value || completedSummary.value || loading.value || submitting.value || finishing.value) return;
 
     if (e.code === 'Space') {
         e.preventDefault();
@@ -420,7 +399,7 @@ function formatTimer(sec) {
             </router-link>
             <div class="flex items-center gap-2.5 text-xs font-mono text-fg-muted">
                 <span class="rounded-full bg-subtle px-2.5 py-0.5 text-[11px] capitalize text-fg-secondary">{{ mode }}</span>
-                <span class="inline-flex items-center gap-1"><Clock class="w-3.5 h-3.5" aria-hidden="true" /> {{ formatTimer(elapsedSeconds) }}</span>
+                <span class="inline-flex items-center gap-1"><Clock class="w-3.5 h-3.5" aria-hidden="true" /> {{ formatTimer(completedSummary?.duration_seconds ?? elapsedSeconds) }}</span>
                 <span v-if="!completedSummary" class="font-semibold text-fg">{{ remainingCount }} left</span>
             </div>
         </div>
@@ -512,14 +491,24 @@ function formatTimer(sec) {
         </section>
 
         <!-- Active Recall 3D Card Stage -->
-        <template v-else-if="currentCard">
+        <div v-else-if="!currentCard" class="panel p-5">
+            <p v-if="finishing" role="status">Saving your review…</p>
+            <template v-else-if="errorMessage">
+                <p role="alert">{{ errorMessage }}</p>
+                <button type="button" class="btn-secondary mt-3" @click="session ? finishSession(queue.length === 0) : initSession()">Try again</button>
+            </template>
+        </div>
+
+        <template v-else>
             <div v-if="mode !== 'scheduled'" class="rounded-xl tone-info px-4 py-2 text-xs">
                 {{ mode === 'exam' ? 'Exam review' : 'Free practice' }} mode — ratings are logged for reference without changing scheduled intervals.
             </div>
 
             <div v-if="errorMessage" class="rounded-xl tone-danger px-4 py-2.5 text-xs flex items-center justify-between gap-2" role="alert">
                 <span>{{ errorMessage }}</span>
-                <button type="button" class="underline font-semibold shrink-0" @click="initSession">Reload</button>
+                <button type="button" class="underline font-semibold shrink-0" @click="pendingRating ? submitRating(pendingRating) : initSession()">
+                    {{ pendingRating ? 'Retry rating' : 'Reload' }}
+                </button>
             </div>
 
             <!-- Segmented progress rail + recall streak + non-shifting feedback slot -->
@@ -544,12 +533,12 @@ function formatTimer(sec) {
                             leave-to-class="opacity-0"
                         >
                             <span
-                                v-if="feedback"
+                                v-if="feedback || submitting"
                                 role="status"
                                 class="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
                                 :class="`tone-${feedbackTone}`"
                             >
-                                {{ feedback }}
+                                {{ submitting ? 'Saving your rating…' : feedback }}
                             </span>
                         </Transition>
                     </div>
@@ -710,7 +699,7 @@ function formatTimer(sec) {
                 <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <button
                         type="button"
-                        :disabled="Boolean(exitingRating) || finishing"
+                        :disabled="submitting || finishing || (pendingRating !== null && pendingRating !== 'again')"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-danger hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('again')"
                     >
@@ -719,7 +708,7 @@ function formatTimer(sec) {
                     </button>
                     <button
                         type="button"
-                        :disabled="Boolean(exitingRating) || finishing"
+                        :disabled="submitting || finishing || (pendingRating !== null && pendingRating !== 'hard')"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-warn hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('hard')"
                     >
@@ -728,7 +717,7 @@ function formatTimer(sec) {
                     </button>
                     <button
                         type="button"
-                        :disabled="Boolean(exitingRating) || finishing"
+                        :disabled="submitting || finishing || (pendingRating !== null && pendingRating !== 'good')"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-safe hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('good')"
                     >
@@ -737,7 +726,7 @@ function formatTimer(sec) {
                     </button>
                     <button
                         type="button"
-                        :disabled="Boolean(exitingRating) || finishing"
+                        :disabled="submitting || finishing || (pendingRating !== null && pendingRating !== 'easy')"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-info hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('easy')"
                     >
@@ -750,7 +739,7 @@ function formatTimer(sec) {
             <div class="flex items-center justify-between text-xs text-fg-muted pt-1">
                 <span class="sm:hidden">Swipe left for Again · right for Good</span>
                 <span class="hidden sm:inline">Press <kbd class="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px]">Space</kbd> to flip · <kbd class="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px]">1–4</kbd> to rate</span>
-                <button type="button" class="inline-flex items-center gap-1 hover:text-fg transition" @click="finishSession(false)">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-fg transition" :disabled="submitting || finishing || pendingRating !== null" @click="finishSession(false)">
                     <RotateCcw class="w-3 h-3" aria-hidden="true" /> End session & save
                 </button>
             </div>

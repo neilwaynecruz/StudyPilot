@@ -19,6 +19,8 @@ final class ScenarioSimulationService
     ) {}
 
     /**
+     * @suppress PHP6613
+     *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
@@ -75,7 +77,7 @@ final class ScenarioSimulationService
             ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
             ->sum('planned_minutes');
 
-        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $reviewQueue = $this->reviewQueueService->build($user, now: $now, includeCards: false);
         $baseReviewMinutes = (int) $reviewQueue['counts']['estimated_minutes'];
 
         $baseDailyLimit = (int) $prefs->max_daily_study_minutes;

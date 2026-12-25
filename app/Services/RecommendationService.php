@@ -65,7 +65,7 @@ final class RecommendationService
             ];
         }
 
-        $queue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $queue = $this->reviewQueueService->build($user, now: $now, includeCards: false);
         if ($queue['counts']['overdue'] >= 2) {
             $recs[] = [
                 'type' => 'recall_backlog',

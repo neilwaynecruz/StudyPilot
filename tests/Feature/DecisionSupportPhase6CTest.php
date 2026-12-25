@@ -112,6 +112,7 @@ class DecisionSupportPhase6CTest extends TestCase
 
     public function test_scheduler_fingerprint_detects_due_card_identity_change_with_same_count(): void
     {
+        $now = CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Manila');
         $user = User::factory()->create();
         $sub = $this->makeSubject($user);
         $deck = FlashcardDeck::create(['user_id' => $user->id, 'subject_id' => $sub->id, 'name' => 'Deck']);
@@ -123,7 +124,7 @@ class DecisionSupportPhase6CTest extends TestCase
             'back' => 'B',
             'state' => 'review',
             'interval_days' => 1,
-            'due_at' => CarbonImmutable::today()->subDay(),
+            'due_at' => $now->subDay(),
             'version' => 1,
         ]);
 
@@ -131,7 +132,6 @@ class DecisionSupportPhase6CTest extends TestCase
             StudyAvailability::create(['user_id' => $user->id, 'day_of_week' => $d, 'start_time' => '18:00:00', 'end_time' => '21:00:00']);
         }
 
-        $now = CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Manila');
         $scheduler = app(AdaptiveSchedulerService::class);
         $fp1 = $scheduler->preview($user, $now, 7, true, $now)['fingerprint'];
 
@@ -198,6 +198,10 @@ class DecisionSupportPhase6CTest extends TestCase
         Sanctum::actingAs($user);
 
         $behavior = $this->getJson('/api/analytics/behavior?days=30')->assertOk()->json();
+        $this->assertArrayHasKey('learning', $behavior);
+        $this->getJson('/api/analytics/behavior?days=30&include_learning=0')
+            ->assertOk()->assertJsonMissingPath('learning')
+            ->assertJsonPath('effort_estimation', $behavior['effort_estimation']);
         $this->assertTrue($behavior['effort_estimation']['has_sufficient_data']);
         $this->assertSame(1.25, $behavior['effort_estimation']['by_task_type'][0]['median_ratio']);
         $this->assertEquals(100.0, $behavior['completion_patterns']['on_time_rate_percent']);
@@ -209,9 +213,9 @@ class DecisionSupportPhase6CTest extends TestCase
         // Save private weekly reflection (upsert unique per user+week)
         $weekStart = $today->startOfWeek()->toDateString();
         $this->putJson('/api/weekly-review/reflection', [
-            'week_start' => $weekStart,
+            'week_start' => $today->startOfWeek()->addDays(2)->toDateString(),
             'went_well' => 'Closed 5 assignments on time.',
-        ])->assertOk();
+        ])->assertOk()->assertJsonPath('data.week_start', $weekStart);
 
         $this->putJson('/api/weekly-review/reflection', [
             'week_start' => $weekStart,

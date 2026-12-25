@@ -17,7 +17,11 @@ class InsightsController extends Controller
     {
         $days = (int) $request->input('days', 30);
 
-        return response()->json($service->buildForUser($request->user(), $days));
+        return response()->json($service->buildForUser(
+            $request->user(),
+            $days,
+            includeLearning: $request->boolean('include_learning', true),
+        ));
     }
 
     public function weeklyReview(Request $request, WeeklyReviewService $service): JsonResponse
@@ -56,7 +60,7 @@ class InsightsController extends Controller
         return response()->json([
             'message' => 'Weekly reflection saved.',
             'data' => [
-                'week_start' => $reflection->week_start_date?->toDateString(),
+                'week_start' => $weekStart,
                 'went_well' => $reflection->went_well ?? '',
                 'challenges' => $reflection->challenges ?? '',
                 'improvements' => $reflection->improvements ?? '',

@@ -45,6 +45,12 @@ php artisan route:cache
 php artisan view:cache
 ```
 
+Run migrations once per release. If the hosting platform provides a release job, use `php artisan migrate --force --no-interaction` there and set `RUN_MIGRATIONS=false` on the web service. If the web entrypoint handles migrations, use a single migration runner.
+
+For local resets, point Laravel at a disposable local database and run `php artisan config:clear` after changing `.env`. Verify the target with `php artisan migrate:status` before running `php artisan migrate:fresh --seed`. The application blocks table resets against remote databases and in production.
+
+If TiDB reports a missing migration table or an existing table for a pending migration, stop concurrent migration jobs and take a backup before attempting repair. Compare `php artisan migrate:status` and TiDB's `SHOW CREATE TABLE` output with the expected schema. If the migration is already recorded and the table matches, leave both in place. If they disagree, reconcile the schema and migration history from a verified backup before running a forward migration.
+
 ## 4. Scheduler (Required for Ephemeral Demo Cleanup)
 ```cron
 * * * * * cd /path/to/StudyPilot && php artisan schedule:run >> /dev/null 2>&1

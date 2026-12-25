@@ -8,7 +8,8 @@ use App\Models\FlashcardReview;
 use App\Models\SubjectTopic;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 final class ReviewQueueService
 {
@@ -20,6 +21,8 @@ final class ReviewQueueService
     /**
      * Build the deterministic daily review queue strictly excluding archived subjects, decks, and cards.
      *
+     * @suppress PHP6613
+     *
      * @return array<string, mixed>
      */
     public function build(
@@ -30,6 +33,7 @@ final class ReviewQueueService
         string $mode = 'scheduled',
         ?CarbonImmutable $now = null,
         ?int $topicId = null,
+        bool $includeCards = true,
     ): array {
         $now ??= CarbonImmutable::now();
         $todayStart = $now->startOfDay();
@@ -39,16 +43,19 @@ final class ReviewQueueService
         $reviewLimit = (int) $prefs->daily_review_limit;
         $minutesPerCard = max(1, (int) $prefs->estimated_minutes_per_card);
 
-        $query = $user->flashcards()
-            ->with(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,topic,confidence_level'])
-            ->active()
-            ->whereHas('deck', fn ($q) => $q->active()->whereHas('subject', fn ($sq) => $sq->active()));
+        /** @var Builder<Flashcard> $query */
+        $query = $user->flashcards()->getQuery();
+        $query->join('flashcard_decks', 'flashcard_decks.id', '=', 'flashcards.deck_id')
+            ->join('subjects', 'subjects.id', '=', 'flashcard_decks.subject_id')
+            ->whereNull('flashcards.archived_at')
+            ->whereNull('flashcard_decks.archived_at')
+            ->whereNull('subjects.archived_at');
 
         if ($deckId) {
             $query->where('deck_id', $deckId);
         }
         if ($subjectId) {
-            $query->whereHas('deck', fn ($q) => $q->where('subject_id', $subjectId));
+            $query->where('flashcard_decks.subject_id', $subjectId);
         }
 
         if ($topicId) {
@@ -78,7 +85,7 @@ final class ReviewQueueService
                         $q->orWhereIn('deck_id', $linkedDeckIds);
                     }
                     if ($linkedCardIds !== []) {
-                        $q->orWhereIn('id', $linkedCardIds);
+                        $q->orWhereIn('flashcards.id', $linkedCardIds);
                     }
                     if ($linkedDeckIds === [] && $linkedCardIds === []) {
                         $q->whereRaw('1 = 0');
@@ -89,20 +96,21 @@ final class ReviewQueueService
             }
         }
 
-        /** @var Collection<int, Flashcard> $cards */
-        $cards = $query->get();
-
         // Free and exam practice return matching active cards without enforcing due-date filtering
         if ($mode !== 'scheduled') {
-            $ordered = $cards->sortBy([
-                fn (Flashcard $c) => $c->state === 'relearning' ? 0 : ($c->state === 'learning' ? 1 : ($c->state === 'new' ? 2 : 3)),
-                fn (Flashcard $c) => -$c->lapse_count,
-                fn (Flashcard $c) => $c->id,
+            $ordered = $this->loadCards($query)->sortBy(fn (Flashcard $c) => [
+                match ($c->state) {
+                    'relearning' => 0, 'learning' => 1, 'new' => 2, default => 3
+                },
+                -$c->lapse_count,
+                $c->id,
             ])->values();
 
             return [
                 'mode' => $mode,
-                'cards' => $ordered->map(fn (Flashcard $c) => $this->formatQueueCard($c, $now, 'Selected for practice'))->values()->all(),
+                'cards' => $includeCards
+                    ? $ordered->map(fn (Flashcard $c) => $this->formatQueueCard($c, $now, 'Selected for practice'))->all()
+                    : [],
                 'counts' => [
                     'total_eligible' => $ordered->count(),
                     'total_due' => $ordered->count(),
@@ -125,6 +133,9 @@ final class ReviewQueueService
             ];
         }
 
+        /** @var Collection<int, Flashcard> $cards */
+        $cards = (clone $query)->get(['flashcards.id', 'state', 'due_at', 'lapse_count']);
+
         // Count how many new cards already graduated/started today (first scheduled review today)
         $newReviewedToday = FlashcardReview::query()
             ->where('user_id', $user->id)
@@ -143,27 +154,27 @@ final class ReviewQueueService
         // 4. New cards (capped by daily new quota)
         $dueLearning = $cards
             ->filter(fn (Flashcard $c) => in_array($c->state, ['learning', 'relearning'], true) && $c->due_at && $c->due_at->lte($now))
-            ->sortBy([
-                fn (Flashcard $c) => $c->state === 'relearning' ? 0 : 1,
-                fn (Flashcard $c) => $c->due_at->timestamp,
-                fn (Flashcard $c) => -$c->lapse_count,
-                fn (Flashcard $c) => $c->id,
+            ->sortBy(fn (Flashcard $c) => [
+                $c->state === 'relearning' ? 0 : 1,
+                $c->due_at->timestamp,
+                -$c->lapse_count,
+                $c->id,
             ]);
 
         $overdueReview = $cards
             ->filter(fn (Flashcard $c) => $c->state === 'review' && $c->due_at && $c->due_at->lt($todayStart))
-            ->sortBy([
-                fn (Flashcard $c) => $c->due_at->timestamp,
-                fn (Flashcard $c) => -$c->lapse_count,
-                fn (Flashcard $c) => $c->id,
+            ->sortBy(fn (Flashcard $c) => [
+                $c->due_at->timestamp,
+                -$c->lapse_count,
+                $c->id,
             ]);
 
         $dueReview = $cards
             ->filter(fn (Flashcard $c) => $c->state === 'review' && $c->due_at && $c->due_at->gte($todayStart) && $c->due_at->lte($now))
-            ->sortBy([
-                fn (Flashcard $c) => $c->due_at->timestamp,
-                fn (Flashcard $c) => -$c->lapse_count,
-                fn (Flashcard $c) => $c->id,
+            ->sortBy(fn (Flashcard $c) => [
+                $c->due_at->timestamp,
+                -$c->lapse_count,
+                $c->id,
             ]);
 
         $newCards = $cards
@@ -184,27 +195,31 @@ final class ReviewQueueService
         $slotsLeftForNew = max(0, $reviewLimit - $selectedDue->count());
         $selectedNew = $newIncluded->take($slotsLeftForNew);
 
-        $queue = $selectedDue
-            ->map(function (Flashcard $c) use ($now, $todayStart): array {
+        $selected = $selectedDue->concat($selectedNew);
+        $queue = [];
+        if ($includeCards && $selected->isNotEmpty()) {
+            $query->whereIntegerInRaw('flashcards.id', $selected->modelKeys());
+            $details = $this->loadCards($query)->keyBy('id');
+            $queue = $selected->map(function (Flashcard $c) use ($details, $now, $todayStart): ?array {
                 $reason = match (true) {
+                    $c->state === 'new' => 'New card within your daily new-card limit.',
                     $c->state === 'relearning' => 'Practice this card again to help it stick.',
                     $c->state === 'learning' => 'Learning step due now.',
                     $c->due_at && $c->due_at->lt($todayStart) => 'Overdue review (due '.$c->due_at->toDateString().').',
                     default => 'Scheduled review due today.',
                 };
 
-                return $this->formatQueueCard($c, $now, $reason);
-            })
-            ->concat(
-                $selectedNew->map(fn (Flashcard $c) => $this->formatQueueCard($c, $now, 'New card within your daily new-card limit.'))
-            )
-            ->values();
+                $card = $details->get($c->id);
+
+                return $card ? $this->formatQueueCard($card, $now, $reason) : null;
+            })->filter()->values()->all();
+        }
 
         $backlog = max(0, $totalDueReviews - $selectedDue->count());
 
         return [
             'mode' => 'scheduled',
-            'cards' => $queue->all(),
+            'cards' => $queue,
             'counts' => [
                 'total_eligible' => $cards->count(),
                 'total_due' => $totalDueReviews + $newIncluded->count(),
@@ -213,9 +228,9 @@ final class ReviewQueueService
                 'due_review' => $dueReview->count(),
                 'new_available' => $newCards->count(),
                 'new_included' => $selectedNew->count(),
-                'included_today' => $queue->count(),
+                'included_today' => $selected->count(),
                 'remaining_backlog' => $backlog,
-                'estimated_minutes' => $queue->count() * $minutesPerCard,
+                'estimated_minutes' => $selected->count() * $minutesPerCard,
             ],
             'limits' => [
                 'daily_new_cards_limit' => $newLimit,
@@ -228,9 +243,26 @@ final class ReviewQueueService
     }
 
     /**
+     * @param  Builder<Flashcard>  $query
+     * @return Collection<int, Flashcard>
+     */
+    private function loadCards(Builder $query): Collection
+    {
+        $query->leftJoin('reviewers', 'reviewers.id', '=', 'flashcards.reviewer_id');
+
+        return $query->get([
+            'flashcards.*', 'flashcard_decks.name as deck_name',
+            'subjects.id as subject_id', 'subjects.name as subject_name',
+            'subjects.code as subject_code', 'subjects.color as subject_color',
+            'reviewers.id as linked_reviewer_id', 'reviewers.topic as reviewer_topic',
+            'reviewers.confidence_level as reviewer_confidence',
+        ]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    public function formatQueueCard(Flashcard $c, CarbonImmutable $now, ?string $reason = null): array
+    private function formatQueueCard(Flashcard $c, CarbonImmutable $now, string $reason): array
     {
         return [
             'id' => $c->id,
@@ -253,21 +285,21 @@ final class ReviewQueueService
             'last_reviewed_at' => $c->last_reviewed_at?->toIso8601String(),
             'version' => (int) $c->version,
             'reason' => $reason,
-            'deck' => $c->deck ? [
-                'id' => $c->deck->id,
-                'name' => $c->deck->name,
-                'subject_id' => $c->deck->subject_id,
-                'subject' => $c->deck->subject ? [
-                    'id' => $c->deck->subject->id,
-                    'name' => $c->deck->subject->name,
-                    'code' => $c->deck->subject->code,
-                    'color' => $c->deck->subject->color,
-                ] : null,
-            ] : null,
-            'reviewer' => $c->reviewer ? [
-                'id' => $c->reviewer->id,
-                'topic' => $c->reviewer->topic,
-                'confidence_level' => $c->reviewer->confidence_level,
+            'deck' => [
+                'id' => $c->deck_id,
+                'name' => $c->deck_name,
+                'subject_id' => $c->subject_id,
+                'subject' => [
+                    'id' => $c->subject_id,
+                    'name' => $c->subject_name,
+                    'code' => $c->subject_code,
+                    'color' => $c->subject_color,
+                ],
+            ],
+            'reviewer' => $c->linked_reviewer_id ? [
+                'id' => $c->linked_reviewer_id,
+                'topic' => $c->reviewer_topic,
+                'confidence_level' => $c->reviewer_confidence,
             ] : null,
         ];
     }

@@ -76,22 +76,20 @@ class ReviewController extends Controller
     public function activeSession(Request $request): JsonResponse
     {
         $session = $request->user()->flashcardReviewSessions()
-            ->with('reviews:id,review_session_id,flashcard_id,rating,is_scheduled')
             ->where('status', 'active')
             ->latest('started_at')
             ->first();
 
         return response()->json([
-            'data' => $session ? $this->formatSession($session) : null,
+            'data' => $session ? $this->formatSession($session, $this->ratingCounts($session)) : null,
         ]);
     }
 
     public function showSession(Request $request, FlashcardReviewSession $session): JsonResponse
     {
         abort_if($session->user_id !== $request->user()->id, 404);
-        $session->load('reviews:id,review_session_id,flashcard_id,rating,is_scheduled,next_due_at,next_state,next_interval_days');
 
-        return response()->json(['data' => $this->formatSession($session)]);
+        return response()->json(['data' => $this->formatSession($session, $this->ratingCounts($session))]);
     }
 
     public function submit(
@@ -100,10 +98,6 @@ class ReviewController extends Controller
         SpacedRepetitionService $srs
     ): JsonResponse {
         abort_if($session->user_id !== $request->user()->id, 404);
-        if ($session->status !== 'active') {
-            return response()->json(['message' => 'This review session is no longer active.'], 422);
-        }
-
         $validated = $request->validate([
             'flashcard_id' => ['required', 'integer'],
             'rating' => ['required', Rule::in(Flashcard::RATINGS)],
@@ -159,16 +153,20 @@ class ReviewController extends Controller
         ]);
 
         if ($session->status === 'completed') {
-            $session->load('reviews:id,review_session_id,rating,is_scheduled');
-
             return response()->json([
                 'message' => 'Session already completed.',
-                'data' => $this->formatSession($session),
+                'data' => $this->formatSession($session, $this->ratingCounts($session)),
             ]);
         }
 
         $user = $request->user();
         $completed = DB::transaction(function () use ($user, $session, $validated): FlashcardReviewSession {
+            $session = $user->flashcardReviewSessions()->lockForUpdate()->findOrFail($session->id);
+            if ($session->status === 'completed') {
+                return $session;
+            }
+            abort_unless($session->status === 'active', 422, 'This review session is no longer active.');
+
             $now = CarbonImmutable::now();
             $elapsed = isset($validated['duration_seconds'])
                 ? (int) $validated['duration_seconds']
@@ -177,11 +175,10 @@ class ReviewController extends Controller
             $blockId = $validated['study_block_id'] ?? $session->study_block_id;
             $studySessionId = $session->study_session_id;
 
-            // Record one StudySession only if >= 1 minute focused and not already linked (zero double-counting with Focus Mode)
-            $durationMinutes = (int) round($elapsed / 60);
-            if (! ($validated['skip_study_session'] ?? false) && $studySessionId === null && $durationMinutes >= 1) {
-                $subjectId = $session->deck?->subject_id
-                    ?? ($blockId ? StudyBlock::query()->where('user_id', $user->id)->find($blockId)?->subject_id : null)
+            $durationMinutes = intdiv($elapsed, 60);
+            if ($session->cards_reviewed > 0 && ! ($validated['skip_study_session'] ?? false) && $studySessionId === null && $durationMinutes >= 1) {
+                $subjectId = $session->deck()->value('subject_id')
+                    ?? ($blockId ? $user->studyBlocks()->whereKey($blockId)->value('subject_id') : null)
                     ?? $user->subjects()->active()->value('id');
 
                 if ($subjectId) {
@@ -197,7 +194,7 @@ class ReviewController extends Controller
                 }
             }
 
-            if ($blockId) {
+            if ($blockId && $session->cards_reviewed > 0) {
                 StudyBlock::query()
                     ->where('user_id', $user->id)
                     ->whereKey($blockId)
@@ -213,12 +210,12 @@ class ReviewController extends Controller
                 'study_session_id' => $studySessionId,
             ]);
 
-            return $session->fresh('reviews:id,review_session_id,rating,is_scheduled');
-        });
+            return $session;
+        }, attempts: 3);
 
         return response()->json([
             'message' => 'Review session completed.',
-            'data' => $this->formatSession($completed),
+            'data' => $this->formatSession($completed, $this->ratingCounts($completed)),
         ]);
     }
 
@@ -230,17 +227,15 @@ class ReviewController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formatSession(FlashcardReviewSession $s): array
+    private function ratingCounts(FlashcardReviewSession $session): array
     {
-        $ratings = ['again' => 0, 'hard' => 0, 'good' => 0, 'easy' => 0];
-        if ($s->relationLoaded('reviews')) {
-            foreach ($s->reviews as $r) {
-                if (isset($ratings[$r->rating])) {
-                    $ratings[$r->rating]++;
-                }
-            }
-        }
+        return $session->reviews()->toBase()
+            ->selectRaw('rating, COUNT(*) as total')->groupBy('rating')
+            ->pluck('total', 'rating')->map(fn ($count) => (int) $count)->all();
+    }
 
+    private function formatSession(FlashcardReviewSession $s, array $ratings = []): array
+    {
         return [
             'id' => $s->id,
             'deck_id' => $s->deck_id,
@@ -253,7 +248,7 @@ class ReviewController extends Controller
             'completed_at' => $s->completed_at?->toIso8601String(),
             'duration_seconds' => (int) $s->duration_seconds,
             'cards_reviewed' => (int) $s->cards_reviewed,
-            'rating_breakdown' => $ratings,
+            'rating_breakdown' => array_replace(array_fill_keys(Flashcard::RATINGS, 0), $ratings),
         ];
     }
 }

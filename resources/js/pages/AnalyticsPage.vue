@@ -126,9 +126,10 @@ const stackedOpts = computed(() => ({
 }));
 
 async function loadBehavior() {
+    const days = behaviorDays.value;
     try {
-        const res = await api.get('/analytics/behavior', { params: { days: behaviorDays.value } });
-        behavior.value = res.data;
+        const res = await api.get('/analytics/behavior', { params: { days, include_learning: 0 } });
+        if (days === behaviorDays.value) behavior.value = res.data;
     } catch {
         // leave existing view intact
     }
@@ -142,7 +143,8 @@ function heatCellClass(minutes) {
 }
 
 async function load() {
-    const cacheKey = `analytics_${behaviorDays.value}`;
+    const days = behaviorDays.value;
+    const cacheKey = `analytics_${days}`;
     const cached = app.getCached(cacheKey);
     if (cached) {
         data.value = cached.data;
@@ -156,20 +158,24 @@ async function load() {
     }
     try {
         const [aRes, bRes, rRes, gRes, recRes] = await Promise.all([
-            api.get('/analytics'),
-            api.get('/analytics/behavior', { params: { days: behaviorDays.value } }),
+            api.get('/analytics').then((response) => {
+                data.value = response.data;
+                loading.value = false;
+                return response;
+            }),
+            api.get('/analytics/behavior', { params: { days, include_learning: 0 } }),
             api.get('/recommendations'),
             api.get('/learning-intelligence/gaps').catch(() => ({ data: { data: null } })),
             api.get('/recovery/history').catch(() => ({ data: null })),
         ]);
         data.value = aRes.data;
-        behavior.value = bRes.data;
+        if (days === behaviorDays.value) behavior.value = bRes.data;
         recommendations.value = rRes.data.data || [];
         topicGaps.value = gRes.data?.data || null;
         recoveryHistory.value = recRes.data?.data || null;
         app.setCached(cacheKey, {
             data: data.value,
-            behavior: behavior.value,
+            behavior: bRes.data,
             recommendations: recommendations.value,
             topicGaps: topicGaps.value,
             recoveryHistory: recoveryHistory.value,

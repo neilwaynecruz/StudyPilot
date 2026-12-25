@@ -18,12 +18,18 @@ final class AnalyticsService
     /**
      * Build clean, student-friendly analytics data for charts and summaries.
      *
+     * @suppress PHP6613
+     *
      * @return array<string, mixed>
      */
     public function buildForUser(User $user): array
     {
         $today = CarbonImmutable::today();
-        $subjects = $user->subjects()->with(['tasks', 'reviewers', 'studySessions'])->get();
+        $subjects = $user->subjects()->with([
+            'tasks:id,subject_id,status,due_date,completed_at,progress,task_type,difficulty',
+            'reviewers:id,subject_id,confidence_level',
+            'studySessions:id,subject_id,session_date,duration_minutes',
+        ])->get();
         $allTasks = $subjects->flatMap->tasks;
         $allSessions = $subjects->flatMap->studySessions;
         $allReviewers = $subjects->flatMap->reviewers;
@@ -88,18 +94,20 @@ final class AnalyticsService
 
         $subjectHealth = $this->subjectHealthService->evaluateAll($subjects);
         $weakTopics = $allReviewers->filter(fn ($r) => $r->isWeak())->values();
-        $academicRisk = $this->academicRiskService->evaluateForUser($user);
+        $academicRisk = $this->academicRiskService->evaluateForUser($user, $subjects->whereNull('archived_at'));
         $achievements = $this->achievementService->catalogForUser($user);
 
         $mostStudied = $tasksBySubject->sortByDesc('study_hours')->first();
         $leastStudied = $tasksBySubject->where('study_hours', '>=', 0)->sortBy('study_hours')->first();
 
         // Planning metrics (actual study sessions are never double-counted with planned minutes)
-        $blocks = $user->studyBlocks()->get();
-        $plannedMinutes = (int) $blocks->whereIn('status', ['scheduled', 'completed', 'missed'])->sum('planned_minutes');
-        $completedBlocks = $blocks->where('status', 'completed')->count();
-        $missedBlocks = $blocks->where('status', 'missed')->count();
-        $cancelledBlocks = $blocks->where('status', 'cancelled')->count();
+        $blocks = $user->studyBlocks()->toBase()
+            ->selectRaw('status, COUNT(*) as total, SUM(planned_minutes) as minutes')
+            ->groupBy('status')->get()->keyBy('status');
+        $plannedMinutes = (int) $blocks->only(['scheduled', 'completed', 'missed'])->sum('minutes');
+        $completedBlocks = (int) ($blocks->get('completed')->total ?? 0);
+        $missedBlocks = (int) ($blocks->get('missed')->total ?? 0);
+        $cancelledBlocks = (int) ($blocks->get('cancelled')->total ?? 0);
         $evaluatedBlocks = $completedBlocks + $missedBlocks;
         $blockCompletionRate = $evaluatedBlocks > 0 ? (int) round(($completedBlocks / $evaluatedBlocks) * 100) : null;
 
@@ -121,7 +129,7 @@ final class AnalyticsService
             'planning' => [
                 'planned_minutes' => $plannedMinutes,
                 'actual_minutes' => (int) $allSessions->sum('duration_minutes'),
-                'total_blocks' => $blocks->count(),
+                'total_blocks' => (int) $blocks->sum('total'),
                 'completed_blocks' => $completedBlocks,
                 'missed_blocks' => $missedBlocks,
                 'cancelled_blocks' => $cancelledBlocks,

@@ -17,6 +17,8 @@ final class WeeklyReviewService
     /**
      * Build a Monday–Sunday weekly academic review for the selected week.
      *
+     * @suppress PHP6613
+     *
      * @return array<string, mixed>
      */
     public function buildForWeek(User $user, ?string $weekStartStr = null, ?CarbonImmutable $now = null): array
@@ -35,14 +37,13 @@ final class WeeklyReviewService
 
         // 1. Tasks due or completed within the selected week
         $tasksDue = $user->tasks()
-            ->with('subject:id,code,name,color')
             ->whereBetween('due_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-            ->get();
+            ->get(['status']);
 
         $tasksCompleted = $user->tasks()
             ->where('status', 'Completed')
             ->whereBetween('completed_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()])
-            ->get();
+            ->get(['completed_at', 'due_date']);
 
         $withDeadline = $tasksCompleted->filter(fn ($t) => $t->due_date !== null);
         $onTimeCount = $withDeadline->filter(fn ($t) => CarbonImmutable::instance($t->completed_at)->lte(CarbonImmutable::parse($t->due_date->toDateString())->endOfDay()))->count();
@@ -92,26 +93,27 @@ final class WeeklyReviewService
         // 4. Learning activity inside the selected week (scheduled vs free kept separate)
         $reviews = $user->flashcardReviews()
             ->whereBetween('reviewed_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()])
-            ->get();
+            ->toBase()->selectRaw('is_scheduled, rating, COUNT(*) as total')
+            ->groupBy('is_scheduled', 'rating')->get();
         $scheduledReviews = $reviews->where('is_scheduled', true);
         $freeReviews = $reviews->where('is_scheduled', false);
 
         $ratingCounts = [
-            'again' => $scheduledReviews->where('rating', 'again')->count(),
-            'hard' => $scheduledReviews->where('rating', 'hard')->count(),
-            'good' => $scheduledReviews->where('rating', 'good')->count(),
-            'easy' => $scheduledReviews->where('rating', 'easy')->count(),
+            'again' => (int) $scheduledReviews->where('rating', 'again')->sum('total'),
+            'hard' => (int) $scheduledReviews->where('rating', 'hard')->sum('total'),
+            'good' => (int) $scheduledReviews->where('rating', 'good')->sum('total'),
+            'easy' => (int) $scheduledReviews->where('rating', 'easy')->sum('total'),
         ];
 
         // 5. Private reflection for this exact week
         $reflection = $user->weeklyReflections()
-            ->whereDate('week_start_date', $weekStart->toDateString())
+            ->where('week_start_date', $weekStart->toDateString())
             ->first();
 
         // 6. Next-week outlook (clearly current-state forecast)
         $nextWeekStart = $now->startOfWeek()->addWeek();
         $outlook = $this->forecastService->forecastForPeriod($user, $nextWeekStart, 7, $now);
-        $queue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $queue = $this->reviewQueueService->build($user, now: $now, includeCards: false);
 
         return [
             'week_start' => $weekStart->toDateString(),
@@ -154,8 +156,8 @@ final class WeeklyReviewService
                 'missed_again_blocks' => $recoveryBlocks->where('status', 'missed')->count(),
             ],
             'learning' => [
-                'scheduled_reviews_count' => $scheduledReviews->count(),
-                'free_practice_count' => $freeReviews->count(),
+                'scheduled_reviews_count' => (int) $scheduledReviews->sum('total'),
+                'free_practice_count' => (int) $freeReviews->sum('total'),
                 'rating_breakdown' => $ratingCounts,
             ],
             'outlook' => [

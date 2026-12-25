@@ -23,28 +23,24 @@ final class LearningAnalyticsService
         $windowStart = $todayStart->subDays(29);
 
         $activeCards = $user->flashcards()
-            ->with(['deck.subject:id,name,code,color,archived_at', 'reviewer:id,topic,confidence_level'])
+            ->with(['deck:id,subject_id,name', 'deck.subject:id,code', 'reviewer:id,topic,confidence_level'])
             ->active()
             ->whereHas('deck', fn ($q) => $q->active()->whereHas('subject', fn ($sq) => $sq->active()))
-            ->get();
+            ->get(['id', 'deck_id', 'reviewer_id', 'topic', 'state', 'due_at']);
 
-        $scheduledReviews30d = $user->flashcardReviews()
-            ->where('is_scheduled', true)
+        $reviews30d = $user->flashcardReviews()
             ->where('reviewed_at', '>=', $windowStart)
+            ->toBase()
+            ->selectRaw('is_scheduled, flashcard_id, rating, DATE(reviewed_at) as review_day, COUNT(*) as total')
+            ->groupBy('is_scheduled', 'flashcard_id', 'rating', 'review_day')
             ->get();
-
-        $freePractice30d = $user->flashcardReviews()
-            ->where('is_scheduled', false)
-            ->where('reviewed_at', '>=', $windowStart)
-            ->count();
-
-        $totalScheduled = $scheduledReviews30d->count();
-        $ratings = [
-            'again' => $scheduledReviews30d->where('rating', 'again')->count(),
-            'hard' => $scheduledReviews30d->where('rating', 'hard')->count(),
-            'good' => $scheduledReviews30d->where('rating', 'good')->count(),
-            'easy' => $scheduledReviews30d->where('rating', 'easy')->count(),
-        ];
+        $scheduledReviews30d = $reviews30d->where('is_scheduled', true);
+        $freePractice30d = (int) $reviews30d->where('is_scheduled', false)->sum('total');
+        $totalScheduled = (int) $scheduledReviews30d->sum('total');
+        $ratings = array_fill_keys(Flashcard::RATINGS, 0);
+        foreach ($scheduledReviews30d->groupBy('rating') as $rating => $rows) {
+            $ratings[$rating] = (int) $rows->sum('total');
+        }
 
         $goodOrEasy = $ratings['good'] + $ratings['easy'];
         $recallSuccessRate = $totalScheduled >= self::MIN_REVIEWS_FOR_RATE
@@ -63,37 +59,30 @@ final class LearningAnalyticsService
         $overdueCount = $activeCards->filter(fn (Flashcard $c) => $c->state === 'review' && $c->due_at && $c->due_at->lt($todayStart))->count();
 
         // 14-day scheduled review consistency trend
+        $reviewsByDay = $scheduledReviews30d->groupBy('review_day')->map->sum('total');
         $dailyTrend = [];
         for ($d = 13; $d >= 0; $d--) {
             $day = $todayStart->subDays($d);
             $dayStr = $day->toDateString();
-            $count = $scheduledReviews30d->filter(fn ($r) => $r->reviewed_at && $r->reviewed_at->toDateString() === $dayStr)->count();
             $dailyTrend[] = [
                 'date' => $dayStr,
                 'label' => $day->format('M j'),
-                'count' => $count,
+                'count' => (int) $reviewsByDay->get($dayStr, 0),
             ];
         }
 
         // 7-day upcoming review workload forecast (existing scheduled cards only)
+        $dueByDay = $activeCards
+            ->filter(fn (Flashcard $c) => $c->state !== 'new' && $c->due_at !== null)
+            ->countBy(fn (Flashcard $c) => max($todayStart->toDateString(), $c->due_at->toDateString()));
         $upcomingLoad = [];
         for ($d = 0; $d < 7; $d++) {
             $day = $todayStart->addDays($d);
             $dayStr = $day->toDateString();
-            $count = $activeCards->filter(function (Flashcard $c) use ($dayStr, $d, $todayStart): bool {
-                if ($c->state === 'new' || ! $c->due_at) {
-                    return false;
-                }
-                if ($d === 0) {
-                    return $c->due_at->lt($todayStart->addDay());
-                }
-
-                return $c->due_at->toDateString() === $dayStr;
-            })->count();
             $upcomingLoad[] = [
                 'date' => $dayStr,
                 'label' => $d === 0 ? 'Today' : $day->format('D'),
-                'count' => $count,
+                'count' => $dueByDay->get($dayStr, 0),
             ];
         }
 
@@ -111,11 +100,12 @@ final class LearningAnalyticsService
             $topicOverdue = $topicCards->filter(fn (Flashcard $c) => $c->state === 'review' && $c->due_at && $c->due_at->lt($todayStart))->count();
             $lowConfidenceReviewer = $topicCards->first(fn (Flashcard $c) => $c->reviewer?->isWeak());
 
-            $struggles = $topicReviews->whereIn('rating', ['again', 'hard'])->count();
+            $evidenceReviews = (int) $topicReviews->sum('total');
+            $struggles = (int) $topicReviews->whereIn('rating', ['again', 'hard'])->sum('total');
             $reasons = [];
 
-            if ($topicReviews->count() >= 3 && $struggles >= 2) {
-                $reasons[] = "{$struggles} of {$topicReviews->count()} recent reviews were rated Again or Hard.";
+            if ($evidenceReviews >= 3 && $struggles >= 2) {
+                $reasons[] = "{$struggles} of {$evidenceReviews} recent reviews were rated Again or Hard.";
             }
             if ($relearningCount >= 2) {
                 $reasons[] = "{$relearningCount} cards are currently in relearning.";
@@ -134,7 +124,7 @@ final class LearningAnalyticsService
                     'source' => $lowConfidenceReviewer && count($reasons) === 1
                         ? 'confidence'
                         : ($lowConfidenceReviewer ? 'both' : 'recall'),
-                    'evidence_reviews' => $topicReviews->count(),
+                    'evidence_reviews' => $evidenceReviews,
                     'struggle_count' => $struggles,
                     'relearning_count' => $relearningCount,
                     'overdue_count' => $topicOverdue,
