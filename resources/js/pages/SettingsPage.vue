@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2, Download } from 'lucide-vue-next';
+import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2, Download, MailCheck, Mail } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
@@ -79,6 +79,20 @@ const profile = ref({
 });
 const profileSaving = ref(false);
 const profileError = ref('');
+const resendingVerify = ref(false);
+
+async function resendVerification() {
+    if (resendingVerify.value) return;
+    resendingVerify.value = true;
+    try {
+        const { data } = await api.post('/email/verification-notification');
+        app.toast(data.message || 'Verification link sent. Check your inbox.');
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not send verification email right now.'), 'error');
+    } finally {
+        resendingVerify.value = false;
+    }
+}
 
 const pwd = ref({ current_password: '', password: '', password_confirmation: '' });
 const pwdSaving = ref(false);
@@ -456,10 +470,33 @@ onMounted(() => {
                         <input id="set-goal" v-model.number="profile.weekly_study_goal_hours" type="number" min="1" max="80" required class="input-field" />
                     </div>
                 </div>
-                <button type="submit" :disabled="profileSaving" class="btn-primary">
-                    <Save class="w-4 h-4" aria-hidden="true" />
-                    {{ profileSaving ? 'Saving...' : 'Save changes' }}
-                </button>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
+                    <button type="submit" :disabled="profileSaving" class="btn-primary">
+                        <Save class="w-4 h-4" aria-hidden="true" />
+                        {{ profileSaving ? 'Saving...' : 'Save changes' }}
+                    </button>
+
+                    <div v-if="auth.user && !auth.user.email?.endsWith('@studypilot.local')" class="flex flex-wrap items-center gap-2 text-xs">
+                        <span
+                            v-if="auth.user.is_email_verified"
+                            class="inline-flex items-center gap-1 rounded-md tone-safe px-2.5 py-1 font-medium"
+                        >
+                            <MailCheck class="w-3.5 h-3.5" aria-hidden="true" /> Email verified
+                        </span>
+                        <template v-else>
+                            <span class="rounded-md tone-warn px-2 py-1 font-medium">Email not verified</span>
+                            <button
+                                type="button"
+                                class="btn-secondary !py-1.5 !px-2.5 !text-xs"
+                                :disabled="resendingVerify"
+                                @click="resendVerification"
+                            >
+                                <Mail class="w-3.5 h-3.5" aria-hidden="true" />
+                                {{ resendingVerify ? 'Sending...' : 'Resend link' }}
+                            </button>
+                        </template>
+                    </div>
+                </div>
             </form>
         </section>
 

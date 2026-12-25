@@ -37,6 +37,7 @@ final class DemoWorkspaceService
         $user = User::create([
             'name' => 'Guest Demo',
             'email' => "demo-{$uuid}@studypilot.local",
+            'email_verified_at' => $nowTs,
             'password' => Hash::make(Str::random(32)),
             'program' => 'BS Information Technology',
             'semester' => $semester,

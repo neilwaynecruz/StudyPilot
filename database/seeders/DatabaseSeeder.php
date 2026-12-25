@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'demo@studypilot.test'],
             [
                 'name' => 'Maya Santos',
+                'email_verified_at' => now(),
                 'password' => Hash::make('password123'),
                 'program' => 'BS Information Technology',
                 'semester' => $semester,

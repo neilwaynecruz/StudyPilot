@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -35,6 +37,13 @@ class AuthController extends Controller
         ]);
 
         $token = $user->createToken('studypilot-web')->plainTextToken;
+
+        // Soft verification: never block registration if mail transport is unavailable
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'user' => $this->formatUser($user),
@@ -91,16 +100,35 @@ class AuthController extends Controller
             'weekly_study_goal_hours' => ['required', 'integer', 'min:1', 'max:80'],
         ]);
 
-        $user->update([
+        $newEmail = strtolower($validated['email']);
+        $emailChanged = $newEmail !== strtolower((string) $user->email);
+
+        $updateData = [
             'name' => $validated['name'],
-            'email' => strtolower($validated['email']),
+            'email' => $newEmail,
             'program' => $validated['program'] ?? null,
             'semester' => $validated['semester'],
             'weekly_study_goal_hours' => $validated['weekly_study_goal_hours'],
-        ]);
+        ];
+
+        if ($emailChanged && ! $user->isEphemeralDemo()) {
+            $updateData['email_verified_at'] = null;
+        }
+
+        $user->update($updateData);
+
+        if ($emailChanged && ! $user->isEphemeralDemo()) {
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return response()->json([
-            'message' => 'Profile updated successfully.',
+            'message' => $emailChanged
+                ? 'Profile updated. Please check your new email to verify it.'
+                : 'Profile updated successfully.',
             'user' => $this->formatUser($user->fresh()),
         ]);
     }
@@ -143,6 +171,114 @@ class AuthController extends Controller
             ->delete();
 
         return response()->json(['message' => 'Password updated successfully.']);
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:190'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $neutralMessage = 'If an account matches that email, we sent a password reset link.';
+
+        if (str_ends_with($email, '@studypilot.local')) {
+            return response()->json(['message' => $neutralMessage]);
+        }
+
+        try {
+            PasswordBroker::sendResetLink(['email' => $email]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json(['message' => $neutralMessage]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email', 'max:190'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $status = PasswordBroker::reset(
+            [
+                'token' => $validated['token'],
+                'email' => strtolower(trim($validated['email'])),
+                'password' => $validated['password'],
+                'password_confirmation' => $request->input('password_confirmation'),
+            ],
+            function (User $user, string $password): void {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                    'remember_token' => Str::random(60),
+                ])->save();
+
+                // Revoke all existing API tokens after password reset
+                $user->tokens()->delete();
+            }
+        );
+
+        if ($status !== PasswordBroker::PASSWORD_RESET) {
+            throw ValidationException::withMessages([
+                'token' => ['This reset link is invalid or has expired. Please request a new one.'],
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Your password has been reset. You can sign in now.',
+        ]);
+    }
+
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail() || $user->isEphemeralDemo()) {
+            return response()->json(['message' => 'Your email is already verified.']);
+        }
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'message' => 'We could not send the email right now. Please try again in a moment.',
+            ], 503);
+        }
+
+        return response()->json([
+            'message' => 'Verification link sent. Check your inbox.',
+        ]);
+    }
+
+    public function verifyEmail(Request $request, int $id, string $hash): JsonResponse
+    {
+        if (! $request->hasValidSignature()) {
+            return response()->json([
+                'message' => 'This verification link is invalid or has expired. Request a new one from Settings.',
+            ], 403);
+        }
+
+        $user = User::findOrFail($id);
+
+        if (! hash_equals(sha1((string) $user->getEmailForVerification()), $hash)) {
+            return response()->json([
+                'message' => 'This verification link does not match your email address.',
+            ], 403);
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
+
+        return response()->json([
+            'message' => 'Email verified.',
+            'user' => $this->formatUser($user->fresh()),
+        ]);
     }
 
     public function startDemo(DemoWorkspaceService $demoService): JsonResponse
@@ -223,6 +359,8 @@ class AuthController extends Controller
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+            'is_email_verified' => $user->email_verified_at !== null || $user->isEphemeralDemo(),
             'program' => $user->program,
             'semester' => $user->semester,
             'weekly_study_goal_hours' => (int) $user->weekly_study_goal_hours,

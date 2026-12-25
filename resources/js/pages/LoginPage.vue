@@ -96,7 +96,12 @@ async function loginDemo() {
                             />
                         </div>
                         <div>
-                            <label for="login-password" class="block text-xs font-medium text-fg-secondary mb-1.5">Password</label>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="login-password" class="block text-xs font-medium text-fg-secondary">Password</label>
+                                <router-link to="/forgot-password" class="text-xs font-medium text-accent hover:underline">
+                                    Forgot password?
+                                </router-link>
+                            </div>
                             <div class="relative">
                                 <input
                                     id="login-password"

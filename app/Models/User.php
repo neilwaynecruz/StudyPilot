@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Notifications\ResetPasswordNotification;
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -12,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'program', 'semester', 'weekly_study_goal_hours', 'milestone_celebrations', 'onboarding_dismissed', 'study_reminders', 'weekly_progress_summaries'])]
+#[Fillable(['name', 'email', 'email_verified_at', 'password', 'program', 'semester', 'weekly_study_goal_hours', 'milestone_celebrations', 'onboarding_dismissed', 'study_reminders', 'weekly_progress_summaries'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,6 +32,30 @@ class User extends Authenticatable
             'study_reminders' => 'boolean',
             'weekly_progress_summaries' => 'boolean',
         ];
+    }
+
+    public function isEphemeralDemo(): bool
+    {
+        return str_starts_with((string) $this->email, 'demo-')
+            && str_ends_with((string) $this->email, '@studypilot.local');
+    }
+
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        if ($this->isEphemeralDemo()) {
+            return;
+        }
+
+        $this->notify(new ResetPasswordNotification((string) $token));
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        if ($this->isEphemeralDemo()) {
+            return;
+        }
+
+        $this->notify(new VerifyEmailNotification);
     }
 
     public function subjects(): HasMany

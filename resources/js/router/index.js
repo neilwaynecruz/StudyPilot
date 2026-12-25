@@ -5,6 +5,9 @@ import { useAuthStore } from '@/stores/auth';
 const LandingPage = () => import('@/pages/LandingPage.vue');
 const LoginPage = () => import('@/pages/LoginPage.vue');
 const RegisterPage = () => import('@/pages/RegisterPage.vue');
+const ForgotPasswordPage = () => import('@/pages/ForgotPasswordPage.vue');
+const ResetPasswordPage = () => import('@/pages/ResetPasswordPage.vue');
+const VerifyEmailPage = () => import('@/pages/VerifyEmailPage.vue');
 const AppLayout = () => import('@/components/AppLayout.vue');
 const DashboardPage = () => import('@/pages/DashboardPage.vue');
 const SubjectsPage = () => import('@/pages/SubjectsPage.vue');
@@ -31,6 +34,9 @@ const routes = [
     { path: '/', name: 'landing', component: LandingPage, meta: { public: true } },
     { path: '/login', name: 'login', component: LoginPage, meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
+    { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordPage, meta: { guestOnly: true } },
+    { path: '/reset-password', name: 'reset-password', component: ResetPasswordPage, meta: { guestOnly: true } },
+    { path: '/verify-email', name: 'verify-email', component: VerifyEmailPage, meta: { public: true } },
     {
         path: '/',
         component: AppLayout,

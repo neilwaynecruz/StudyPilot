@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Notifications;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
+
+class VerifyEmailNotification extends Notification
+{
+    use Queueable;
+
+    /**
+     * @return array<int, string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $hash = sha1((string) $notifiable->getEmailForVerification());
+        $signedApiUrl = URL::temporarySignedRoute(
+            'api.verification.verify',
+            Carbon::now()->addMinutes(60),
+            [
+                'id' => $notifiable->getKey(),
+                'hash' => $hash,
+            ]
+        );
+
+        parse_str((string) parse_url($signedApiUrl, PHP_URL_QUERY), $query);
+        $baseUrl = rtrim((string) config('app.url'), '/');
+        $spaUrl = "{$baseUrl}/verify-email?".http_build_query([
+            'id' => $notifiable->getKey(),
+            'hash' => $hash,
+            'expires' => $query['expires'] ?? '',
+            'signature' => $query['signature'] ?? '',
+        ]);
+
+        return (new MailMessage)
+            ->subject('Verify your StudyPilot email')
+            ->greeting("Hi {$notifiable->name},")
+            ->line('Please confirm your email address so password resets and account notices reach you reliably.')
+            ->action('Verify email address', $spaUrl)
+            ->line('This verification link expires in 60 minutes.')
+            ->line('If you did not create a StudyPilot account, you can safely ignore this email.');
+    }
+}
