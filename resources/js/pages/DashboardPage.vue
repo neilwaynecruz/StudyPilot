@@ -41,8 +41,8 @@ const auth = useAuthStore();
 const app = useAppStore();
 const { isDark } = useTheme();
 
-const data = ref(null);
-const loading = ref(true);
+const data = ref(app.dashboardData);
+const loading = ref(!app.dashboardData);
 const loadError = ref(false);
 
 const greeting = computed(() => {
@@ -212,15 +212,21 @@ const statusOptions = computed(() => {
 });
 
 async function load() {
-    loading.value = true;
+    if (!data.value) {
+        loading.value = true;
+    }
     loadError.value = false;
-    void app.fetchMilestones().catch(() => {});
+    if (!app.milestones) {
+        void app.fetchMilestones().catch(() => {});
+    }
     try {
         const res = await api.get('/dashboard');
         data.value = res.data;
-        app.unreadCount = res.data.unread_notifications_count ?? app.unreadCount;
+        app.hydrateFromDashboard(res.data);
     } catch {
-        loadError.value = true;
+        if (!data.value) {
+            loadError.value = true;
+        }
     } finally {
         loading.value = false;
     }

@@ -4,10 +4,11 @@ namespace App\Services;
 
 use App\Models\LearningEvidenceEvent;
 use App\Models\Subject;
-use App\Models\SubjectTopic;
+use App\Models\Task;
 use App\Models\TopicMasterySnapshot;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * Composes the Learning Intelligence workspace payload from TopicMasteryService,
@@ -204,16 +205,14 @@ final class LearningIntelligenceService
     /**
      * Compact summary for Dashboard, Subjects list, and Analytics (zero duplicate walls).
      *
+     * @param  Collection<int, Task>|null  $preloadedUpcomingExams
      * @return array<string, mixed>
      */
-    public function compactSummaryForUser(User $user, ?CarbonImmutable $now = null): array
+    public function compactSummaryForUser(User $user, ?CarbonImmutable $now = null, ?Collection $preloadedUpcomingExams = null): array
     {
         $now ??= CarbonImmutable::now();
-        $totalTopics = SubjectTopic::query()
-            ->where('user_id', $user->id)
-            ->active()
-            ->whereHas('subject', fn ($q) => $q->active())
-            ->count();
+        $masteryMap = $this->masteryService->evaluateAllForUser($user, null, false, $now);
+        $totalTopics = count($masteryMap);
 
         if ($totalTopics === 0) {
             return [
@@ -226,8 +225,7 @@ final class LearningIntelligenceService
             ];
         }
 
-        $masteryMap = $this->masteryService->evaluateAllForUser($user, null, false, $now);
-        $gapData = $this->gapService->analyzeForUser($user, null, $now, $masteryMap);
+        $gapData = $this->gapService->analyzeForUser($user, null, $now, $masteryMap, $preloadedUpcomingExams);
 
         $measured = 0;
         $proficient = 0;

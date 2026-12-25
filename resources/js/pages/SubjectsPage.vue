@@ -69,7 +69,7 @@ async function fetchSubjects() {
     try {
         const { data } = await api.get('/subjects', { params: showArchived.value ? { archived: 1 } : {} });
         subjects.value = data.data;
-        if (!showArchived.value) app.subjects = data.data;
+        if (!showArchived.value) app.setSubjects(data.data);
     } catch {
         app.toast('Failed to load subjects.', 'error');
     } finally {
@@ -84,6 +84,7 @@ async function confirmArchive() {
         const { data } = await api.post(`/subjects/${archiveTarget.value.id}/archive`);
         app.toast(data.message);
         archiveTarget.value = null;
+        app.invalidateSubjects();
         await fetchSubjects();
     } catch (e) {
         app.toast(extractErrorMessage(e, 'Could not archive subject.'), 'error');
@@ -96,6 +97,7 @@ async function restoreSubject(subject) {
     try {
         const { data } = await api.post(`/subjects/${subject.id}/restore`);
         app.toast(data.message);
+        app.invalidateSubjects();
         await fetchSubjects();
     } catch (e) {
         app.toast(extractErrorMessage(e, 'Could not restore subject.'), 'error');
@@ -129,6 +131,7 @@ async function confirmDelete() {
         await api.delete(`/subjects/${deleteTarget.value.id}`);
         app.toast(`Deleted ${deleteTarget.value.name}.`);
         deleteTarget.value = null;
+        app.invalidateSubjects();
         await fetchSubjects();
     } catch (e) {
         app.toast(extractErrorMessage(e, 'Could not delete subject.'), 'error');

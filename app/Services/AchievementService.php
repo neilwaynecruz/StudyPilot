@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Achievement;
-use App\Models\ExamTopic;
 use App\Models\TaskSubtask;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -141,14 +140,36 @@ final class AchievementService
     private function measure(User $user, CarbonImmutable $now): array
     {
         $today = $now->toDateString();
+        $week = $now->startOfWeek()->toDateString();
+        $uid = $user->id;
+        $characterLength = DB::connection()->getDriverName() === 'sqlite' ? 'LENGTH' : 'CHAR_LENGTH';
+
+        // Collapse 13 independent scalar counts into 1 round-trip (huge win on remote MySQL / TiDB)
+        $stats = DB::selectOne(
+            "SELECT
+                (SELECT COUNT(*) FROM subjects WHERE user_id = ?) AS subjects_count,
+                (SELECT COUNT(*) FROM study_availabilities WHERE user_id = ?) AS availability_count,
+                (SELECT COUNT(*) FROM flashcards WHERE user_id = ?) AS cards_count,
+                (SELECT COUNT(*) FROM study_plans WHERE user_id = ?) AS plans_count,
+                (SELECT COUNT(*) FROM study_blocks WHERE user_id = ? AND study_plan_id IS NOT NULL AND status = 'completed') AS completed_blocks_count,
+                (SELECT COUNT(*) FROM exam_preparations WHERE user_id = ?) AS exams_count,
+                (SELECT COUNT(*) FROM exam_topics WHERE is_reviewed = 1 AND exam_preparation_id IN (SELECT id FROM exam_preparations WHERE user_id = ?)) AS exam_topics_count,
+                (SELECT COUNT(*) FROM exam_preparations ep WHERE ep.user_id = ? AND EXISTS (SELECT 1 FROM exam_topics et WHERE et.exam_preparation_id = ep.id) AND NOT EXISTS (SELECT 1 FROM exam_topics et WHERE et.exam_preparation_id = ep.id AND et.is_reviewed = 0)) AS prepared_exams_count,
+                (SELECT COUNT(*) FROM weekly_reflections WHERE user_id = ? AND week_start_date <= ? AND ({$characterLength}(TRIM(COALESCE(went_well, ''))) >= 10 OR {$characterLength}(TRIM(COALESCE(challenges, ''))) >= 10 OR {$characterLength}(TRIM(COALESCE(improvements, ''))) >= 10 OR {$characterLength}(TRIM(COALESCE(next_week_priorities, ''))) >= 10)) AS reflections_count,
+                (SELECT COUNT(*) FROM tasks t INNER JOIN subjects s ON s.id = t.subject_id WHERE t.user_id = ? AND t.status != 'Completed' AND s.archived_at IS NULL) AS active_tasks_count,
+                (SELECT COUNT(*) FROM tasks t INNER JOIN subjects s ON s.id = t.subject_id WHERE t.user_id = ? AND t.status != 'Completed' AND s.archived_at IS NULL AND t.due_date < ?) AS overdue_tasks_count,
+                (SELECT COUNT(*) FROM reviewers WHERE user_id = ?) AS reviewers_total,
+                (SELECT COUNT(last_reviewed_at) FROM reviewers WHERE user_id = ?) AS reviewers_reviewed,
+                (SELECT COUNT(*) FROM flashcard_reviews WHERE user_id = ? AND is_scheduled = 1) AS scheduled_reviews_total,
+                (SELECT COALESCE(SUM(CASE WHEN prev_state = 'relearning' AND next_state = 'review' THEN 1 ELSE 0 END), 0) FROM flashcard_reviews WHERE user_id = ? AND is_scheduled = 1) AS relearned_total",
+            [$uid, $uid, $uid, $uid, $uid, $uid, $uid, $uid, $uid, $week, $uid, $uid, $today, $uid, $uid, $uid, $uid]
+        );
+
         $taskProgress = $this->taskProgress($user);
-        $active = $user->tasks()->where('status', '!=', 'Completed')
-            ->whereHas('subject', fn ($subject) => $subject->whereNull('archived_at'));
-        $clearDeadlines = (clone $active)->exists() && ! $active->where('due_date', '<', $today)->exists();
-        $subjects = $user->subjects()->count();
-        $availability = $user->studyAvailabilities()->count();
+        $clearDeadlines = ((int) $stats->active_tasks_count) > 0 && ((int) $stats->overdue_tasks_count) === 0;
+        $subjects = (int) $stats->subjects_count;
+        $availability = (int) $stats->availability_count;
         $profile = filled($user->name) && filled($user->program) && filled($user->semester);
-        $notes = $user->reviewers()->toBase()->selectRaw('COUNT(*) as total, COUNT(last_reviewed_at) as reviewed')->first();
 
         $daily = $user->studySessions()->where('session_date', '<=', $today)->toBase()
             ->selectRaw('session_date, SUM(duration_minutes) as minutes, COUNT(focus_session_id) as focus_sessions')
@@ -157,14 +178,10 @@ final class AchievementService
         $focusSessions = (int) $daily->sum('focus_sessions');
         $weeks = $daily->groupBy(fn ($day) => CarbonImmutable::parse($day->session_date)->startOfWeek()->toDateString())
             ->map(fn ($days) => (int) $days->sum('minutes'));
-        $week = $now->startOfWeek()->toDateString();
         $this->saveGoalSnapshot($user, $week, $weeks->get($week, 0), $now);
 
-        $reviews = $user->flashcardReviews()->where('is_scheduled', true)->toBase()->selectRaw(
-            "COUNT(*) as total, SUM(CASE WHEN prev_state = 'relearning' AND next_state = 'review' THEN 1 ELSE 0 END) as relearned"
-        )->first();
-        $plans = $user->studyPlans()->count();
-        $characterLength = DB::connection()->getDriverName() === 'sqlite' ? 'LENGTH' : 'CHAR_LENGTH';
+        $plans = (int) $stats->plans_count;
+        $scheduledReviewsTotal = (int) $stats->scheduled_reviews_total;
 
         return [
             'profile' => (int) $profile,
@@ -177,24 +194,20 @@ final class AchievementService
             'best_week_minutes' => $weeks->max() ?? 0,
             'study_days' => $studyDays->count(),
             'month_study_days' => $studyDays->where('session_date', '>=', $now->startOfMonth()->toDateString())->count(),
-            'goal_weeks' => DB::table('weekly_study_goals')->where('user_id', $user->id)->whereNotNull('reached_at')->count(),
-            'reviewers' => (int) $notes->total,
-            'reviewed_notes' => (int) $notes->reviewed,
-            'cards' => $user->flashcards()->count(),
-            'scheduled_reviews' => (int) $reviews->total,
-            'relearned' => (int) $reviews->relearned,
+            'goal_weeks' => DB::table('weekly_study_goals')->where('user_id', $uid)->whereNotNull('reached_at')->count(),
+            'reviewers' => (int) $stats->reviewers_total,
+            'reviewed_notes' => (int) $stats->reviewers_reviewed,
+            'cards' => (int) $stats->cards_count,
+            'scheduled_reviews' => $scheduledReviewsTotal,
+            'relearned' => (int) $stats->relearned_total,
             'availability' => $availability,
             'plans' => $plans,
-            'blocks' => $user->studyBlocks()->whereNotNull('study_plan_id')->where('status', 'completed')->count(),
-            'exams' => $user->examPreparations()->count(),
-            'exam_topics' => ExamTopic::query()->where('is_reviewed', true)
-                ->whereIn('exam_preparation_id', $user->examPreparations()->select('id'))->count(),
-            'prepared_exams' => $user->examPreparations()->has('topics')
-                ->whereDoesntHave('topics', fn ($topics) => $topics->where('is_reviewed', false))->count(),
-            'reflections' => $user->weeklyReflections()->toBase()->where('week_start_date', '<=', $week)
-                ->whereRaw("({$characterLength}(TRIM(COALESCE(went_well, ''))) >= 10 OR {$characterLength}(TRIM(COALESCE(challenges, ''))) >= 10 OR {$characterLength}(TRIM(COALESCE(improvements, ''))) >= 10 OR {$characterLength}(TRIM(COALESCE(next_week_priorities, ''))) >= 10)")
-                ->count(),
-            'journey' => (int) ($plans > 0) + (int) $studyDays->isNotEmpty() + (int) ($reviews->total > 0),
+            'blocks' => (int) $stats->completed_blocks_count,
+            'exams' => (int) $stats->exams_count,
+            'exam_topics' => (int) $stats->exam_topics_count,
+            'prepared_exams' => (int) $stats->prepared_exams_count,
+            'reflections' => (int) $stats->reflections_count,
+            'journey' => (int) ($plans > 0) + (int) $studyDays->isNotEmpty() + (int) ($scheduledReviewsTotal > 0),
         ];
     }
 

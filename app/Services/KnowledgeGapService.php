@@ -46,6 +46,7 @@ final class KnowledgeGapService
         ?int $subjectId = null,
         ?CarbonImmutable $now = null,
         ?array $precomputedMastery = null,
+        ?Collection $preloadedUpcomingExams = null,
     ): array {
         $now ??= CarbonImmutable::now();
 
@@ -90,7 +91,7 @@ final class KnowledgeGapService
         $masteryMap = $precomputedMastery ?? $this->masteryService->evaluateAllForUser($user, $subjectId, false, $now);
 
         // Map upcoming exams (next 14 days) by topic_id and by subject_id
-        $upcomingExams = $user->tasks()
+        $upcomingExams = $preloadedUpcomingExams ?? $user->tasks()
             ->where('task_type', 'Exam')
             ->where('status', '!=', 'Completed')
             ->whereBetween('due_date', [$now->toDateString(), $now->addDays(14)->toDateString()])

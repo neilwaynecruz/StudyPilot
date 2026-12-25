@@ -3,11 +3,15 @@ import api from '@/lib/api';
 
 let toastSeq = 1;
 let milestoneRequest;
+let subjectsRequest;
 
 export const useAppStore = defineStore('app', {
     state: () => ({
         subjects: [],
+        subjectsLoaded: false,
+        dashboardData: null,
         notifications: [],
+        notificationsLoaded: false,
         unreadCount: 0,
         toasts: [],
         sidebarOpen: false,
@@ -55,15 +59,50 @@ export const useAppStore = defineStore('app', {
             return promise;
         },
 
-        async fetchSubjects() {
-            const { data } = await api.get('/subjects');
-            this.subjects = data.data;
-            return this.subjects;
+        setSubjects(list) {
+            this.subjects = list;
+            this.subjectsLoaded = true;
+        },
+
+        invalidateSubjects() {
+            this.subjectsLoaded = false;
+        },
+
+        hydrateFromDashboard(payload) {
+            this.dashboardData = payload;
+            if (payload?.unread_notifications_count !== undefined) {
+                this.unreadCount = payload.unread_notifications_count;
+            }
+            if (!this.notificationsLoaded && Array.isArray(payload?.recent_notifications)) {
+                this.notifications = payload.recent_notifications;
+            }
+        },
+
+        async fetchSubjects(force = false) {
+            const token = localStorage.getItem('studypilot_token');
+            if (!force && this.subjectsLoaded) {
+                return this.subjects;
+            }
+            if (!force && subjectsRequest?.token === token) {
+                return subjectsRequest.promise;
+            }
+
+            const promise = api.get('/subjects').then(({ data }) => {
+                if (localStorage.getItem('studypilot_token') !== token) return this.subjects;
+                this.subjects = data.data;
+                this.subjectsLoaded = true;
+                return this.subjects;
+            }).finally(() => {
+                if (subjectsRequest?.promise === promise) subjectsRequest = undefined;
+            });
+            subjectsRequest = { token, promise };
+            return promise;
         },
 
         async fetchNotifications() {
             const { data } = await api.get('/notifications');
             this.notifications = data.data;
+            this.notificationsLoaded = true;
             this.unreadCount = data.unread_count;
             return data;
         },

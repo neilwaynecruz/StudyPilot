@@ -41,7 +41,8 @@ final class DashboardService
         }
         $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
         $detectedMissed = ($this->missedDetectionService ?? app(MissedBlockDetectionService::class))
-            ->detectForUser($user, 7, $now);
+            ->detectForUser($user, 7, $now, $subjects);
+        $rawBlocks = $detectedMissed['raw_blocks'] ?? collect();
 
         $this->notificationService->syncForUser($user, $subjects, $reviewQueue, $detectedMissed);
         $allTasks = $subjects->flatMap->tasks;
@@ -134,9 +135,15 @@ final class DashboardService
         $weakTopicsCount = $subjects->flatMap->reviewers->filter(fn ($r) => $r->isWeak())->count();
         $academicRisk = $this->academicRiskService->evaluateForUser($user, $subjects);
         $studyPlan = $this->studyPlanService->generateForUser($user, $subjects);
-        $forecast = $this->forecastService->forecastForPeriod($user, $today, 7, $now);
+        $forecast = $this->forecastService->forecastForPeriod($user, $today, 7, $now, $rawBlocks, $activeTasks);
+        $upcomingExams14d = $activeTasks
+            ->filter(fn ($t) => $t->task_type === 'Exam' && $t->due_date
+                && $t->due_date->toDateString() >= $now->toDateString()
+                && $t->due_date->toDateString() <= $now->addDays(14)->toDateString())
+            ->sortBy('due_date')
+            ->values();
         $learningIntelligence = ($this->learningIntelligenceService ?? app(LearningIntelligenceService::class))
-            ->compactSummaryForUser($user, $now);
+            ->compactSummaryForUser($user, $now, $upcomingExams14d);
         $recoveryAssessment = ($this->recoveryAssessmentService ?? app(RecoveryAssessmentService::class))
             ->assess($user, 7, $now, [
                 'detection' => $detectedMissed,
@@ -151,13 +158,12 @@ final class DashboardService
             ->filter(fn ($t) => $t->task_type === 'Exam' && ($this->taskRiskService->daysUntilDue($t) ?? 99) >= 0 && ($this->taskRiskService->daysUntilDue($t) ?? 99) <= 21)
             ->count();
 
-        $todayBlocks = $user->studyBlocks()
-            ->with(['subject:id,name,code,color', 'task:id,title', 'reviewer:id,topic'])
-            ->whereBetween('scheduled_start', [$today->startOfDay(), $today->endOfDay()])
-            ->whereIn('status', ['scheduled', 'completed'])
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-            ->orderBy('scheduled_start')
-            ->get()
+        $todayStart = $today->startOfDay();
+        $todayEnd = $today->endOfDay();
+        $todayBlocks = $rawBlocks
+            ->filter(fn ($b) => in_array($b->status, ['scheduled', 'completed'], true)
+                && $b->scheduled_start
+                && $b->scheduled_start->betweenIncluded($todayStart, $todayEnd))
             ->map(fn ($b) => $this->schedulerService->formatBlock($b))
             ->values();
 

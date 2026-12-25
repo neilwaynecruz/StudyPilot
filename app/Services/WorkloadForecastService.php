@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\StudyBlock;
 use App\Models\Task;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 final class WorkloadForecastService
 {
@@ -37,6 +39,8 @@ final class WorkloadForecastService
     /**
      * Build a deadline-aware workload forecast for the requested planning period (1..28 days).
      *
+     * @param  Collection<int, StudyBlock>|null  $preloadedBlocks
+     * @param  Collection<int, Task>|null  $preloadedTasks
      * @return array<string, mixed>
      */
     public function forecastForPeriod(
@@ -44,6 +48,8 @@ final class WorkloadForecastService
         ?CarbonImmutable $startDate = null,
         int $days = 7,
         ?CarbonImmutable $now = null,
+        ?Collection $preloadedBlocks = null,
+        ?Collection $preloadedTasks = null,
     ): array {
         $now ??= CarbonImmutable::now();
         $days = max(1, min(28, $days));
@@ -51,12 +57,9 @@ final class WorkloadForecastService
         $end = $start->addDays($days - 1)->startOfDay();
 
         $prefs = $this->availabilityService->preferencesFor($user);
-        $hasAvailabilityConfigured = $user->studyAvailabilities()->exists()
-            || $user->availabilityExceptions()->where('exception_type', 'available')
-                ->whereBetween('exception_date', [$start->toDateString(), $end->toDateString()])
-                ->exists();
-
-        $windows = $this->availabilityService->windowsForPeriod($user, $start, $end, true, $now);
+        $meta = $this->availabilityService->windowsForPeriodWithMeta($user, $start, $end, true, $now);
+        $hasAvailabilityConfigured = $meta['has_availability'];
+        $windows = $meta['windows'];
 
         $dailyCapacity = [];
         $grossTotal = 0;
@@ -76,11 +79,17 @@ final class WorkloadForecastService
         }
 
         // Accepted future scheduled blocks in window (tracked separately so we never double-count)
-        $scheduledBlocks = $user->studyBlocks()
-            ->where('status', 'scheduled')
-            ->whereBetween('scheduled_start', [$start->startOfDay(), $end->endOfDay()])
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-            ->get();
+        $windowStart = $start->startOfDay();
+        $windowEnd = $end->endOfDay();
+        $scheduledBlocks = $preloadedBlocks !== null
+            ? $preloadedBlocks->filter(fn ($b) => $b->status === 'scheduled'
+                && $b->scheduled_start
+                && $b->scheduled_start->betweenIncluded($windowStart, $windowEnd))
+            : $user->studyBlocks()
+                ->where('status', 'scheduled')
+                ->whereBetween('scheduled_start', [$windowStart, $windowEnd])
+                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+                ->get();
 
         $alreadyScheduledMinutes = 0;
         foreach ($scheduledBlocks as $block) {
@@ -92,14 +101,20 @@ final class WorkloadForecastService
         }
 
         // Active tasks from non-archived subjects due on or before the horizon end (including overdue)
-        $activeTasks = $user->tasks()
-            ->with('subject')
-            ->where('status', '!=', 'Completed')
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-            ->whereDate('due_date', '<=', $end->toDateString())
-            ->orderBy('due_date')
-            ->orderBy('id')
-            ->get();
+        $endDateStr = $end->toDateString();
+        $activeTasks = $preloadedTasks !== null
+            ? $preloadedTasks
+                ->filter(fn (Task $t) => $t->status !== 'Completed' && $t->due_date && $t->due_date->toDateString() <= $endDateStr)
+                ->sort(fn (Task $a, Task $b) => strcmp($a->due_date->toDateString(), $b->due_date->toDateString()) ?: ($a->id <=> $b->id))
+                ->values()
+            : $user->tasks()
+                ->with('subject')
+                ->where('status', '!=', 'Completed')
+                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+                ->whereDate('due_date', '<=', $endDateStr)
+                ->orderBy('due_date')
+                ->orderBy('id')
+                ->get();
 
         $estimatedWorkload = 0;
         $overdueWorkload = 0;

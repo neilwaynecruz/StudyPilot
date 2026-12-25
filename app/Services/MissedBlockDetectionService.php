@@ -40,24 +40,50 @@ final class MissedBlockDetectionService
      *   total_actionable_shortfall_minutes: int
      * }
      */
-    public function detectForUser(User $user, int $horizonDays = 7, ?CarbonImmutable $now = null): array
-    {
+    public function detectForUser(
+        User $user,
+        int $horizonDays = 7,
+        ?CarbonImmutable $now = null,
+        ?Collection $preloadedSubjects = null,
+    ): array {
         $now ??= CarbonImmutable::now();
         $lookbackStart = $now->subDays(self::LOOKBACK_DAYS)->startOfDay();
         $horizonEnd = $now->addDays(max(1, min(28, $horizonDays)) - 1)->endOfDay();
 
-        /** @var Collection<int, StudyBlock> $blocks */
-        $blocks = $user->studyBlocks()
-            ->with([
-                'subject:id,name,code,color,archived_at',
-                'task' => fn ($q) => $q->with(['subtasks', 'studySessions']),
-                'reviewer:id,title,topic',
-                'studySessions',
-            ])
-            ->whereBetween('scheduled_start', [$lookbackStart, $horizonEnd])
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-            ->orderBy('scheduled_start')
-            ->get();
+        if ($preloadedSubjects !== null) {
+            $subjectsById = $preloadedSubjects->keyBy('id');
+            $tasksById = $preloadedSubjects->flatMap->tasks->keyBy('id');
+            $reviewersById = $preloadedSubjects->flatMap->reviewers->keyBy('id');
+
+            /** @var Collection<int, StudyBlock> $blocks */
+            $blocks = $subjectsById->isEmpty()
+                ? collect()
+                : $user->studyBlocks()
+                    ->with(['studySessions'])
+                    ->whereIn('subject_id', $subjectsById->keys())
+                    ->whereBetween('scheduled_start', [$lookbackStart, $horizonEnd])
+                    ->orderBy('scheduled_start')
+                    ->get();
+
+            foreach ($blocks as $block) {
+                $block->setRelation('subject', $subjectsById->get($block->subject_id));
+                $block->setRelation('task', $block->task_id ? $tasksById->get($block->task_id) : null);
+                $block->setRelation('reviewer', $block->reviewer_id ? $reviewersById->get($block->reviewer_id) : null);
+            }
+        } else {
+            /** @var Collection<int, StudyBlock> $blocks */
+            $blocks = $user->studyBlocks()
+                ->with([
+                    'subject:id,name,code,color,archived_at',
+                    'task' => fn ($q) => $q->with(['subtasks', 'studySessions']),
+                    'reviewer:id,title,topic',
+                    'studySessions',
+                ])
+                ->whereBetween('scheduled_start', [$lookbackStart, $horizonEnd])
+                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+                ->orderBy('scheduled_start')
+                ->get();
+        }
 
         $buckets = [
             'actionable_missed' => [],
@@ -161,6 +187,7 @@ final class MissedBlockDetectionService
             ],
             'total_missed_minutes' => $totalMissedMinutes,
             'total_actionable_shortfall_minutes' => $totalActionableShortfall,
+            'raw_blocks' => $blocks,
         ];
     }
 

@@ -39,12 +39,33 @@ final class AvailabilityService
         bool $clipPast = true,
         ?CarbonImmutable $now = null,
     ): array {
+        return $this->windowsForPeriodWithMeta($user, $startDate, $endDate, $clipPast, $now)['windows'];
+    }
+
+    /**
+     * Build normalized available intervals alongside whether availability is configured,
+     * avoiding duplicate exists() queries against study_availabilities and availability_exceptions.
+     *
+     * @return array{windows: array<string, array<int, array{0: int, 1: int}>>, has_availability: bool}
+     */
+    public function windowsForPeriodWithMeta(
+        User $user,
+        CarbonImmutable $startDate,
+        CarbonImmutable $endDate,
+        bool $clipPast = true,
+        ?CarbonImmutable $now = null,
+    ): array {
         $now ??= CarbonImmutable::now();
-        $recurring = $user->studyAvailabilities()->get()->groupBy('day_of_week');
-        $exceptions = $user->availabilityExceptions()
+        $recurringRows = $user->studyAvailabilities()->get();
+        $exceptionRows = $user->availabilityExceptions()
             ->whereBetween('exception_date', [$startDate->toDateString(), $endDate->toDateString()])
-            ->get()
-            ->groupBy(fn ($e) => $e->exception_date->toDateString());
+            ->get();
+
+        $hasAvailability = $recurringRows->isNotEmpty()
+            || $exceptionRows->contains('exception_type', 'available');
+
+        $recurring = $recurringRows->groupBy('day_of_week');
+        $exceptions = $exceptionRows->groupBy(fn ($e) => $e->exception_date->toDateString());
 
         $result = [];
         $cursor = $startDate->startOfDay();
@@ -97,7 +118,10 @@ final class AvailabilityService
             $cursor = $cursor->addDay();
         }
 
-        return $result;
+        return [
+            'windows' => $result,
+            'has_availability' => $hasAvailability,
+        ];
     }
 
     /**
