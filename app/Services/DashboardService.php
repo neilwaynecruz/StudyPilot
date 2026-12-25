@@ -19,6 +19,7 @@ final class DashboardService
         private readonly ReviewQueueService $reviewQueueService,
         private readonly ?LearningIntelligenceService $learningIntelligenceService = null,
         private readonly ?RecoveryAssessmentService $recoveryAssessmentService = null,
+        private readonly ?MissedBlockDetectionService $missedDetectionService = null,
     ) {}
 
     /**
@@ -28,12 +29,21 @@ final class DashboardService
      */
     public function buildForUser(User $user): array
     {
-        $today = CarbonImmutable::today();
+        $now = CarbonImmutable::now();
+        $today = $now->startOfDay();
         $weekStart = $today->startOfWeek();
 
-        // Load active (non-archived) subjects graph once and reuse across dashboard services
-        $subjects = $user->subjects()->active()->with(['tasks.subject', 'reviewers.subject', 'studySessions'])->get();
-        $this->notificationService->syncForUser($user, $subjects);
+        // Load active (non-archived) subjects graph once and bind parent subject relations without re-querying subjects
+        $subjects = $user->subjects()->active()->with(['tasks.subtasks', 'tasks.studySessions', 'reviewers', 'studySessions'])->get();
+        foreach ($subjects as $subject) {
+            $subject->tasks->each->setRelation('subject', $subject);
+            $subject->reviewers->each->setRelation('subject', $subject);
+        }
+        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $detectedMissed = ($this->missedDetectionService ?? app(MissedBlockDetectionService::class))
+            ->detectForUser($user, 7, $now);
+
+        $this->notificationService->syncForUser($user, $subjects, $reviewQueue, $detectedMissed);
         $allTasks = $subjects->flatMap->tasks;
         $activeTasks = $allTasks->where('status', '!=', 'Completed');
         $completedTasks = $allTasks->where('status', 'Completed');
@@ -124,12 +134,19 @@ final class DashboardService
         $weakTopicsCount = $subjects->flatMap->reviewers->filter(fn ($r) => $r->isWeak())->count();
         $academicRisk = $this->academicRiskService->evaluateForUser($user, $subjects);
         $studyPlan = $this->studyPlanService->generateForUser($user, $subjects);
-        $forecast = $this->forecastService->forecastForPeriod($user, $today, 7);
-        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', CarbonImmutable::now());
+        $forecast = $this->forecastService->forecastForPeriod($user, $today, 7, $now);
         $learningIntelligence = ($this->learningIntelligenceService ?? app(LearningIntelligenceService::class))
-            ->compactSummaryForUser($user);
+            ->compactSummaryForUser($user, $now);
         $recoveryAssessment = ($this->recoveryAssessmentService ?? app(RecoveryAssessmentService::class))
-            ->assess($user);
+            ->assess($user, 7, $now, [
+                'detection' => $detectedMissed,
+                'forecast' => $forecast,
+                'academic_risk' => $academicRisk,
+                'review_queue' => $reviewQueue,
+                'active_tasks' => $activeTasks,
+                'topic_priorities' => [],
+                'topic_priorities_count' => (int) ($learningIntelligence['topics_needing_attention'] ?? 0),
+            ]);
         $upcomingExamsCount = $activeTasks
             ->filter(fn ($t) => $t->task_type === 'Exam' && ($this->taskRiskService->daysUntilDue($t) ?? 99) >= 0 && ($this->taskRiskService->daysUntilDue($t) ?? 99) <= 21)
             ->count();

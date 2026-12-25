@@ -10,10 +10,17 @@ final class AvailabilityService
 {
     public function preferencesFor(User $user): StudyPreference
     {
-        return StudyPreference::firstOrCreate(
+        if ($user->relationLoaded('studyPreference') && $user->studyPreference !== null) {
+            return $user->studyPreference;
+        }
+
+        $prefs = StudyPreference::firstOrCreate(
             ['user_id' => $user->id],
             StudyPreference::DEFAULTS
         );
+        $user->setRelation('studyPreference', $prefs);
+
+        return $prefs;
     }
 
     /**

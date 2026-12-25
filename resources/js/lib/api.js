@@ -9,7 +9,7 @@ export function setApiToken(token) {
 
 const api = axios.create({
     baseURL: '/api',
-    timeout: 30000,
+    timeout: 45000,
     headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Evaluates the student's current schedule recovery status calmly and transparently.
@@ -32,28 +31,31 @@ final class RecoveryAssessmentService
     /**
      * Build a complete, explainable recovery assessment for the requested planning horizon.
      *
+     * @param  array<string, mixed>  $precomputed
      * @return array<string, mixed>
      */
-    public function assess(User $user, int $days = 7, ?CarbonImmutable $now = null): array
+    public function assess(User $user, int $days = 7, ?CarbonImmutable $now = null, array $precomputed = []): array
     {
         $now ??= CarbonImmutable::now();
         $days = max(1, min(14, $days));
         $start = $now->startOfDay();
 
-        $detection = $this->detectionService->detectForUser($user, $days, $now);
-        $forecast = $this->forecastService->forecastForPeriod($user, $start, $days, $now);
-        $academicRisk = $this->academicRiskService->evaluateForUser($user);
-        $reviewQueue = $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
+        $detection = $precomputed['detection'] ?? $this->detectionService->detectForUser($user, $days, $now);
+        $forecast = $precomputed['forecast'] ?? $this->forecastService->forecastForPeriod($user, $start, $days, $now);
+        $academicRisk = $precomputed['academic_risk'] ?? $this->academicRiskService->evaluateForUser($user);
+        $reviewQueue = $precomputed['review_queue'] ?? $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
 
         // Compute non-double-counted remaining workload across active tasks due within horizon (or overdue)
         $endDate = $start->addDays($days - 1)->toDateString();
-        $activeTasks = $user->tasks()
-            ->with(['subject:id,name,code,color,archived_at', 'subtasks', 'studySessions'])
-            ->where('status', '!=', 'Completed')
-            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-            ->whereDate('due_date', '<=', $endDate)
-            ->orderBy('due_date')
-            ->get();
+        $activeTasks = isset($precomputed['active_tasks'])
+            ? $precomputed['active_tasks']->filter(fn ($t) => $t->due_date && $t->due_date->toDateString() <= $endDate)->sortBy('due_date')->values()
+            : $user->tasks()
+                ->with(['subject:id,name,code,color,archived_at', 'subtasks', 'studySessions'])
+                ->where('status', '!=', 'Completed')
+                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+                ->whereDate('due_date', '<=', $endDate)
+                ->orderBy('due_date')
+                ->get();
 
         $trueRemainingMinutes = 0;
         $missingEstimateCount = 0;
@@ -77,12 +79,15 @@ final class RecoveryAssessmentService
             ];
         }
 
-        // Optional Phase 11 topic priorities (gracefully empty if no topics exist)
-        $topicPriorities = [];
-        if (Schema::hasTable('subject_topics')) {
+        // Optional Phase 11 topic priorities (reuse precomputed count on Dashboard to avoid duplicate gap scans)
+        if (array_key_exists('topic_priorities', $precomputed)) {
+            $topicPriorities = $precomputed['topic_priorities'];
+            $topicPrioritiesCount = (int) ($precomputed['topic_priorities_count'] ?? count($topicPriorities));
+        } else {
             $gapService = $this->knowledgeGapService ?? app(KnowledgeGapService::class);
             $gapData = $gapService->analyzeForUser($user, null, $now);
             $topicPriorities = array_slice($gapData['gaps'], 0, 4);
+            $topicPrioritiesCount = count($topicPriorities);
         }
 
         $actionableCount = $detection['counts']['actionable_missed'] + $detection['counts']['partially_completed'];
@@ -105,7 +110,7 @@ final class RecoveryAssessmentService
             $deadlineShortfallsCount,
             $utilization,
             $actionableCount,
-            count($topicPriorities)
+            $topicPrioritiesCount
         );
 
         $explanation = $this->buildExplanation(
