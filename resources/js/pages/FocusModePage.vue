@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Play, Pause, RotateCcw, CheckCircle2, Circle, Save } from 'lucide-vue-next';
+import { Play, Pause, RotateCcw, CheckCircle2, Circle, Save, Wind, Footprints, Trees } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
@@ -64,10 +64,48 @@ const activeReviewer = computed(() => reviewers.value.find((r) => Number(r.id) =
 
 const isBreak = computed(() => phase.value === 'break' || phase.value === 'long_break');
 
+const SCENE_STORAGE_KEY = 'studypilot_focus_scene_v1';
+const sceneOptions = [
+    { id: 'breeze', label: 'Breeze', icon: Wind },
+    { id: 'walk', label: 'Walk', icon: Footprints },
+    { id: 'still', label: 'Still', icon: Trees },
+];
+
+function loadSavedScene() {
+    try {
+        const saved = localStorage.getItem(SCENE_STORAGE_KEY);
+        if (saved && ['breeze', 'walk', 'still'].includes(saved)) return saved;
+    } catch {
+        // storage unavailable
+    }
+    return 'breeze';
+}
+
+const scene = ref(loadSavedScene());
+
+function selectScene(next) {
+    scene.value = next;
+    try {
+        localStorage.setItem(SCENE_STORAGE_KEY, next);
+    } catch {
+        // storage unavailable
+    }
+}
+
 const targetSeconds = computed(() => {
     if (phase.value === 'stopwatch') return 0;
     return Math.max(1, Number(durations.value[phase.value]) || 25) * 60;
 });
+
+const phaseProgress = computed(() => {
+    if (phase.value === 'stopwatch') return -1;
+    if (targetSeconds.value <= 0) return 0;
+    return Math.min(1, Math.max(0, phaseElapsedSeconds.value / targetSeconds.value));
+});
+
+const phaseCompleted = computed(
+    () => phase.value !== 'stopwatch' && remainingSeconds.value === 0 && phaseElapsedSeconds.value > 0,
+);
 
 const displayTime = computed(() => {
     const secs = phase.value === 'stopwatch' ? phaseElapsedSeconds.value : remainingSeconds.value;
@@ -349,28 +387,61 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Signature serene botanical timer stage -->
-        <section class="botanical-hero px-6 pt-9 pb-24 sm:pt-12 sm:pb-28 flex flex-col items-center text-center">
-            <BotanicalHorizon variant="focus" />
-            <div role="tablist" aria-label="Timer mode" class="relative z-10 inline-flex flex-wrap justify-center gap-1 rounded-full border border-line bg-surface/90 backdrop-blur-sm p-1 shadow-xs">
-                <button
-                    v-for="tab in [
-                        { id: 'focus', label: 'Focus' },
-                        { id: 'break', label: 'Break' },
-                        { id: 'long_break', label: 'Long break' },
-                        { id: 'stopwatch', label: 'Stopwatch' },
-                    ]"
-                    :key="tab.id"
-                    type="button"
-                    role="tab"
-                    :aria-selected="phase === tab.id"
-                    @click="switchPhase(tab.id)"
-                    class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition"
-                    :class="phase === tab.id
-                        ? 'bg-accent text-accent-fg font-semibold shadow-xs'
-                        : 'text-fg-secondary hover:text-fg'"
+        <section class="botanical-hero px-6 pt-8 pb-24 sm:pt-11 sm:pb-28 flex flex-col items-center text-center">
+            <BotanicalHorizon
+                variant="focus"
+                :scene="scene"
+                :running="running"
+                :is-break="isBreak"
+                :completed="phaseCompleted"
+                :progress="phaseProgress"
+            />
+
+            <!-- Top controls: Timer mode tabs + subtle scene ambience switcher -->
+            <div class="relative z-10 w-full flex flex-col lg:flex-row items-center justify-center gap-2.5 lg:min-h-10">
+                <div role="tablist" aria-label="Timer mode" class="inline-flex flex-wrap justify-center gap-1 rounded-full border border-line bg-surface/90 backdrop-blur-sm p-1 shadow-xs">
+                    <button
+                        v-for="tab in [
+                            { id: 'focus', label: 'Focus' },
+                            { id: 'break', label: 'Break' },
+                            { id: 'long_break', label: 'Long break' },
+                            { id: 'stopwatch', label: 'Stopwatch' },
+                        ]"
+                        :key="tab.id"
+                        type="button"
+                        role="tab"
+                        :aria-selected="phase === tab.id"
+                        @click="switchPhase(tab.id)"
+                        class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition"
+                        :class="phase === tab.id
+                            ? 'bg-accent text-accent-fg font-semibold shadow-xs'
+                            : 'text-fg-secondary hover:text-fg'"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </div>
+
+                <div
+                    role="radiogroup"
+                    aria-label="Focus scene animation"
+                    class="lg:absolute lg:right-0 inline-flex items-center gap-0.5 rounded-full border border-line bg-surface/85 backdrop-blur-sm p-0.5 shadow-xs"
                 >
-                    {{ tab.label }}
-                </button>
+                    <button
+                        v-for="opt in sceneOptions"
+                        :key="opt.id"
+                        type="button"
+                        role="radio"
+                        :aria-checked="scene === opt.id"
+                        @click="selectScene(opt.id)"
+                        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+                        :class="scene === opt.id
+                            ? 'bg-accent-soft text-accent font-semibold'
+                            : 'text-fg-muted hover:text-fg'"
+                    >
+                        <component :is="opt.icon" class="w-3 h-3" aria-hidden="true" />
+                        <span>{{ opt.label }}</span>
+                    </button>
+                </div>
             </div>
 
             <div class="relative z-10 mt-5 text-xs text-fg-secondary font-medium max-w-md truncate bg-surface/75 backdrop-blur-xs border border-line/70 rounded-full px-3.5 py-1">
@@ -409,7 +480,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Duration inputs (PomodoroFocus bottom controls) -->
-            <div class="mt-9 pt-6 border-t border-line w-full max-w-md grid grid-cols-3 gap-4 text-center">
+            <div class="relative z-10 mt-9 pt-6 border-t border-line w-full max-w-md grid grid-cols-3 gap-4 text-center">
                 <label class="space-y-1.5">
                     <span class="block text-[11px] text-fg-muted">Focus</span>
                     <div class="flex items-center justify-center gap-1.5">
@@ -454,7 +525,7 @@ onBeforeUnmount(() => {
                 </label>
             </div>
 
-            <p class="text-[11px] font-mono text-fg-muted mt-5">
+            <p class="relative z-10 text-[11px] font-mono text-fg-muted mt-5">
                 Focus time so far {{ Math.floor(focusElapsedSeconds / 60) }}m {{ focusElapsedSeconds % 60 }}s
             </p>
         </section>
@@ -532,7 +603,7 @@ onBeforeUnmount(() => {
                         </select>
                     </div>
                 </div>
-                <button type="button" :disabled="saving || loadingItems" @click="finishAndSave" class="btn-primary w-full !py-2.5">
+                <button type="button" :disabled="saving || loadingItems" @click="finishAndSave" class="btn-primary w-full py-2.5!">
                     <Save class="w-4 h-4" aria-hidden="true" />
                     {{ saving ? 'Saving…' : 'Save study session' }}
                 </button>
