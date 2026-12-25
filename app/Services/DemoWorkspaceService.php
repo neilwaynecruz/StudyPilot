@@ -7,14 +7,13 @@ use App\Models\Flashcard;
 use App\Models\FlashcardDeck;
 use App\Models\LearningEvidenceEvent;
 use App\Models\Reviewer;
-use App\Models\StudyBlock;
 use App\Models\StudySession;
 use App\Models\Subject;
 use App\Models\SubjectTopic;
 use App\Models\Task;
-use App\Models\TopicMasterySnapshot;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -25,8 +24,14 @@ final class DemoWorkspaceService
 {
     public function createEphemeralDemoUser(): User
     {
+        return DB::transaction(fn (): User => $this->seedDemoWorkspace());
+    }
+
+    private function seedDemoWorkspace(): User
+    {
         $uuid = Str::lower((string) Str::uuid());
         $today = CarbonImmutable::today();
+        $nowTs = now();
         $semester = '1st Semester 2026-2027';
 
         $user = User::create([
@@ -38,13 +43,14 @@ final class DemoWorkspaceService
             'weekly_study_goal_hours' => 14,
         ]);
 
-        foreach ([1, 2, 3, 4, 5] as $dow) {
-            $user->studyAvailabilities()->create([
-                'day_of_week' => $dow,
-                'start_time' => '19:00:00',
-                'end_time' => '21:00:00',
-            ]);
-        }
+        DB::table('study_availabilities')->insert(array_map(fn (int $dow): array => [
+            'user_id' => $user->id,
+            'day_of_week' => $dow,
+            'start_time' => '19:00:00',
+            'end_time' => '21:00:00',
+            'created_at' => $nowTs,
+            'updated_at' => $nowTs,
+        ], [1, 2, 3, 4, 5]));
 
         $dbms = Subject::create([
             'user_id' => $user->id,
@@ -147,9 +153,6 @@ final class DemoWorkspaceService
             'parent_id' => $dbRoot->id,
             'name' => 'Primary & Foreign Keys',
         ]);
-        $dbNorm->flashcards()->sync([$c1->id, $c2->id]);
-        $dbNorm->reviewers()->sync([$rev->id]);
-        $dbKeys->flashcards()->sync([$c2->id]);
 
         $netRoot = SubjectTopic::create([
             'user_id' => $user->id,
@@ -163,7 +166,7 @@ final class DemoWorkspaceService
             'parent_id' => $netRoot->id,
             'name' => 'VLSM & Subnetting',
         ]);
-        $netOsi = SubjectTopic::create([
+        SubjectTopic::create([
             'user_id' => $user->id,
             'subject_id' => $net->id,
             'parent_id' => $netRoot->id,
@@ -205,10 +208,20 @@ final class DemoWorkspaceService
             'lapse_count' => 2,
             'due_at' => $today->subDay(),
         ]);
-        $netSub->flashcards()->sync([$nc1->id, $nc2->id]);
-        $netSub->reviewers()->sync([$netRev->id]);
 
-        // Seed realistic multi-day evidence so demo visitors see Strong Retention, Repeated Difficulty + overconfidence, and Insufficient Data
+        DB::table('flashcard_subject_topic')->insert([
+            ['flashcard_id' => $c1->id, 'subject_topic_id' => $dbNorm->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+            ['flashcard_id' => $c2->id, 'subject_topic_id' => $dbNorm->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+            ['flashcard_id' => $c2->id, 'subject_topic_id' => $dbKeys->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+            ['flashcard_id' => $nc1->id, 'subject_topic_id' => $netSub->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+            ['flashcard_id' => $nc2->id, 'subject_topic_id' => $netSub->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+        ]);
+        DB::table('reviewer_subject_topic')->insert([
+            ['reviewer_id' => $rev->id, 'subject_topic_id' => $dbNorm->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+            ['reviewer_id' => $netRev->id, 'subject_topic_id' => $netSub->id, 'created_at' => $nowTs, 'updated_at' => $nowTs],
+        ]);
+
+        // Seed realistic multi-day evidence in a single bulk insert so demo launch stays fast on serverless DBs
         $seedEvents = [
             [$dbms->id, $dbNorm->id, $c1->id, 0.85, true, 'good', 6],
             [$dbms->id, $dbNorm->id, $c2->id, 1.00, true, 'easy', 4],
@@ -219,41 +232,51 @@ final class DemoWorkspaceService
             [$net->id, $netSub->id, $nc1->id, 0.00, false, 'again', 1],
             [$net->id, $netSub->id, $nc2->id, 0.00, false, 'again', 0],
         ];
-        foreach ($seedEvents as $idx => [$sid, $tid, $cid, $sc, $pos, $rating, $daysAgo]) {
-            LearningEvidenceEvent::create([
+        DB::table('learning_evidence_events')->insert(array_map(
+            fn (array $row, int $idx): array => [
                 'user_id' => $user->id,
-                'subject_id' => $sid,
-                'subject_topic_id' => $tid,
+                'subject_id' => $row[0],
+                'subject_topic_id' => $row[1],
                 'source_module' => 'flashcard',
                 'source_type' => LearningEvidenceEvent::SOURCE_FLASHCARD_SCHEDULED,
                 'source_id' => 9000 + $idx,
-                'result_score' => $sc,
-                'is_positive' => $pos,
+                'result_score' => $row[3],
+                'is_positive' => $row[4],
                 'is_scheduled' => true,
-                'rating' => $rating,
-                'occurred_at' => $today->subDays($daysAgo)->addHours(10),
-                'metadata' => ['flashcard_id' => $cid],
-            ]);
-        }
+                'rating' => $row[5],
+                'occurred_at' => $today->subDays($row[6])->addHours(10)->toDateTimeString(),
+                'metadata' => json_encode(['flashcard_id' => $row[2]]),
+                'created_at' => $nowTs,
+                'updated_at' => $nowTs,
+            ],
+            $seedEvents,
+            array_keys($seedEvents),
+        ));
 
-        // Seed prior snapshots so 30-day trend & improvement delta render cleanly
-        TopicMasterySnapshot::create([
-            'user_id' => $user->id,
-            'subject_topic_id' => $dbNorm->id,
-            'captured_date' => $today->subDays(6)->toDateString(),
-            'algorithm_version' => TopicMasteryService::ALGORITHM_VERSION,
-            'score' => 68,
-            'status' => 'developing',
-            'evidence_count' => 3,
-        ]);
-        TopicMasterySnapshot::create([
-            'user_id' => $user->id,
-            'subject_topic_id' => $netSub->id,
-            'captured_date' => $today->subDays(4)->toDateString(),
-            'algorithm_version' => TopicMasteryService::ALGORITHM_VERSION,
-            'score' => 42,
-            'status' => 'needs_attention',
-            'evidence_count' => 3,
+        // Seed prior snapshots in one insert + capture live today snapshots
+        DB::table('topic_mastery_snapshots')->insert([
+            [
+                'user_id' => $user->id,
+                'subject_topic_id' => $dbNorm->id,
+                'captured_date' => $today->subDays(6)->toDateString(),
+                'algorithm_version' => TopicMasteryService::ALGORITHM_VERSION,
+                'score' => 68,
+                'status' => 'developing',
+                'evidence_count' => 3,
+                'created_at' => $nowTs,
+                'updated_at' => $nowTs,
+            ],
+            [
+                'user_id' => $user->id,
+                'subject_topic_id' => $netSub->id,
+                'captured_date' => $today->subDays(4)->toDateString(),
+                'algorithm_version' => TopicMasteryService::ALGORITHM_VERSION,
+                'score' => 42,
+                'status' => 'needs_attention',
+                'evidence_count' => 3,
+                'created_at' => $nowTs,
+                'updated_at' => $nowTs,
+            ],
         ]);
         app(TopicMasteryService::class)->captureSnapshotsForTopics($user, [$dbNorm->id, $netSub->id]);
 
@@ -281,31 +304,36 @@ final class DemoWorkspaceService
             'focus_rating' => 4,
         ]);
 
-        // Phase 12 realistic missed block + locked upcoming block for isolated demo visitors
-        StudyBlock::create([
-            'user_id' => $user->id,
-            'subject_id' => $net->id,
-            'task_id' => $netTask->id,
-            'scheduled_start' => $today->subDay()->setTime(19, 0),
-            'scheduled_end' => $today->subDay()->setTime(20, 0),
-            'planned_minutes' => 60,
-            'block_type' => 'planned',
-            'status' => 'scheduled',
-            'is_locked' => false,
-            'reason' => 'Complete remaining VLSM host allocation calculations.',
-        ]);
-
-        StudyBlock::create([
-            'user_id' => $user->id,
-            'subject_id' => $dbms->id,
-            'task_id' => $examTask->id,
-            'scheduled_start' => $today->addDay()->setTime(19, 0),
-            'scheduled_end' => $today->addDay()->setTime(20, 0),
-            'planned_minutes' => 60,
-            'block_type' => 'manual',
-            'status' => 'scheduled',
-            'is_locked' => true,
-            'reason' => 'Locked exam review block.',
+        // Phase 12 realistic missed block + locked upcoming block in one insert
+        DB::table('study_blocks')->insert([
+            [
+                'user_id' => $user->id,
+                'subject_id' => $net->id,
+                'task_id' => $netTask->id,
+                'scheduled_start' => $today->subDay()->setTime(19, 0)->toDateTimeString(),
+                'scheduled_end' => $today->subDay()->setTime(20, 0)->toDateTimeString(),
+                'planned_minutes' => 60,
+                'block_type' => 'planned',
+                'status' => 'scheduled',
+                'is_locked' => false,
+                'reason' => 'Complete remaining VLSM host allocation calculations.',
+                'created_at' => $nowTs,
+                'updated_at' => $nowTs,
+            ],
+            [
+                'user_id' => $user->id,
+                'subject_id' => $dbms->id,
+                'task_id' => $examTask->id,
+                'scheduled_start' => $today->addDay()->setTime(19, 0)->toDateTimeString(),
+                'scheduled_end' => $today->addDay()->setTime(20, 0)->toDateTimeString(),
+                'planned_minutes' => 60,
+                'block_type' => 'manual',
+                'status' => 'scheduled',
+                'is_locked' => true,
+                'reason' => 'Locked exam review block.',
+                'created_at' => $nowTs,
+                'updated_at' => $nowTs,
+            ],
         ]);
 
         return $user;

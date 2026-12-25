@@ -44,7 +44,7 @@ async function loginDemo() {
     error.value = '';
     loading.value = true;
     try {
-        const { data } = await api.post('/demo/start');
+        const { data } = await api.post('/demo/start', {}, { timeout: 60000 });
         auth.setSession(data.user, data.token);
         app.toast('Started an isolated 24-hour demo workspace.');
         router.push('/dashboard');
