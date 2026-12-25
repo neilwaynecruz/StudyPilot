@@ -31,11 +31,11 @@ class SubjectController extends Controller
             $query->active();
         }
 
-        $masteryMap = $masteryService->evaluateAllForUser($user, null, false);
+        $loadedSubjects = $query->orderBy('name')->get();
+        $hasTopics = $loadedSubjects->contains(fn (Subject $s) => $s->topics->isNotEmpty());
+        $masteryMap = $hasTopics ? $masteryService->evaluateAllForUser($user, null, false, null, false) : [];
 
-        $subjects = $query
-            ->orderBy('name')
-            ->get()
+        $subjects = $loadedSubjects
             ->map(function (Subject $subject) use ($healthService, $masteryMap): array {
                 $row = $this->formatSubject($subject, $healthService);
                 $topicIds = $subject->topics->pluck('id');

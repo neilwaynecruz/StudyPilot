@@ -65,7 +65,17 @@ function genIdemKey() {
 }
 
 async function fetchAll(keepStrategy = false) {
-    loading.value = true;
+    const cacheKey = `recovery_${days.value}`;
+    const cached = !keepStrategy ? app.getCached(cacheKey) : null;
+    if (cached) {
+        assessment.value = cached.assessment;
+        strategies.value = cached.strategies;
+        selectedStrategy.value = cached.recommended_strategy || 'balanced';
+        historyData.value = cached.historyData;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     loadError.value = false;
     staleConflict.value = false;
     editedBlocks.value = null;
@@ -81,9 +91,17 @@ async function fetchAll(keepStrategy = false) {
             selectedStrategy.value = payload.recommended_strategy || 'balanced';
         }
         historyData.value = histRes.data.data || { outcomes: null, history: [] };
+        app.setCached(cacheKey, {
+            assessment: assessment.value,
+            strategies: strategies.value,
+            recommended_strategy: payload.recommended_strategy,
+            historyData: historyData.value,
+        });
     } catch {
-        loadError.value = true;
-        app.toast('Could not load Recovery Assistant.', 'error');
+        if (!cached) {
+            loadError.value = true;
+            app.toast('Could not load Recovery Assistant.', 'error');
+        }
     } finally {
         loading.value = false;
     }

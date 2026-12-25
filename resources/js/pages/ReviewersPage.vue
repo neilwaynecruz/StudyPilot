@@ -100,18 +100,26 @@ function onFileChange(e) {
 }
 
 async function fetchReviewers() {
-    loading.value = true;
+    const params = {};
+    if (filters.value.search) params.search = filters.value.search;
+    if (filters.value.subject_id) params.subject_id = filters.value.subject_id;
+    if (filters.value.topic_id) params.topic_id = filters.value.topic_id;
+    if (filters.value.confidence_level) params.confidence_level = filters.value.confidence_level;
+    if (filters.value.weak) params.weak = 1;
+    const cacheKey = `reviewers_${JSON.stringify(params)}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        reviewers.value = cached.reviewers;
+        weakTopics.value = cached.weakTopics;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
-        const params = {};
-        if (filters.value.search) params.search = filters.value.search;
-        if (filters.value.subject_id) params.subject_id = filters.value.subject_id;
-        if (filters.value.topic_id) params.topic_id = filters.value.topic_id;
-        if (filters.value.confidence_level) params.confidence_level = filters.value.confidence_level;
-        if (filters.value.weak) params.weak = 1;
-
         const { data } = await api.get('/reviewers', { params });
         reviewers.value = data.data;
         weakTopics.value = data.weak_topics;
+        app.setCached(cacheKey, { reviewers: reviewers.value, weakTopics: weakTopics.value });
     } catch {
         app.toast('Failed to load reviewers.', 'error');
     } finally {

@@ -228,7 +228,7 @@ final class SpacedRepetitionService
 
             // Record normalized learning evidence and update today's versioned mastery snapshot
             $evidenceService = $this->evidenceService ?? new LearningEvidenceService;
-            $affectedTopicIds = $evidenceService->recordFlashcardReview($review, $card);
+            $affectedTopicIds = $evidenceService->recordFlashcardReview($review, $card, $session->mode);
             if ($affectedTopicIds !== []) {
                 $masteryService = $this->masteryService ?? new TopicMasteryService;
                 $masteryService->captureSnapshotsForTopics($user, $affectedTopicIds, $now);
@@ -236,7 +236,7 @@ final class SpacedRepetitionService
 
             return [
                 'review' => $review,
-                'card' => $card->fresh(['deck.subject', 'reviewer']),
+                'card' => $card,
                 'duplicate' => false,
                 'summary' => $summary,
             ];

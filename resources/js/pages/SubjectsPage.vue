@@ -65,13 +65,18 @@ function openEdit(subject) {
 }
 
 async function fetchSubjects() {
-    loading.value = true;
+    if (!showArchived.value && app.subjectsLoaded) {
+        subjects.value = app.subjects;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
         const { data } = await api.get('/subjects', { params: showArchived.value ? { archived: 1 } : {} });
         subjects.value = data.data;
         if (!showArchived.value) app.setSubjects(data.data);
     } catch {
-        app.toast('Failed to load subjects.', 'error');
+        if (subjects.value.length === 0) app.toast('Failed to load subjects.', 'error');
     } finally {
         loading.value = false;
     }

@@ -111,18 +111,27 @@ async function fetchTasks() {
     taskRequest?.abort();
     const request = new AbortController();
     taskRequest = request;
-    loading.value = true;
+    const params = Object.fromEntries(
+        Object.entries(filters.value).filter(([, v]) => v !== '' && v !== null)
+    );
+    const cacheKey = `tasks_${JSON.stringify(params)}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        tasks.value = cached;
+        ready.value = true;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     taskError.value = false;
     try {
-        const params = Object.fromEntries(
-            Object.entries(filters.value).filter(([, v]) => v !== '' && v !== null)
-        );
         const { data } = await api.get('/tasks', { params, signal: request.signal });
         if (taskRequest !== request) return;
         tasks.value = data.data;
         ready.value = true;
+        app.setCached(cacheKey, tasks.value);
     } catch {
-        if (taskRequest === request && !request.signal.aborted) taskError.value = true;
+        if (taskRequest === request && !request.signal.aborted && !cached) taskError.value = true;
     } finally {
         if (taskRequest === request) loading.value = false;
     }

@@ -40,22 +40,24 @@ final class RecoveryAssessmentService
         $days = max(1, min(14, $days));
         $start = $now->startOfDay();
 
+        $endDate = $start->addDays($days - 1)->toDateString();
+        $allActiveTasks = $precomputed['active_tasks'] ?? $user->tasks()
+            ->with(['subject:id,name,code,color,archived_at', 'subtasks', 'studySessions'])
+            ->where('status', '!=', 'Completed')
+            ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
+            ->orderBy('due_date')
+            ->get();
+
         $detection = $precomputed['detection'] ?? $this->detectionService->detectForUser($user, $days, $now);
-        $forecast = $precomputed['forecast'] ?? $this->forecastService->forecastForPeriod($user, $start, $days, $now);
+        $forecast = $precomputed['forecast'] ?? $this->forecastService->forecastForPeriod($user, $start, $days, $now, null, $allActiveTasks);
         $academicRisk = $precomputed['academic_risk'] ?? $this->academicRiskService->evaluateForUser($user);
         $reviewQueue = $precomputed['review_queue'] ?? $this->reviewQueueService->build($user, null, null, null, 'scheduled', $now);
 
         // Compute non-double-counted remaining workload across active tasks due within horizon (or overdue)
-        $endDate = $start->addDays($days - 1)->toDateString();
-        $activeTasks = isset($precomputed['active_tasks'])
-            ? $precomputed['active_tasks']->filter(fn ($t) => $t->due_date && $t->due_date->toDateString() <= $endDate)->sortBy('due_date')->values()
-            : $user->tasks()
-                ->with(['subject:id,name,code,color,archived_at', 'subtasks', 'studySessions'])
-                ->where('status', '!=', 'Completed')
-                ->whereHas('subject', fn ($q) => $q->whereNull('archived_at'))
-                ->whereDate('due_date', '<=', $endDate)
-                ->orderBy('due_date')
-                ->get();
+        $activeTasks = $allActiveTasks
+            ->filter(fn ($t) => $t->due_date && $t->due_date->toDateString() <= $endDate)
+            ->sortBy('due_date')
+            ->values();
 
         $trueRemainingMinutes = 0;
         $missingEstimateCount = 0;

@@ -22,6 +22,7 @@ const storageKey = computed(() => `studypilot_recall_${auth.user?.id || 'guest'}
 
 const loading = ref(true);
 const submitting = ref(false);
+const finishing = ref(false);
 const session = ref(null);
 const queue = ref([]);
 const currentIndex = ref(0);
@@ -47,6 +48,9 @@ let pointerAxis = null;
 let suppressNextClick = false;
 let feedbackTimer = null;
 let tickHandle = null;
+// Serialized FIFO chain so optimistic UI advances immediately while writes stay strictly ordered
+let submitChain = Promise.resolve();
+let inFlightSubmits = 0;
 
 const currentCard = computed(() => queue.value[currentIndex.value] || null);
 const remainingCount = computed(() => Math.max(0, queue.value.length - currentIndex.value));
@@ -209,7 +213,7 @@ async function initSession() {
 }
 
 function toggleFlip() {
-    if (suppressNextClick || submitting.value || exitingRating.value) {
+    if (suppressNextClick || exitingRating.value || finishing.value) {
         suppressNextClick = false;
         return;
     }
@@ -221,63 +225,90 @@ function isReducedMotion() {
         || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
+function instantRatingSummary(rating) {
+    if (mode.value !== 'scheduled') {
+        return 'Recorded as practice — scheduled review date unchanged.';
+    }
+    return {
+        again: 'Marked Again — scheduled soon.',
+        hard: 'Marked Hard — saving interval…',
+        good: 'Marked Good — saving interval…',
+        easy: 'Marked Easy — saving interval…',
+    }[rating] || 'Rating recorded.';
+}
+
 async function submitRating(rating) {
-    if (!revealed.value || !currentCard.value || !session.value || submitting.value || exitingRating.value) return;
-    submitting.value = true;
+    if (!revealed.value || !currentCard.value || !session.value || exitingRating.value || finishing.value) return;
+
     errorMessage.value = '';
     const card = currentCard.value;
-    persistRecovery();
+    const sessionId = session.value.id;
+    const idemKey = pendingIdemKey.value || generateIdemKey();
+    const cardIndex = currentIndex.value;
+    const isLastCard = cardIndex + 1 >= queue.value.length;
 
-    try {
-        const { data } = await api.post(`/reviews/sessions/${session.value.id}/submit`, {
-            flashcard_id: card.id,
-            rating,
-            idempotency_key: pendingIdemKey.value,
-            expected_version: card.version,
+    // 1. Optimistic immediate state update + instant feedback (0ms perceived latency)
+    ratingsCount.value[rating] = (ratingsCount.value[rating] || 0) + 1;
+    ratingHistory.value[cardIndex] = rating;
+    recallStreak.value = ['good', 'easy'].includes(rating) ? recallStreak.value + 1 : 0;
+    showEphemeralFeedback(instantRatingSummary(rating), rating);
+
+    // 2. Enqueue the actual API submission in a strict FIFO background queue
+    inFlightSubmits += 1;
+    submitting.value = true;
+    const payload = {
+        flashcard_id: card.id,
+        rating,
+        idempotency_key: idemKey,
+        expected_version: card.version,
+    };
+
+    submitChain = submitChain
+        .then(async () => {
+            const { data } = await api.post(`/reviews/sessions/${sessionId}/submit`, payload);
+            if (data.summary) {
+                showEphemeralFeedback(data.summary, data.review?.rating ?? rating);
+            }
+            app.invalidateCache('flashcards');
+        })
+        .catch((e) => {
+            const status = e.response?.status;
+            if (status === 409) {
+                errorMessage.value = 'This card changed in another tab. Return to your flashcards and open a fresh review.';
+                localStorage.removeItem(storageKey.value);
+            } else {
+                errorMessage.value = extractErrorMessage(e, 'Could not save review rating. Try again.');
+            }
+        })
+        .finally(() => {
+            inFlightSubmits = Math.max(0, inFlightSubmits - 1);
+            submitting.value = inFlightSubmits > 0;
         });
 
-        const recordedRating = data.review?.rating ?? rating;
-        ratingsCount.value[recordedRating] = (ratingsCount.value[recordedRating] || 0) + 1;
-        ratingHistory.value[currentIndex.value] = recordedRating;
-        recallStreak.value = ['good', 'easy'].includes(recordedRating) ? recallStreak.value + 1 : 0;
-
-        if (data.summary) {
-            showEphemeralFeedback(data.summary, recordedRating);
-        }
-
-        // Brief directional exit motion (skipped cleanly under Reduce Motion)
-        if (!isReducedMotion()) {
-            exitingRating.value = recordedRating;
-            await new Promise((resolve) => window.setTimeout(resolve, 235));
-            exitingRating.value = null;
-        }
-
-        revealed.value = false;
-        showHint.value = false;
-        currentIndex.value += 1;
-        pendingIdemKey.value = generateIdemKey();
-        persistRecovery();
-
-        if (currentIndex.value >= queue.value.length) {
-            await finishSession(false);
-        }
-    } catch (e) {
+    // 3. Play snappy directional exit immediately without waiting for network round-trip
+    if (!isReducedMotion()) {
+        exitingRating.value = rating;
+        await new Promise((resolve) => window.setTimeout(resolve, 210));
         exitingRating.value = null;
-        const status = e.response?.status;
-        if (status === 409) {
-            errorMessage.value = 'This card changed in another tab. Return to your flashcards and open a fresh review.';
-            localStorage.removeItem(storageKey.value);
-        } else {
-            errorMessage.value = extractErrorMessage(e, 'Could not save review rating. Try again.');
-        }
-    } finally {
-        submitting.value = false;
+    }
+
+    revealed.value = false;
+    showHint.value = false;
+    currentIndex.value = cardIndex + 1;
+    pendingIdemKey.value = generateIdemKey();
+    persistRecovery();
+
+    if (isLastCard) {
+        await finishSession(false);
     }
 }
 
 async function finishSession(skipLog = false) {
-    if (!session.value) return;
+    if (!session.value || finishing.value) return;
+    finishing.value = true;
     try {
+        // Guarantee every optimistic background rating finishes before completing the session
+        await submitChain;
         const duration = Math.max(0, Math.round((Date.now() - startedAtMs.value) / 1000));
         const { data } = await api.post(`/reviews/sessions/${session.value.id}/complete`, {
             duration_seconds: duration,
@@ -286,15 +317,19 @@ async function finishSession(skipLog = false) {
         });
         completedSummary.value = data.data;
         localStorage.removeItem(storageKey.value);
+        app.invalidateCache('flashcards');
+        app.invalidateCache('analytics');
         if (!skipLog) void app.fetchMilestones().catch(() => {});
     } catch (e) {
         errorMessage.value = extractErrorMessage(e, 'Could not complete session.');
+    } finally {
+        finishing.value = false;
     }
 }
 
 // Optional horizontal swipe after reveal (left = Again, right = Good), preserving vertical scroll
 function onCardPointerDown(e) {
-    if (!revealed.value || submitting.value || exitingRating.value || isReducedMotion()) return;
+    if (!revealed.value || exitingRating.value || finishing.value || isReducedMotion()) return;
     if (e.target?.closest?.('button, a')) return;
     pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     pointerAxis = null;
@@ -675,7 +710,7 @@ function formatTimer(sec) {
                 <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <button
                         type="button"
-                        :disabled="submitting || Boolean(exitingRating)"
+                        :disabled="Boolean(exitingRating) || finishing"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-danger hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('again')"
                     >
@@ -684,7 +719,7 @@ function formatTimer(sec) {
                     </button>
                     <button
                         type="button"
-                        :disabled="submitting || Boolean(exitingRating)"
+                        :disabled="Boolean(exitingRating) || finishing"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-warn hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('hard')"
                     >
@@ -693,7 +728,7 @@ function formatTimer(sec) {
                     </button>
                     <button
                         type="button"
-                        :disabled="submitting || Boolean(exitingRating)"
+                        :disabled="Boolean(exitingRating) || finishing"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-safe hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('good')"
                     >
@@ -702,7 +737,7 @@ function formatTimer(sec) {
                     </button>
                     <button
                         type="button"
-                        :disabled="submitting || Boolean(exitingRating)"
+                        :disabled="Boolean(exitingRating) || finishing"
                         class="group rounded-xl px-3 py-3 text-xs font-semibold tone-info hover:-translate-y-0.5 active:translate-y-0 transition shadow-xs"
                         @click="submitRating('easy')"
                     >

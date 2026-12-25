@@ -28,26 +28,24 @@ final class LearningEvidenceService
      *
      * @return array<int, int> Affected subject_topic IDs
      */
-    public function recordFlashcardReview(FlashcardReview $review, Flashcard $card): array
+    public function recordFlashcardReview(FlashcardReview $review, Flashcard $card, ?string $sessionMode = null): array
     {
         if (! isset(self::RATING_SCORES[$review->rating])) {
             return [];
         }
 
-        $card->loadMissing([
-            'deck:id,subject_id',
-            'reviewer:id,confidence_level',
-            'subjectTopics:id,subject_id,archived_at',
-            'deck.subjectTopics:id,subject_id,archived_at',
-        ]);
-        $review->loadMissing('reviewSession:id,mode');
+        $relations = ['deck:id,subject_id', 'subjectTopics:id,subject_id,archived_at'];
+        if ($card->reviewer_id !== null) {
+            $relations[] = 'reviewer:id,confidence_level';
+        }
+        $card->loadMissing($relations);
 
         $subjectId = $card->deck?->subject_id;
         if (! $subjectId) {
             return [];
         }
 
-        // Direct card topics take precedence; fall back to deck-level topics if card has no direct topic links
+        // Direct card topics take precedence; only query deck-level topics if card has no direct topic links
         $topicIds = $card->subjectTopics
             ->whereNull('archived_at')
             ->where('subject_id', $subjectId)
@@ -55,6 +53,7 @@ final class LearningEvidenceService
             ->all();
 
         if ($topicIds === []) {
+            $card->loadMissing('deck.subjectTopics:id,subject_id,archived_at');
             $topicIds = ($card->deck?->subjectTopics ?? collect())
                 ->whereNull('archived_at')
                 ->where('subject_id', $subjectId)
@@ -67,7 +66,11 @@ final class LearningEvidenceService
             return [];
         }
 
-        $mode = $review->reviewSession?->mode ?? ($review->is_scheduled ? 'scheduled' : 'free');
+        if ($sessionMode === null) {
+            $review->loadMissing('reviewSession:id,mode');
+            $sessionMode = $review->reviewSession?->mode;
+        }
+        $mode = $sessionMode ?? ($review->is_scheduled ? 'scheduled' : 'free');
         $sourceType = match ($mode) {
             'scheduled' => LearningEvidenceEvent::SOURCE_FLASHCARD_SCHEDULED,
             'exam' => LearningEvidenceEvent::SOURCE_FLASHCARD_EXAM,

@@ -142,7 +142,18 @@ function heatCellClass(minutes) {
 }
 
 async function load() {
-    loading.value = true;
+    const cacheKey = `analytics_${behaviorDays.value}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        data.value = cached.data;
+        behavior.value = cached.behavior;
+        recommendations.value = cached.recommendations;
+        topicGaps.value = cached.topicGaps;
+        recoveryHistory.value = cached.recoveryHistory;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
         const [aRes, bRes, rRes, gRes, recRes] = await Promise.all([
             api.get('/analytics'),
@@ -156,8 +167,15 @@ async function load() {
         recommendations.value = rRes.data.data || [];
         topicGaps.value = gRes.data?.data || null;
         recoveryHistory.value = recRes.data?.data || null;
+        app.setCached(cacheKey, {
+            data: data.value,
+            behavior: behavior.value,
+            recommendations: recommendations.value,
+            topicGaps: topicGaps.value,
+            recoveryHistory: recoveryHistory.value,
+        });
     } catch {
-        app.toast('Failed to load analytics.', 'error');
+        if (!cached) app.toast('Failed to load analytics.', 'error');
     } finally {
         loading.value = false;
     }

@@ -126,16 +126,26 @@ function chipTone(mastery) {
 }
 
 async function fetchData() {
-    loading.value = true;
+    const cacheKey = `learning_intel_${subjectFilter.value || 'all'}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        data.value = cached;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     loadError.value = false;
     try {
         const res = await api.get('/learning-intelligence', {
             params: subjectFilter.value ? { subject_id: subjectFilter.value } : {},
         });
         data.value = res.data.data;
+        app.setCached(cacheKey, data.value);
     } catch {
-        loadError.value = true;
-        app.toast('Could not load learning intelligence.', 'error');
+        if (!cached) {
+            loadError.value = true;
+            app.toast('Could not load learning intelligence.', 'error');
+        }
     } finally {
         loading.value = false;
     }

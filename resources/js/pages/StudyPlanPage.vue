@@ -75,8 +75,20 @@ const forecastTone = computed(() => {
 let plannerRequest = 0;
 async function fetchAll() {
     const request = ++plannerRequest;
-    loading.value = true;
     const selectedDays = days.value;
+    const cacheKey = `study_plan_${selectedDays}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        forecast.value = cached.forecast;
+        blocks.value = cached.blocks;
+        loadData.value = cached.loadData;
+        subjects.value = cached.subjects;
+        tasks.value = cached.tasks;
+        topicPriorities.value = cached.topicPriorities;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
         const end = new Date(todayIso() + 'T12:00:00');
         end.setDate(end.getDate() + selectedDays - 1);
@@ -97,8 +109,16 @@ async function fetchAll() {
         subjects.value = subData;
         tasks.value = tRes.data.data;
         topicPriorities.value = (gRes.data?.data?.gaps || []).slice(0, 3);
+        app.setCached(cacheKey, {
+            forecast: forecast.value,
+            blocks: blocks.value,
+            loadData: loadData.value,
+            subjects: subjects.value,
+            tasks: tasks.value,
+            topicPriorities: topicPriorities.value,
+        });
     } catch {
-        if (request === plannerRequest) app.toast('Your plan couldn’t load. Try again.', 'error');
+        if (request === plannerRequest && !cached) app.toast('Your plan couldn’t load. Try again.', 'error');
     } finally {
         if (request === plannerRequest) loading.value = false;
     }

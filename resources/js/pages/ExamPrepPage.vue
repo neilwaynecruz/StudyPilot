@@ -47,7 +47,19 @@ const compatibleSubjectTopics = computed(() => {
 });
 
 async function fetchAll() {
-    loading.value = true;
+    const cached = app.getCached('exam_prep');
+    if (cached) {
+        exams.value = cached.exams;
+        reviewers.value = cached.reviewers;
+        decks.value = cached.decks;
+        allTopics.value = cached.allTopics;
+        if (!selectedTaskId.value && exams.value.length > 0) {
+            selectedTaskId.value = exams.value[0].task.id;
+        }
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
         const [exRes, revRes, deckRes, topRes] = await Promise.all([
             api.get('/exam-preparations'),
@@ -59,11 +71,17 @@ async function fetchAll() {
         reviewers.value = revRes.data.data;
         decks.value = deckRes.data.data;
         allTopics.value = topRes.data.data || [];
+        app.setCached('exam_prep', {
+            exams: exams.value,
+            reviewers: reviewers.value,
+            decks: decks.value,
+            allTopics: allTopics.value,
+        });
         if (!selectedTaskId.value && exams.value.length > 0) {
             selectedTaskId.value = exams.value[0].task.id;
         }
     } catch {
-        app.toast('Failed to load exam preparations.', 'error');
+        if (!cached) app.toast('Failed to load exam preparations.', 'error');
     } finally {
         loading.value = false;
     }

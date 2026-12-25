@@ -47,6 +47,16 @@ const maxWeekMins = computed(() => {
     return Math.max(60, ...balance.value.per_subject.map((s) => s.minutes_this_week));
 });
 
+let sessionAuxLoaded = false;
+
+async function ensureSessionOptions() {
+    if (sessionAuxLoaded) return;
+    const [taskRes, revRes] = await Promise.all([api.get('/tasks'), api.get('/reviewers')]);
+    tasks.value = taskRes.data.data;
+    reviewers.value = revRes.data.data;
+    sessionAuxLoaded = true;
+}
+
 function openCreate() {
     formError.value = '';
     form.value = {
@@ -59,24 +69,34 @@ function openCreate() {
         notes: '',
     };
     modalOpen.value = true;
+    void ensureSessionOptions().catch(() => {});
 }
 
 async function fetchAll() {
-    loading.value = true;
+    const cached = app.getCached('study_sessions');
+    if (cached) {
+        sessions.value = cached.sessions;
+        balance.value = cached.balance;
+        subjects.value = cached.subjects;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
-        const [sesRes, subData, taskRes, revRes] = await Promise.all([
+        const [sesRes, subData] = await Promise.all([
             api.get('/study-sessions'),
             app.fetchSubjects(),
-            api.get('/tasks'),
-            api.get('/reviewers'),
         ]);
         sessions.value = sesRes.data.data;
         balance.value = sesRes.data.balance;
         subjects.value = subData;
-        tasks.value = taskRes.data.data;
-        reviewers.value = revRes.data.data;
+        app.setCached('study_sessions', {
+            sessions: sessions.value,
+            balance: balance.value,
+            subjects: subjects.value,
+        });
     } catch {
-        app.toast('Failed to load study sessions.', 'error');
+        if (!cached) app.toast('Failed to load study sessions.', 'error');
     } finally {
         loading.value = false;
     }

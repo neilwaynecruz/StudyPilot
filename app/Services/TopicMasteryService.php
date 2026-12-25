@@ -243,8 +243,13 @@ final class TopicMasteryService
      *
      * @return array<int, array<string, mixed>> Keyed by subject_topic_id
      */
-    public function evaluateAllForUser(User $user, ?int $subjectId = null, bool $includeArchived = false, ?CarbonImmutable $now = null): array
-    {
+    public function evaluateAllForUser(
+        User $user,
+        ?int $subjectId = null,
+        bool $includeArchived = false,
+        ?CarbonImmutable $now = null,
+        bool $includePriorSnapshots = true,
+    ): array {
         $now ??= CarbonImmutable::now();
 
         $topicsQuery = SubjectTopic::query()
@@ -280,17 +285,19 @@ final class TopicMasteryService
             ->get()
             ->groupBy('subject_topic_id');
 
-        // Load latest prior snapshot (at least 1 day earlier, up to 30 days back) for trend delta
-        $priorSnapshots = TopicMasterySnapshot::query()
-            ->where('user_id', $user->id)
-            ->whereIn('subject_topic_id', $topicIds)
-            ->where('captured_date', '<', $now->toDateString())
-            ->where('captured_date', '>=', $now->subDays(30)->toDateString())
-            ->whereNotNull('score')
-            ->orderByDesc('captured_date')
-            ->get()
-            ->groupBy('subject_topic_id')
-            ->map(fn (Collection $snaps) => $snaps->first());
+        // Load latest prior snapshot only when callers need trend deltas
+        $priorSnapshots = $includePriorSnapshots
+            ? TopicMasterySnapshot::query()
+                ->where('user_id', $user->id)
+                ->whereIn('subject_topic_id', $topicIds)
+                ->where('captured_date', '<', $now->toDateString())
+                ->where('captured_date', '>=', $now->subDays(30)->toDateString())
+                ->whereNotNull('score')
+                ->orderByDesc('captured_date')
+                ->get()
+                ->groupBy('subject_topic_id')
+                ->map(fn (Collection $snaps) => $snaps->first())
+            : collect();
 
         $results = [];
         foreach ($topics as $topic) {
@@ -438,6 +445,7 @@ final class TopicMasteryService
         $topics = SubjectTopic::query()
             ->where('user_id', $user->id)
             ->whereIn('id', $topicIds)
+            ->select('id', 'subject_id', 'parent_id')
             ->get();
 
         if ($topics->isEmpty()) {
@@ -446,20 +454,26 @@ final class TopicMasteryService
 
         $subjectIds = $topics->pluck('subject_id')->unique()->all();
         $today = $now->toDateString();
+        $timestamp = now();
+        $upsertRows = [];
 
         foreach ($subjectIds as $subjectId) {
-            $evaluated = $this->evaluateAllForUser($user, $subjectId, true, $now);
+            $evaluated = $this->evaluateAllForUser($user, $subjectId, true, $now, false);
 
-            // Include ancestors of modified topics so parent rollup snapshots stay current too
-            $allSubjectTopics = SubjectTopic::query()
-                ->where('user_id', $user->id)
-                ->where('subject_id', $subjectId)
-                ->select('id', 'parent_id')
-                ->get()
-                ->keyBy('id');
+            // Only query ancestor chain if any modified topic actually has a parent
+            $modifiedInSubject = $topics->where('subject_id', $subjectId);
+            $hasParents = $modifiedInSubject->contains(fn (SubjectTopic $t) => $t->parent_id !== null);
+            $allSubjectTopics = $hasParents
+                ? SubjectTopic::query()
+                    ->where('user_id', $user->id)
+                    ->where('subject_id', $subjectId)
+                    ->select('id', 'parent_id')
+                    ->get()
+                    ->keyBy('id')
+                : $modifiedInSubject->keyBy('id');
 
             $targets = [];
-            foreach ($topics->where('subject_id', $subjectId) as $t) {
+            foreach ($modifiedInSubject as $t) {
                 $cur = $t->id;
                 $seen = [];
                 while ($cur && ! isset($seen[$cur])) {
@@ -474,21 +488,27 @@ final class TopicMasteryService
                     continue;
                 }
                 $ev = $evaluated[$tid];
-                TopicMasterySnapshot::updateOrCreate(
-                    [
-                        'user_id' => $user->id,
-                        'subject_topic_id' => $tid,
-                        'captured_date' => $today,
-                        'algorithm_version' => self::ALGORITHM_VERSION,
-                    ],
-                    [
-                        'score' => $ev['score'],
-                        'status' => $ev['status'],
-                        'evidence_count' => $ev['evidence']['total_events'],
-                        'dimensions' => $ev['dimensions'],
-                    ]
-                );
+                $upsertRows[] = [
+                    'user_id' => $user->id,
+                    'subject_topic_id' => $tid,
+                    'captured_date' => $today,
+                    'algorithm_version' => self::ALGORITHM_VERSION,
+                    'score' => $ev['score'],
+                    'status' => $ev['status'],
+                    'evidence_count' => $ev['evidence']['total_events'],
+                    'dimensions' => json_encode($ev['dimensions']),
+                    'created_at' => $timestamp,
+                    'updated_at' => $timestamp,
+                ];
             }
+        }
+
+        if ($upsertRows !== []) {
+            TopicMasterySnapshot::upsert(
+                $upsertRows,
+                ['user_id', 'subject_topic_id', 'captured_date', 'algorithm_version'],
+                ['score', 'status', 'evidence_count', 'dimensions', 'updated_at'],
+            );
         }
     }
 

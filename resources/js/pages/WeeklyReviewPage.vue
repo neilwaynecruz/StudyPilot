@@ -18,7 +18,20 @@ const reflection = ref({
 });
 
 async function loadWeek(weekStart = null) {
-    loading.value = true;
+    const cacheKey = `weekly_review_${weekStart || 'current'}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        review.value = cached;
+        reflection.value = {
+            went_well: cached.reflection?.went_well || '',
+            challenges: cached.reflection?.challenges || '',
+            improvements: cached.reflection?.improvements || '',
+            next_week_priorities: cached.reflection?.next_week_priorities || '',
+        };
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     try {
         const { data } = await api.get('/weekly-review', {
             params: weekStart ? { week_start: weekStart } : {},
@@ -30,8 +43,9 @@ async function loadWeek(weekStart = null) {
             improvements: data.reflection?.improvements || '',
             next_week_priorities: data.reflection?.next_week_priorities || '',
         };
+        app.setCached(cacheKey, data);
     } catch {
-        app.toast('Failed to load weekly review.', 'error');
+        if (!cached) app.toast('Failed to load weekly review.', 'error');
     } finally {
         loading.value = false;
     }

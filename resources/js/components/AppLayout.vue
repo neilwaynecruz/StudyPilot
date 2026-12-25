@@ -171,7 +171,7 @@ function handleKeydown(event) {
 }
 
 onMounted(() => {
-    if (route.name !== 'dashboard') {
+    if (route.name !== 'dashboard' && !app.notificationsLoaded) {
         app.fetchNotifications().catch(() => {});
     }
     document.addEventListener('click', handleClickOutside);

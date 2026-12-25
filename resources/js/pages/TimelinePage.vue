@@ -26,18 +26,27 @@ async function fetchTimeline() {
     pendingRequest?.abort();
     const request = new AbortController();
     pendingRequest = request;
-    loading.value = true;
+    const params = {};
+    if (subjectFilter.value) params.subject_id = subjectFilter.value;
+    if (hideCompleted.value) params.hide_completed = 1;
+    const cacheKey = `timeline_${JSON.stringify(params)}`;
+    const cached = app.getCached(cacheKey);
+    if (cached) {
+        items.value = cached.items;
+        studyBlocks.value = cached.studyBlocks;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
     loadError.value = false;
     try {
-        const params = {};
-        if (subjectFilter.value) params.subject_id = subjectFilter.value;
-        if (hideCompleted.value) params.hide_completed = 1;
         const { data } = await api.get('/timeline', { params, signal: request.signal });
         if (pendingRequest !== request) return;
         items.value = data.items;
         studyBlocks.value = data.study_blocks || [];
+        app.setCached(cacheKey, { items: items.value, studyBlocks: studyBlocks.value });
     } catch {
-        if (pendingRequest === request && !request.signal.aborted) loadError.value = true;
+        if (pendingRequest === request && !request.signal.aborted && !cached) loadError.value = true;
     } finally {
         if (pendingRequest === request) loading.value = false;
     }

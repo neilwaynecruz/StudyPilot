@@ -30,6 +30,9 @@ const app = useAppStore();
 
 const tab = ref(route.query.tab === 'cards' ? 'cards' : route.query.tab === 'retention' ? 'retention' : 'decks');
 const loading = ref(true);
+const cardsLoaded = ref(false);
+const analyticsLoaded = ref(false);
+const auxLoaded = ref(false);
 
 const decks = ref([]);
 const cards = ref([]);
@@ -125,37 +128,98 @@ async function fetchCards() {
     cards.value = data.data;
 }
 
-async function fetchAll() {
-    loading.value = true;
+async function ensureAuxiliaryData() {
+    if (auxLoaded.value) return;
+    const cachedAux = app.getCached('flashcards_aux');
+    if (cachedAux) {
+        reviewers.value = cachedAux.reviewers;
+        allTopics.value = cachedAux.topics;
+        auxLoaded.value = true;
+        return;
+    }
+    const [revRes, topRes] = await Promise.all([api.get('/reviewers'), api.get('/topics')]);
+    reviewers.value = revRes.data.data;
+    allTopics.value = topRes.data.data || [];
+    auxLoaded.value = true;
+    app.setCached('flashcards_aux', { reviewers: reviewers.value, topics: allTopics.value });
+}
+
+async function ensureAnalytics(force = false) {
+    if (!force && analyticsLoaded.value) return;
+    const cached = !force ? app.getCached('flashcards_analytics') : null;
+    if (cached) {
+        analytics.value = cached;
+        analyticsLoaded.value = true;
+    }
+    const { data } = await api.get('/reviews/analytics');
+    analytics.value = data;
+    analyticsLoaded.value = true;
+    app.setCached('flashcards_analytics', data);
+}
+
+async function switchTab(nextTab) {
+    tab.value = nextTab;
+    if (nextTab === 'cards') {
+        await Promise.all([
+            cardsLoaded.value ? Promise.resolve() : fetchCards().then(() => { cardsLoaded.value = true; }),
+            ensureAuxiliaryData(),
+        ]).catch(() => {});
+    } else if (nextTab === 'retention') {
+        await ensureAnalytics().catch(() => {});
+    }
+}
+
+async function fetchAll(force = false) {
+    const cachedHome = !force ? app.getCached('flashcards_home') : null;
+    if (cachedHome) {
+        subjects.value = cachedHome.subjects;
+        decks.value = cachedHome.decks;
+        queueSummary.value = cachedHome.queueSummary;
+        loading.value = false;
+    } else {
+        loading.value = true;
+    }
+
     try {
-        const [subData, revRes, qRes, aRes, topRes] = await Promise.all([
+        const [subData, qRes] = await Promise.all([
             app.fetchSubjects(),
-            api.get('/reviewers'),
             api.get('/reviews/queue'),
-            api.get('/reviews/analytics'),
-            api.get('/topics'),
+            fetchDecks(),
         ]);
         subjects.value = subData;
-        reviewers.value = revRes.data.data;
         queueSummary.value = qRes.data;
-        analytics.value = aRes.data;
-        allTopics.value = topRes.data.data || [];
-        await Promise.all([fetchDecks(), fetchCards()]);
+        app.setCached('flashcards_home', {
+            subjects: subjects.value,
+            decks: decks.value,
+            queueSummary: queueSummary.value,
+        });
+
+        // Refresh active secondary tab in background if user is currently on it
+        if (tab.value === 'cards') {
+            await Promise.all([fetchCards().then(() => { cardsLoaded.value = true; }), ensureAuxiliaryData()]);
+        } else if (tab.value === 'retention') {
+            await ensureAnalytics(force);
+        } else if (force) {
+            cardsLoaded.value = false;
+            analyticsLoaded.value = false;
+            app.invalidateCache('flashcards_analytics');
+        }
     } catch {
-        app.toast('Failed to load flashcards workspace.', 'error');
+        if (!cachedHome) app.toast('Failed to load flashcards workspace.', 'error');
     } finally {
         loading.value = false;
     }
 }
 
-function openCreateDeck() {
+async function openCreateDeck() {
     editingDeckId.value = null;
     deckError.value = '';
     deckForm.value = { subject_id: subjects.value[0]?.id || '', name: '', description: '', topic_ids: [] };
     deckModalOpen.value = true;
+    void ensureAuxiliaryData().catch(() => {});
 }
 
-function openEditDeck(deck) {
+async function openEditDeck(deck) {
     editingDeckId.value = deck.id;
     deckError.value = '';
     deckForm.value = {
@@ -165,6 +229,7 @@ function openEditDeck(deck) {
         topic_ids: (deck.topics || []).map((t) => t.id),
     };
     deckModalOpen.value = true;
+    void ensureAuxiliaryData().catch(() => {});
 }
 
 async function saveDeck() {
@@ -232,6 +297,7 @@ function openCreateCard(prefillDeckId = '', prefillReviewer = null) {
         topic_ids: (prefillReviewer?.topics || []).map((t) => t.id),
     };
     cardModalOpen.value = true;
+    void ensureAuxiliaryData().catch(() => {});
 }
 
 function openEditCard(card) {
@@ -250,6 +316,7 @@ function openEditCard(card) {
         topic_ids: (card.topics || []).map((t) => t.id),
     };
     cardModalOpen.value = true;
+    void ensureAuxiliaryData().catch(() => {});
 }
 
 async function saveCard() {
@@ -321,9 +388,10 @@ function startPractice(deckId = null, mode = 'scheduled') {
 onMounted(async () => {
     await fetchAll();
     if (route.query.create_from_reviewer) {
+        await ensureAuxiliaryData().catch(() => {});
         const rev = reviewers.value.find((r) => Number(r.id) === Number(route.query.create_from_reviewer));
         if (rev) {
-            tab.value = 'cards';
+            await switchTab('cards');
             openCreateCard('', rev);
         }
     }
@@ -364,7 +432,7 @@ onMounted(async () => {
                 :aria-selected="tab === item.id"
                 class="px-3.5 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap"
                 :class="tab === item.id ? 'border-accent text-fg' : 'border-transparent text-fg-muted hover:text-fg'"
-                @click="tab = item.id"
+                @click="switchTab(item.id)"
             >
                 {{ item.label }}
             </button>
@@ -487,7 +555,7 @@ onMounted(async () => {
                                     <Play class="w-3 h-3" aria-hidden="true" /> Review
                                 </button>
                                 <button type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="startPractice(d.id, 'free')">Practice</button>
-                                <button type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="cardFilterDeck = d.id; tab = 'cards'; fetchCards()">Cards</button>
+                                <button type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="cardFilterDeck = d.id; switchTab('cards'); fetchCards()">Cards</button>
                             </template>
                             <button v-else type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="toggleArchiveDeck(d)">
                                 <RotateCcw class="w-3 h-3" aria-hidden="true" /> Restore

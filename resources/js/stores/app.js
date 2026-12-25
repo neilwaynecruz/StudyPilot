@@ -10,6 +10,7 @@ export const useAppStore = defineStore('app', {
         subjects: [],
         subjectsLoaded: false,
         dashboardData: null,
+        pageCache: {},
         notifications: [],
         notificationsLoaded: false,
         unreadCount: 0,
@@ -66,6 +67,24 @@ export const useAppStore = defineStore('app', {
 
         invalidateSubjects() {
             this.subjectsLoaded = false;
+        },
+
+        getCached(key) {
+            return this.pageCache[key] ?? null;
+        },
+
+        setCached(key, value) {
+            this.pageCache[key] = value;
+        },
+
+        invalidateCache(prefix = '') {
+            if (!prefix) {
+                this.pageCache = {};
+                return;
+            }
+            for (const k of Object.keys(this.pageCache)) {
+                if (k.startsWith(prefix)) delete this.pageCache[k];
+            }
         },
 
         hydrateFromDashboard(payload) {
