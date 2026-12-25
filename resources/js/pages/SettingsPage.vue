@@ -205,8 +205,8 @@ async function saveProfile() {
     profileSaving.value = true;
     profileError.value = '';
     try {
-        await auth.updateProfile(profile.value);
-        app.toast('Profile saved.');
+        const res = await auth.updateProfile(profile.value);
+        app.toast(res?.message || 'Profile saved.');
     } catch (e) {
         profileError.value = extractErrorMessage(e, 'Could not update profile.');
     } finally {

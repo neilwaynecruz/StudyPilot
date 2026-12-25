@@ -277,7 +277,11 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Email verified.',
-            'user' => $this->formatUser($user->fresh()),
+            'user' => [
+                'id' => $user->id,
+                'email_verified_at' => $user->fresh()->email_verified_at?->toIso8601String(),
+                'is_email_verified' => true,
+            ],
         ]);
     }
 
@@ -311,6 +315,8 @@ class AuthController extends Controller
             'study_preferences' => $user->studyPreference()->first()?->toArray(),
             'study_plans' => $user->studyPlans()->get()->toArray(),
             'study_blocks' => $user->studyBlocks()->get()->toArray(),
+            'recovery_plans' => $user->recoveryPlans()->get()->toArray(),
+            'subject_topics' => $user->subjectTopics()->get()->toArray(),
             'flashcard_decks' => $user->flashcardDecks()->get()->toArray(),
             'flashcards' => $user->flashcards()->get()->toArray(),
             'flashcard_reviews' => $user->flashcardReviews()->get()->toArray(),

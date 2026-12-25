@@ -110,10 +110,12 @@ class PasswordResetAndEmailVerificationTest extends TestCase
         // Tampered signature rejected
         $this->getJson($signed.'tampered')->assertStatus(403);
 
-        // Valid signature verifies email
+        // Valid signature verifies email without exposing unnecessary profile PII
         $this->getJson($signed)
             ->assertOk()
-            ->assertJsonPath('user.is_email_verified', true);
+            ->assertJsonPath('user.is_email_verified', true)
+            ->assertJsonMissingPath('user.email')
+            ->assertJsonMissingPath('user.name');
 
         $this->assertNotNull($user->fresh()->email_verified_at);
     }
