@@ -36,6 +36,22 @@
     --botanical-tree-1: #276A55;
     --botanical-tree-2: #1B4E3E;
     --botanical-sun: rgba(255, 249, 232, 0.9);
+    --focus-sky-break-a: #F4E7D5;
+    --focus-sky-break-b: #F8F3E8;
+    --focus-wind: rgba(39, 106, 85, 0.42);
+    --focus-cloud: rgba(255, 254, 249, 0.72);
+    --focus-mist: rgba(255, 253, 246, 0.48);
+    --focus-leaf: #2E7D63;
+    --focus-leaf-alt: #D9854E;
+    --focus-trail: rgba(255, 253, 248, 0.85);
+    --focus-trail-done: #226853;
+    --focus-walker: #183A2F;
+    --focus-walker-scarf: #EAA16B;
+    --focus-cottage: #1E4D3E;
+    --focus-cottage-roof: #14362B;
+    --focus-star: rgba(255, 255, 255, 0);
+    --focus-moon-opacity: 0;
+    --focus-sun-opacity: 1;
     --accent-apricot: #EAA16B;
     --accent-gold: #EBCB6C;
     --accent-violet: #8A82B8;
@@ -111,13 +127,29 @@
     --brand-accent-border: rgba(124, 196, 158, 0.30);
     --brand-accent-fg: #0D1914;
 
-    --botanical-sky-a: #162A23;
-    --botanical-sky-b: #1B2723;
-    --botanical-hill-1: #234538;
-    --botanical-hill-2: #1C372D;
-    --botanical-tree-1: #2E614D;
-    --botanical-tree-2: #1F4537;
-    --botanical-sun: rgba(235, 203, 108, 0.14);
+    --botanical-sky-a: #13251F;
+    --botanical-sky-b: #192924;
+    --botanical-hill-1: #214135;
+    --botanical-hill-2: #19342A;
+    --botanical-tree-1: #2B5B48;
+    --botanical-tree-2: #1B3E31;
+    --botanical-sun: rgba(235, 203, 108, 0.16);
+    --focus-sky-break-a: #24231D;
+    --focus-sky-break-b: #1B2722;
+    --focus-wind: rgba(144, 209, 175, 0.34);
+    --focus-cloud: rgba(124, 196, 158, 0.08);
+    --focus-mist: rgba(144, 209, 175, 0.10);
+    --focus-leaf: #F0D278;
+    --focus-leaf-alt: #EAA16B;
+    --focus-trail: rgba(180, 214, 196, 0.36);
+    --focus-trail-done: #7CC49E;
+    --focus-walker: #E8F2EC;
+    --focus-walker-scarf: #EAA16B;
+    --focus-cottage: #295544;
+    --focus-cottage-roof: #142C23;
+    --focus-star: rgba(242, 236, 208, 0.72);
+    --focus-moon-opacity: 1;
+    --focus-sun-opacity: 0;
     --accent-apricot: #E8A66E;
     --accent-gold: #E8C96D;
     --accent-violet: #A39AD4;
@@ -347,10 +379,15 @@
 .botanical-hero {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(135deg, var(--botanical-sky-a) 0%, var(--botanical-sky-b) 100%);
+    background: linear-gradient(155deg, var(--botanical-sky-a) 0%, var(--botanical-sky-b) 100%);
     border: 1px solid var(--border-line);
     border-radius: 20px;
     box-shadow: var(--shadow-subtle);
+    transition: background 600ms ease;
+}
+
+.botanical-hero.is-break-stage {
+    background: linear-gradient(155deg, var(--focus-sky-break-a) 0%, var(--focus-sky-break-b) 100%);
 }
 
 .input-field {
@@ -603,10 +640,11 @@ label > span:has(+ :required)::after {
 }
 
 .reduce-motion .navigation-progress span,
-.reduce-motion .dashboard-greeting-name { animation: none; }
+.reduce-motion .dashboard-greeting-name,
+.reduce-motion .focus-scene * { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-    .navigation-progress span, .dashboard-intro, .milestone-celebration, .dashboard-greeting-name {
-        animation: none;
+    .navigation-progress span, .dashboard-intro, .milestone-celebration, .dashboard-greeting-name, .focus-scene * {
+        animation: none !important;
     }
 }

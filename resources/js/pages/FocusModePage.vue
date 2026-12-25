@@ -387,7 +387,10 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Signature serene botanical timer stage -->
-        <section class="botanical-hero px-6 pt-8 pb-24 sm:pt-11 sm:pb-28 flex flex-col items-center text-center">
+        <section
+            class="botanical-hero px-5 pt-6 pb-36 sm:px-8 sm:pt-8 sm:pb-44 flex flex-col items-center text-center"
+            :class="{ 'is-break-stage': isBreak }"
+        >
             <BotanicalHorizon
                 variant="focus"
                 :scene="scene"
@@ -397,9 +400,9 @@ onBeforeUnmount(() => {
                 :progress="phaseProgress"
             />
 
-            <!-- Top controls: Timer mode tabs + subtle scene ambience switcher -->
-            <div class="relative z-10 w-full flex flex-col lg:flex-row items-center justify-center gap-2.5 lg:min-h-10">
-                <div role="tablist" aria-label="Timer mode" class="inline-flex flex-wrap justify-center gap-1 rounded-full border border-line bg-surface/90 backdrop-blur-sm p-1 shadow-xs">
+            <!-- Symmetrical top bar: Timer modes left, Scene ambience right -->
+            <div class="relative z-10 w-full flex flex-col md:flex-row items-center justify-between gap-3">
+                <div role="tablist" aria-label="Timer mode" class="inline-flex flex-wrap justify-center gap-1 rounded-full border border-line/90 bg-surface/88 backdrop-blur-md p-1 shadow-xs">
                     <button
                         v-for="tab in [
                             { id: 'focus', label: 'Focus' },
@@ -412,7 +415,7 @@ onBeforeUnmount(() => {
                         role="tab"
                         :aria-selected="phase === tab.id"
                         @click="switchPhase(tab.id)"
-                        class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition"
+                        class="px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition"
                         :class="phase === tab.id
                             ? 'bg-accent text-accent-fg font-semibold shadow-xs'
                             : 'text-fg-secondary hover:text-fg'"
@@ -424,7 +427,7 @@ onBeforeUnmount(() => {
                 <div
                     role="radiogroup"
                     aria-label="Focus scene animation"
-                    class="lg:absolute lg:right-0 inline-flex items-center gap-0.5 rounded-full border border-line bg-surface/85 backdrop-blur-sm p-0.5 shadow-xs"
+                    class="inline-flex items-center gap-0.5 rounded-full border border-line/90 bg-surface/85 backdrop-blur-md p-1 shadow-xs"
                 >
                     <button
                         v-for="opt in sceneOptions"
@@ -433,37 +436,62 @@ onBeforeUnmount(() => {
                         role="radio"
                         :aria-checked="scene === opt.id"
                         @click="selectScene(opt.id)"
-                        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition"
                         :class="scene === opt.id
                             ? 'bg-accent-soft text-accent font-semibold'
                             : 'text-fg-muted hover:text-fg'"
                     >
-                        <component :is="opt.icon" class="w-3 h-3" aria-hidden="true" />
+                        <component :is="opt.icon" class="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{{ opt.label }}</span>
                     </button>
                 </div>
             </div>
 
-            <div class="relative z-10 mt-5 text-xs text-fg-secondary font-medium max-w-md truncate bg-surface/75 backdrop-blur-xs border border-line/70 rounded-full px-3.5 py-1">
-                <template v-if="isBreak">Take a short breather — break time is not added to study hours.</template>
-                <template v-else-if="selectedType === 'task' && activeTask">
-                    <span class="font-mono text-accent">{{ activeTask.subject?.code }}</span> · {{ activeTask.title }}
-                </template>
-                <template v-else-if="selectedType === 'reviewer' && activeReviewer">
-                    <span class="font-mono text-accent">{{ activeReviewer.subject?.code }}</span> · {{ activeReviewer.topic }}
-                </template>
-                <template v-else>Select a task or reviewer below</template>
+            <!-- Active focus context pill with live session pulse -->
+            <div class="relative z-10 mt-7 sm:mt-9 inline-flex items-center gap-2 text-xs text-fg-secondary font-medium max-w-md bg-surface/82 backdrop-blur-md border border-line/80 rounded-full px-4 py-1.5 shadow-xs">
+                <span
+                    class="w-2 h-2 rounded-full shrink-0 transition-colors"
+                    :class="running
+                        ? (isBreak ? 'bg-[var(--accent-apricot)] animate-pulse' : 'bg-accent animate-pulse')
+                        : 'bg-fg-muted/45'"
+                    aria-hidden="true"
+                />
+                <span class="truncate">
+                    <template v-if="isBreak">Take a short breather — break time is not added to study hours.</template>
+                    <template v-else-if="selectedType === 'task' && activeTask">
+                        <span class="font-mono font-semibold text-accent">{{ activeTask.subject?.code }}</span> · {{ activeTask.title }}
+                    </template>
+                    <template v-else-if="selectedType === 'reviewer' && activeReviewer">
+                        <span class="font-mono font-semibold text-accent">{{ activeReviewer.subject?.code }}</span> · {{ activeReviewer.topic }}
+                    </template>
+                    <template v-else>Select a task or reviewer below</template>
+                </span>
             </div>
 
-            <div class="relative z-10 font-mono font-bold text-6xl sm:text-[88px] leading-none tracking-tight text-fg tabular-nums my-7 sm:my-9 select-none">
-                {{ displayTime }}
+            <!-- Centerpiece countdown + whisper-thin session progress bar -->
+            <div class="relative z-10 my-6 sm:my-7 flex flex-col items-center">
+                <div class="font-mono font-bold text-6xl sm:text-[88px] leading-none tracking-tight text-fg tabular-nums select-none">
+                    {{ displayTime }}
+                </div>
+                <div
+                    v-if="phase !== 'stopwatch'"
+                    class="mt-4 w-44 sm:w-52 h-1 rounded-full bg-fg/10 overflow-hidden"
+                    aria-hidden="true"
+                >
+                    <div
+                        class="h-full rounded-full transition-all duration-700 ease-linear"
+                        :class="isBreak ? 'bg-[var(--accent-apricot)]' : 'bg-accent'"
+                        :style="{ width: `${Math.round(phaseProgress * 100)}%` }"
+                    />
+                </div>
             </div>
 
-            <div class="relative z-10 flex items-center gap-3">
+            <!-- Primary transport buttons -->
+            <div class="relative z-10 flex items-center justify-center gap-3">
                 <button
                     type="button"
                     @click="running ? pauseTimer() : startTimer()"
-                    class="inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-accent-fg font-semibold px-8 py-3 text-sm shadow-sm transition"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-accent-fg font-semibold min-w-34 px-8 py-3 text-sm shadow-sm transition"
                 >
                     <Pause v-if="running" class="w-4 h-4" aria-hidden="true" />
                     <Play v-else class="w-4 h-4" aria-hidden="true" />
@@ -472,62 +500,60 @@ onBeforeUnmount(() => {
                 <button
                     type="button"
                     @click="resetTimer"
-                    class="inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface/92 backdrop-blur-sm hover:bg-surface text-fg font-medium px-6 py-3 text-sm transition"
+                    class="inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface/92 backdrop-blur-md hover:bg-surface text-fg font-medium px-6 py-3 text-sm transition"
                 >
                     <RotateCcw class="w-4 h-4" aria-hidden="true" />
                     Reset
                 </button>
             </div>
 
-            <!-- Duration inputs (PomodoroFocus bottom controls) -->
-            <div class="relative z-10 mt-9 pt-6 border-t border-line w-full max-w-md grid grid-cols-3 gap-4 text-center">
-                <label class="space-y-1.5">
-                    <span class="block text-[11px] text-fg-muted">Focus</span>
-                    <div class="flex items-center justify-center gap-1.5">
-                        <input
-                            type="number"
-                            min="1"
-                            max="180"
-                            :value="durations.focus"
-                            @change="updateDuration('focus', $event.target.value)"
-                            class="w-16 text-center font-mono text-sm rounded-lg border border-line-strong bg-canvas py-1.5 text-fg"
-                        />
-                        <span class="text-xs text-fg-muted">min</span>
-                    </div>
+            <!-- Unified frosted glass duration & logged-time control bar (aligned cleanly above diorama) -->
+            <div class="relative z-10 mt-8 inline-flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 rounded-2xl border border-line/85 bg-surface/80 backdrop-blur-md px-5 py-3 shadow-xs">
+                <label class="inline-flex items-center gap-2 text-xs text-fg-secondary">
+                    <span class="font-medium">Focus</span>
+                    <input
+                        type="number"
+                        min="1"
+                        max="180"
+                        :value="durations.focus"
+                        @change="updateDuration('focus', $event.target.value)"
+                        class="w-13 text-center font-mono text-xs font-semibold rounded-lg border border-line-strong bg-canvas/90 py-1 text-fg"
+                    />
+                    <span class="text-[11px] text-fg-muted">m</span>
                 </label>
-                <label class="space-y-1.5">
-                    <span class="block text-[11px] text-fg-muted">Break</span>
-                    <div class="flex items-center justify-center gap-1.5">
-                        <input
-                            type="number"
-                            min="1"
-                            max="60"
-                            :value="durations.break"
-                            @change="updateDuration('break', $event.target.value)"
-                            class="w-16 text-center font-mono text-sm rounded-lg border border-line-strong bg-canvas py-1.5 text-fg"
-                        />
-                        <span class="text-xs text-fg-muted">min</span>
-                    </div>
-                </label>
-                <label class="space-y-1.5">
-                    <span class="block text-[11px] text-fg-muted">Long break</span>
-                    <div class="flex items-center justify-center gap-1.5">
-                        <input
-                            type="number"
-                            min="1"
-                            max="90"
-                            :value="durations.long_break"
-                            @change="updateDuration('long_break', $event.target.value)"
-                            class="w-16 text-center font-mono text-sm rounded-lg border border-line-strong bg-canvas py-1.5 text-fg"
-                        />
-                        <span class="text-xs text-fg-muted">min</span>
-                    </div>
-                </label>
-            </div>
 
-            <p class="relative z-10 text-[11px] font-mono text-fg-muted mt-5">
-                Focus time so far {{ Math.floor(focusElapsedSeconds / 60) }}m {{ focusElapsedSeconds % 60 }}s
-            </p>
+                <label class="inline-flex items-center gap-2 text-xs text-fg-secondary">
+                    <span class="font-medium">Break</span>
+                    <input
+                        type="number"
+                        min="1"
+                        max="60"
+                        :value="durations.break"
+                        @change="updateDuration('break', $event.target.value)"
+                        class="w-13 text-center font-mono text-xs font-semibold rounded-lg border border-line-strong bg-canvas/90 py-1 text-fg"
+                    />
+                    <span class="text-[11px] text-fg-muted">m</span>
+                </label>
+
+                <label class="inline-flex items-center gap-2 text-xs text-fg-secondary">
+                    <span class="font-medium">Long</span>
+                    <input
+                        type="number"
+                        min="1"
+                        max="90"
+                        :value="durations.long_break"
+                        @change="updateDuration('long_break', $event.target.value)"
+                        class="w-13 text-center font-mono text-xs font-semibold rounded-lg border border-line-strong bg-canvas/90 py-1 text-fg"
+                    />
+                    <span class="text-[11px] text-fg-muted">m</span>
+                </label>
+
+                <span class="hidden sm:inline-block w-px h-4 bg-line-strong" aria-hidden="true" />
+
+                <span class="font-mono text-[11px] text-fg-secondary">
+                    Logged <strong class="text-fg">{{ Math.floor(focusElapsedSeconds / 60) }}m {{ focusElapsedSeconds % 60 }}s</strong>
+                </span>
+            </div>
         </section>
 
         <!-- Context & Session Save -->
