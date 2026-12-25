@@ -52,6 +52,11 @@
     --focus-star: rgba(255, 255, 255, 0);
     --focus-moon-opacity: 0;
     --focus-sun-opacity: 1;
+    --fc-card-front: #FCFBF8;
+    --fc-card-back: #F4F9F6;
+    --fc-stack-1: #F2F6F3;
+    --fc-stack-2: #E6EFE9;
+    --fc-paper-shadow: 0 14px 32px -18px rgba(22, 41, 34, 0.20), 0 2px 6px rgba(22, 41, 34, 0.05);
     --accent-apricot: #EAA16B;
     --accent-gold: #EBCB6C;
     --accent-violet: #8A82B8;
@@ -150,6 +155,11 @@
     --focus-star: rgba(242, 236, 208, 0.72);
     --focus-moon-opacity: 1;
     --focus-sun-opacity: 0;
+    --fc-card-front: #17221E;
+    --fc-card-back: #1B2A24;
+    --fc-stack-1: #131D19;
+    --fc-stack-2: #101815;
+    --fc-paper-shadow: 0 18px 38px -18px rgba(0, 0, 0, 0.62), 0 2px 8px rgba(0, 0, 0, 0.34);
     --accent-apricot: #E8A66E;
     --accent-gold: #E8C96D;
     --accent-violet: #A39AD4;
@@ -641,10 +651,258 @@ label > span:has(+ :required)::after {
 
 .reduce-motion .navigation-progress span,
 .reduce-motion .dashboard-greeting-name,
-.reduce-motion .focus-scene * { animation: none !important; }
+.reduce-motion .focus-scene *,
+.reduce-motion .fc-animated,
+.reduce-motion .fc-animated * { animation: none !important; transition-duration: 0.01ms !important; }
 
 @media (prefers-reduced-motion: reduce) {
-    .navigation-progress span, .dashboard-intro, .milestone-celebration, .dashboard-greeting-name, .focus-scene * {
+    .navigation-progress span, .dashboard-intro, .milestone-celebration, .dashboard-greeting-name, .focus-scene *,
+    .fc-animated, .fc-animated * {
         animation: none !important;
+        transition-duration: 0.01ms !important;
     }
+}
+
+/* Tactile Botanical Flashcards: 3D index-card flip, stacked deck depth, directional exits, completion celebration */
+.fc-deck-stage {
+    position: relative;
+    perspective: 1200px;
+}
+
+.fc-stack-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    border: 1px solid var(--border-line);
+    pointer-events: none;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease;
+}
+
+.fc-stack-1 {
+    background-color: var(--fc-stack-1);
+    transform: translateY(10px) scale(0.962);
+    z-index: 1;
+}
+
+.fc-stack-2 {
+    background-color: var(--fc-stack-2);
+    transform: translateY(20px) scale(0.924);
+    opacity: 0.85;
+    z-index: 0;
+}
+
+.fc-deck-stage.is-exiting .fc-stack-1 {
+    transform: translateY(4px) scale(0.985);
+}
+
+.fc-deck-stage.is-exiting .fc-stack-2 {
+    transform: translateY(12px) scale(0.955);
+}
+
+.fc-card-shell {
+    position: relative;
+    z-index: 2;
+    touch-action: pan-y;
+    will-change: transform, opacity;
+}
+
+.fc-card-enter {
+    animation: fc-rise-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fc-rise-in {
+    from {
+        opacity: 0.35;
+        transform: translateY(12px) scale(0.965);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.fc-exit-again {
+    animation: fc-exit-again 260ms cubic-bezier(0.36, 0, 0.66, -0.2) forwards;
+}
+
+@keyframes fc-exit-again {
+    0% { transform: translateX(0) rotate(0deg); opacity: 1; }
+    24% { transform: translateX(-10px) rotate(-1.6deg); opacity: 1; }
+    46% { transform: translateX(8px) rotate(1.2deg); opacity: 0.95; }
+    100% { transform: translate(-44px, 20px) rotate(-5deg) scale(0.94); opacity: 0; }
+}
+
+.fc-exit-hard {
+    animation: fc-exit-hard 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes fc-exit-hard {
+    to {
+        transform: translate(-64px, 8px) rotate(-4deg) scale(0.95);
+        opacity: 0;
+    }
+}
+
+.fc-exit-good {
+    animation: fc-exit-good 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fc-exit-good {
+    to {
+        transform: translate(78px, -10px) rotate(4.5deg) scale(0.96);
+        opacity: 0;
+    }
+}
+
+.fc-exit-easy {
+    animation: fc-exit-easy 250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fc-exit-easy {
+    to {
+        transform: translate(92px, -28px) rotate(6deg) scale(0.95);
+        opacity: 0;
+    }
+}
+
+.fc-card-inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+    min-height: 280px;
+}
+
+.fc-card-inner.is-flipped {
+    transform: rotateY(180deg);
+}
+
+.fc-face {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--border-line);
+    box-shadow: var(--fc-paper-shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.fc-face-front {
+    background-color: var(--fc-card-front);
+}
+
+.fc-face-back {
+    background-color: var(--fc-card-back);
+    transform: rotateY(180deg);
+}
+
+.fc-card-inner.is-flipped .fc-face-front {
+    pointer-events: none;
+}
+
+.fc-card-inner:not(.is-flipped) .fc-face-back {
+    pointer-events: none;
+}
+
+/* Reduced motion: clean instant cross-fade instead of 3D flip or flying exit */
+.reduce-motion .fc-card-inner,
+.reduce-motion .fc-card-inner.is-flipped {
+    transform: none !important;
+}
+
+.reduce-motion .fc-face-back {
+    transform: none !important;
+}
+
+.reduce-motion .fc-card-inner:not(.is-flipped) .fc-face-back {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.reduce-motion .fc-card-inner.is-flipped .fc-face-front {
+    opacity: 0;
+    visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fc-card-inner,
+    .fc-card-inner.is-flipped,
+    .fc-face-back {
+        transform: none !important;
+    }
+    .fc-card-inner:not(.is-flipped) .fc-face-back,
+    .fc-card-inner.is-flipped .fc-face-front {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+/* Tactile stacked deck card on Decks workspace */
+.fc-deck-card {
+    position: relative;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.fc-deck-card::before {
+    content: "";
+    position: absolute;
+    inset: 6px 10px -6px 10px;
+    border-radius: 16px;
+    background-color: var(--fc-stack-1);
+    border: 1px solid var(--border-line);
+    z-index: -1;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fc-deck-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-line-strong);
+    box-shadow: var(--shadow-hover);
+}
+
+.fc-deck-card:hover::before {
+    transform: translateY(2px);
+}
+
+/* Session complete SVG botanical checkmark draw + rising sparkles */
+.fc-check-ring {
+    stroke-dasharray: 220;
+    stroke-dashoffset: 220;
+    animation: fc-draw 620ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+
+.fc-check-mark {
+    stroke-dasharray: 64;
+    stroke-dashoffset: 64;
+    animation: fc-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 420ms forwards;
+}
+
+@keyframes fc-draw {
+    to { stroke-dashoffset: 0; }
+}
+
+.fc-spark {
+    opacity: 0;
+    animation: fc-spark-rise 1.4s ease-out 360ms forwards;
+}
+
+.fc-spark-2 { animation-delay: 460ms; }
+.fc-spark-3 { animation-delay: 540ms; }
+.fc-spark-4 { animation-delay: 420ms; }
+
+@keyframes fc-spark-rise {
+    0% { transform: translateY(4px) scale(0.5); opacity: 0; }
+    35% { opacity: 0.95; }
+    100% { transform: translateY(-22px) scale(0.35); opacity: 0; }
+}
+
+.fc-streak-pop {
+    animation: fc-streak-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fc-streak-pop {
+    0% { transform: scale(0.84); opacity: 0; }
+    65% { transform: scale(1.06); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
 }

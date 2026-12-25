@@ -14,6 +14,7 @@ import {
     Eye,
     AlertCircle,
     BookOpen,
+    RotateCw,
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
@@ -60,6 +61,7 @@ const editingCardId = ref(null);
 const savingCard = ref(false);
 const cardError = ref('');
 const cardPreviewSide = ref('edit');
+const previewFlipped = ref(false);
 const cardForm = ref({
     deck_id: '',
     reviewer_id: '',
@@ -215,6 +217,7 @@ function openCreateCard(prefillDeckId = '', prefillReviewer = null) {
     editingCardId.value = null;
     cardError.value = '';
     cardPreviewSide.value = 'edit';
+    previewFlipped.value = false;
     const matchingDeck = prefillReviewer
         ? decks.value.find((d) => Number(d.subject_id) === Number(prefillReviewer.subject_id))
         : null;
@@ -235,6 +238,7 @@ function openEditCard(card) {
     editingCardId.value = card.id;
     cardError.value = '';
     cardPreviewSide.value = 'edit';
+    previewFlipped.value = false;
     cardForm.value = {
         deck_id: card.deck_id,
         reviewer_id: card.reviewer_id || '',
@@ -334,13 +338,13 @@ onMounted(async () => {
                 <p class="text-sm text-fg-secondary mt-0.5">Organize flashcards, review cards when they’re due, and see how well you remember what you studied.</p>
             </div>
             <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
-                <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap" :disabled="subjects.length === 0" @click="openCreateDeck">
+                <button type="button" class="btn-secondary py-2! text-xs! whitespace-nowrap" :disabled="subjects.length === 0" @click="openCreateDeck">
                     <Plus class="w-3.5 h-3.5" aria-hidden="true" /> New deck
                 </button>
-                <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap" :disabled="decks.length === 0" @click="openCreateCard()">
+                <button type="button" class="btn-secondary py-2! text-xs! whitespace-nowrap" :disabled="decks.length === 0" @click="openCreateCard()">
                     <Plus class="w-3.5 h-3.5" aria-hidden="true" /> New card
                 </button>
-                <button type="button" class="btn-primary !py-2 !text-xs whitespace-nowrap" @click="startPractice(null, 'scheduled')">
+                <button type="button" class="btn-primary py-2! text-xs! whitespace-nowrap" @click="startPractice(null, 'scheduled')">
                     <Play class="w-3.5 h-3.5" aria-hidden="true" /> Start daily review
                 </button>
             </div>
@@ -396,8 +400,8 @@ onMounted(async () => {
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <button type="button" class="btn-secondary !py-2 !text-xs" @click="startPractice(null, 'free')">Free practice</button>
-                    <button type="button" class="btn-primary !py-2 !text-xs" :disabled="queueSummary.counts.included_today === 0" @click="startPractice(null, 'scheduled')">
+                    <button type="button" class="btn-secondary py-2! text-xs!" @click="startPractice(null, 'free')">Free practice</button>
+                    <button type="button" class="btn-primary py-2! text-xs!" :disabled="queueSummary.counts.included_today === 0" @click="startPractice(null, 'scheduled')">
                         <Play class="w-3.5 h-3.5" aria-hidden="true" /> Review queue
                     </button>
                 </div>
@@ -408,14 +412,14 @@ onMounted(async () => {
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="relative">
                         <Search class="w-3.5 h-3.5 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                        <input v-model="deckSearch" @input="fetchDecks" type="search" placeholder="Search decks..." aria-label="Search decks" class="input-field !pl-8 !py-2 !w-52 text-xs" />
+                        <input v-model="deckSearch" @input="fetchDecks" type="search" placeholder="Search decks..." aria-label="Search decks" class="input-field pl-8! py-2! w-52! text-xs" />
                     </div>
-                    <select v-model="deckFilterSubject" @change="fetchDecks" aria-label="Filter decks by subject" class="input-field !w-auto !py-2 text-xs">
+                    <select v-model="deckFilterSubject" @change="fetchDecks" aria-label="Filter decks by subject" class="input-field w-auto! py-2! text-xs">
                         <option value="">All subjects</option>
                         <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
                     </select>
                 </div>
-                <button type="button" class="btn-secondary !py-2 !text-xs" @click="showArchivedDecks = !showArchivedDecks; fetchDecks()">
+                <button type="button" class="btn-secondary py-2! text-xs!" @click="showArchivedDecks = !showArchivedDecks; fetchDecks()">
                     <Archive class="w-3.5 h-3.5" aria-hidden="true" />
                     {{ showArchivedDecks ? 'View active' : 'View archived' }}
                 </button>
@@ -434,13 +438,17 @@ onMounted(async () => {
                 </template>
             </EmptyState>
 
-            <div v-else class="panel divide-y divide-line">
-                <div v-for="d in decks" :key="d.id" class="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-2">
+                <article
+                    v-for="d in decks"
+                    :key="d.id"
+                    class="fc-deck-card panel p-5 flex flex-col justify-between gap-4"
+                >
                     <div class="min-w-0 flex items-start gap-3">
-                        <span class="w-1.5 h-10 rounded-full shrink-0 mt-0.5" :style="{ backgroundColor: d.subject?.color || '#176A58' }" aria-hidden="true" />
-                        <div class="min-w-0">
+                        <span class="w-1.5 self-stretch min-h-10 rounded-full shrink-0" :style="{ backgroundColor: d.subject?.color || '#176A58' }" aria-hidden="true" />
+                        <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-display font-semibold text-sm text-fg">{{ d.name }}</span>
+                                <span class="font-display font-semibold text-base text-fg leading-snug">{{ d.name }}</span>
                                 <span v-if="d.subject" class="font-mono text-[11px] text-fg-muted">{{ d.subject.code }}</span>
                                 <span v-if="d.is_archived" class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold tone-neutral">Archived</span>
                                 <span
@@ -451,39 +459,55 @@ onMounted(async () => {
                                     {{ t.name }}
                                 </span>
                             </div>
-                            <p v-if="d.description" class="text-xs text-fg-secondary mt-0.5 line-clamp-1">{{ d.description }}</p>
-                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-fg-muted mt-1.5">
+                            <p v-if="d.description" class="text-xs text-fg-secondary mt-1 line-clamp-2">{{ d.description }}</p>
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-fg-muted mt-2.5">
                                 <span>{{ d.stats.total_cards }} cards</span>
                                 <span>{{ d.stats.new_cards }} new</span>
                                 <span :class="d.stats.due_cards > 0 ? 'text-accent font-semibold' : ''">{{ d.stats.due_cards }} due</span>
                                 <span v-if="d.stats.overdue_cards > 0" class="text-[var(--tone-danger-fg)] font-semibold">{{ d.stats.overdue_cards }} overdue</span>
                                 <span v-if="d.stats.relearning_cards > 0" class="text-[var(--tone-warn-fg)]">{{ d.stats.relearning_cards }} to practice again</span>
                             </div>
+                            <!-- Subtle visual queue bar -->
+                            <div v-if="d.stats.total_cards > 0" class="mt-2.5 h-1 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
+                                <div
+                                    class="h-full rounded-full transition-all duration-500"
+                                    :style="{
+                                        width: `${Math.min(100, Math.max(0, Math.round(((d.stats.total_cards - d.stats.due_cards - d.stats.new_cards) / d.stats.total_cards) * 100)))}%`,
+                                        backgroundColor: d.subject?.color || 'var(--brand-accent)',
+                                    }"
+                                />
+                            </div>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <template v-if="!d.is_archived && !d.subject?.is_archived">
-                            <button type="button" class="btn-primary !py-1.5 !px-3 !text-xs" @click="startPractice(d.id, 'scheduled')">
-                                <Play class="w-3 h-3" aria-hidden="true" /> Review
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line/70">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <template v-if="!d.is_archived && !d.subject?.is_archived">
+                                <button type="button" class="btn-primary py-1.5! px-3! text-xs!" @click="startPractice(d.id, 'scheduled')">
+                                    <Play class="w-3 h-3" aria-hidden="true" /> Review
+                                </button>
+                                <button type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="startPractice(d.id, 'free')">Practice</button>
+                                <button type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="cardFilterDeck = d.id; tab = 'cards'; fetchCards()">Cards</button>
+                            </template>
+                            <button v-else type="button" class="btn-secondary py-1.5! px-2.5! text-xs!" @click="toggleArchiveDeck(d)">
+                                <RotateCcw class="w-3 h-3" aria-hidden="true" /> Restore
                             </button>
-                            <button type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs" @click="startPractice(d.id, 'free')">Practice</button>
-                            <button type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs" @click="cardFilterDeck = d.id; tab = 'cards'; fetchCards()">Cards</button>
-                            <button type="button" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle" :aria-label="`Edit ${d.name}`" @click="openEditDeck(d)">
-                                <Pencil class="w-3.5 h-3.5" aria-hidden="true" />
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <template v-if="!d.is_archived && !d.subject?.is_archived">
+                                <button type="button" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle transition" :aria-label="`Edit ${d.name}`" @click="openEditDeck(d)">
+                                    <Pencil class="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button type="button" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle transition" :aria-label="`Archive ${d.name}`" @click="toggleArchiveDeck(d)">
+                                    <Archive class="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                            </template>
+                            <button type="button" class="p-1.5 rounded-lg text-fg-muted hover:text-[var(--tone-danger-fg)] hover:bg-subtle transition" :aria-label="`Delete ${d.name}`" @click="deleteDeckTarget = d">
+                                <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
-                            <button type="button" class="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle" :aria-label="`Archive ${d.name}`" @click="toggleArchiveDeck(d)">
-                                <Archive class="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                        </template>
-                        <button v-else type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs" @click="toggleArchiveDeck(d)">
-                            <RotateCcw class="w-3 h-3" aria-hidden="true" /> Restore
-                        </button>
-                        <button type="button" class="p-1.5 rounded-lg text-fg-muted hover:text-[var(--tone-danger-fg)] hover:bg-subtle" :aria-label="`Delete ${d.name}`" @click="deleteDeckTarget = d">
-                            <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                        </div>
                     </div>
-                </div>
+                </article>
             </div>
         </div>
 
@@ -493,17 +517,17 @@ onMounted(async () => {
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="relative">
                         <Search class="w-3.5 h-3.5 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                        <input v-model="cardSearch" @input="fetchCards" type="search" placeholder="Search question or topic..." aria-label="Search flashcards" class="input-field !pl-8 !py-2 !w-56 text-xs" />
+                        <input v-model="cardSearch" @input="fetchCards" type="search" placeholder="Search question or topic..." aria-label="Search flashcards" class="input-field pl-8! py-2! w-56! text-xs" />
                     </div>
-                    <select v-model="cardFilterDeck" @change="fetchCards" aria-label="Filter cards by deck" class="input-field !w-auto !py-2 text-xs">
+                    <select v-model="cardFilterDeck" @change="fetchCards" aria-label="Filter cards by deck" class="input-field w-auto! py-2! text-xs">
                         <option value="">All decks</option>
                         <option v-for="d in decks" :key="d.id" :value="d.id">{{ d.name }}</option>
                     </select>
-                    <select v-if="allTopics.length" v-model="cardFilterTopic" @change="fetchCards" aria-label="Filter cards by topic" class="input-field !w-auto !py-2 text-xs">
+                    <select v-if="allTopics.length" v-model="cardFilterTopic" @change="fetchCards" aria-label="Filter cards by topic" class="input-field w-auto! py-2! text-xs">
                         <option value="">All topics</option>
                         <option v-for="t in allTopics" :key="t.id" :value="t.id">{{ t.subject?.code ? `${t.subject.code} · ` : '' }}{{ t.name }}</option>
                     </select>
-                    <select v-model="cardFilterState" @change="fetchCards" aria-label="Filter cards by state" class="input-field !w-auto !py-2 text-xs">
+                    <select v-model="cardFilterState" @change="fetchCards" aria-label="Filter cards by state" class="input-field w-auto! py-2! text-xs">
                         <option value="">All states</option>
                         <option value="new">New</option>
                         <option value="learning">Learning</option>
@@ -511,7 +535,7 @@ onMounted(async () => {
                         <option value="relearning">Practice again</option>
                     </select>
                 </div>
-                <button type="button" class="btn-secondary !py-2 !text-xs" @click="showArchivedCards = !showArchivedCards; fetchCards()">
+                <button type="button" class="btn-secondary py-2! text-xs!" @click="showArchivedCards = !showArchivedCards; fetchCards()">
                     <Archive class="w-3.5 h-3.5" aria-hidden="true" />
                     {{ showArchivedCards ? 'View active' : 'View archived' }}
                 </button>
@@ -672,22 +696,47 @@ onMounted(async () => {
             <form class="space-y-3.5" @submit.prevent="saveCard">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs text-fg-secondary">Write concise recall prompts in your own words.</p>
-                    <button type="button" class="btn-secondary !py-1 !px-2.5 !text-xs" @click="cardPreviewSide = cardPreviewSide === 'edit' ? 'preview' : 'edit'">
-                        <Eye class="w-3.5 h-3.5" aria-hidden="true" /> {{ cardPreviewSide === 'edit' ? 'Preview' : 'Edit' }}
+                    <button type="button" class="btn-secondary py-1! px-2.5! text-xs!" @click="cardPreviewSide = cardPreviewSide === 'edit' ? 'preview' : 'edit'; previewFlipped = false">
+                        <Eye class="w-3.5 h-3.5" aria-hidden="true" /> {{ cardPreviewSide === 'edit' ? 'Preview card' : 'Back to edit' }}
                     </button>
                 </div>
                 <p v-if="cardError" class="rounded-lg tone-danger px-3 py-2 text-xs">{{ cardError }}</p>
 
-                <div v-if="cardPreviewSide === 'preview'" class="rounded-lg bg-subtle p-4 space-y-3">
-                    <div>
-                        <div class="text-[11px] font-medium text-fg-muted">Question</div>
-                        <p class="text-sm font-medium text-fg whitespace-pre-line mt-1">{{ cardForm.front || '—' }}</p>
+                <!-- Interactive 3D click-to-flip preview card -->
+                <div v-if="cardPreviewSide === 'preview'" class="fc-deck-stage fc-animated py-1">
+                    <div
+                        class="fc-card-inner min-h-56! cursor-pointer"
+                        :class="{ 'is-flipped': previewFlipped }"
+                        @click="previewFlipped = !previewFlipped"
+                    >
+                        <div class="fc-face fc-face-front p-5 justify-between gap-4" :aria-hidden="previewFlipped">
+                            <div class="flex items-center justify-between text-[11px] text-fg-muted">
+                                <span class="font-medium">Question</span>
+                                <span class="inline-flex items-center gap-1"><RotateCw class="w-3 h-3" aria-hidden="true" /> Click to flip</span>
+                            </div>
+                            <p class="font-display text-lg font-semibold text-fg whitespace-pre-line break-words my-auto">
+                                {{ cardForm.front || 'Your question will appear here.' }}
+                            </p>
+                            <div v-if="cardForm.hint" class="text-xs text-fg-muted border-t border-line/70 pt-2">
+                                Hint: {{ cardForm.hint }}
+                            </div>
+                            <div v-else class="text-[11px] text-fg-muted border-t border-line/70 pt-2">Front face</div>
+                        </div>
+
+                        <div class="fc-face fc-face-back p-5 justify-between gap-4" :aria-hidden="!previewFlipped">
+                            <div class="flex items-center justify-between text-[11px] text-accent font-semibold">
+                                <span>Answer</span>
+                                <span class="inline-flex items-center gap-1 text-fg-muted font-normal"><RotateCcw class="w-3 h-3" aria-hidden="true" /> Click to flip back</span>
+                            </div>
+                            <p class="text-sm sm:text-base text-fg whitespace-pre-line break-words my-auto leading-relaxed">
+                                {{ cardForm.back || 'Your answer will appear here.' }}
+                            </p>
+                            <div v-if="cardForm.notes" class="text-xs text-fg-secondary border-t border-line/70 pt-2 whitespace-pre-line">
+                                {{ cardForm.notes }}
+                            </div>
+                            <div v-else class="text-[11px] text-fg-muted border-t border-line/70 pt-2">Back face</div>
+                        </div>
                     </div>
-                    <div class="border-t border-line pt-3">
-                        <div class="text-[11px] font-medium text-fg-muted">Answer</div>
-                        <p class="text-sm text-fg-secondary whitespace-pre-line mt-1">{{ cardForm.back || '—' }}</p>
-                    </div>
-                    <div v-if="cardForm.hint" class="border-t border-line pt-2 text-xs text-fg-muted">Hint: {{ cardForm.hint }}</div>
                 </div>
 
                 <template v-else>
