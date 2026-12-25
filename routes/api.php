@@ -18,11 +18,13 @@ use App\Http\Controllers\Api\SubjectController;
 use App\Http\Controllers\Api\SubjectTopicController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\TaskSubtaskController;
+use App\Http\Controllers\Api\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 // Public authentication routes
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/two-factor/challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:10,1,two-factor-challenge');
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
@@ -35,8 +37,14 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::put('/profile/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:15,1,profile-avatar');
+    Route::delete('/profile/avatar', [AuthController::class, 'removeAvatar'])->middleware('throttle:15,1,profile-avatar');
     Route::patch('/profile/engagement', [AuthController::class, 'updateEngagement']);
     Route::put('/password', [AuthController::class, 'updatePassword']);
+    Route::post('/two-factor/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:10,1,two-factor-setup');
+    Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1,two-factor-confirm');
+    Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:5,1,two-factor-recovery');
+    Route::delete('/two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:5,1,two-factor-disable');
     Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1');
     Route::get('/account/export', [AuthController::class, 'exportData'])->middleware('throttle:10,1');
     Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:5,1');

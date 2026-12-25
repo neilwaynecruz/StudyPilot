@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\DemoWorkspaceService;
+use App\Services\TwoFactorAuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, TwoFactorAuthService $twoFactor): JsonResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'string', 'email'],
@@ -63,6 +64,13 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Invalid email or password. Please check your credentials and try again.'],
+            ]);
+        }
+
+        if ($user->hasTwoFactorEnabled()) {
+            return response()->json([
+                'requires_two_factor' => true,
+                'challenge_token' => $twoFactor->createChallengeToken($user),
             ]);
         }
 
@@ -129,6 +137,74 @@ class AuthController extends Controller
             'message' => $emailChanged
                 ? 'Profile updated. Please check your new email to verify it.'
                 : 'Profile updated successfully.',
+            'user' => $this->formatUser($user->fresh()),
+        ]);
+    }
+
+    public function updateAvatar(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $rawBytes = null;
+
+        if ($request->hasFile('avatar')) {
+            $request->validate([
+                'avatar' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:215'],
+            ]);
+            $rawBytes = file_get_contents($request->file('avatar')->getRealPath());
+        } else {
+            $validated = $request->validate([
+                'avatar_data' => ['required', 'string', 'max:310000'],
+            ]);
+
+            if (! preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $validated['avatar_data'], $matches)) {
+                throw ValidationException::withMessages([
+                    'avatar_data' => ['Upload a valid JPG, PNG, or WebP profile image.'],
+                ]);
+            }
+
+            $rawBytes = base64_decode($matches[2], true);
+        }
+
+        if (! is_string($rawBytes) || $rawBytes === '' || strlen($rawBytes) > 220_000) {
+            throw ValidationException::withMessages([
+                'avatar_data' => ['Profile image must be 215 KB or smaller after cropping.'],
+            ]);
+        }
+
+        $info = @getimagesizefromstring($rawBytes);
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+
+        if (
+            ! is_array($info)
+            || ! in_array($info['mime'] ?? '', $allowedMimes, true)
+            || ($info[0] ?? 0) < 32
+            || ($info[1] ?? 0) < 32
+            || ($info[0] ?? 0) > 512
+            || ($info[1] ?? 0) > 512
+        ) {
+            throw ValidationException::withMessages([
+                'avatar_data' => ['Image must be a valid JPG, PNG, or WebP between 32x32 and 512x512 pixels.'],
+            ]);
+        }
+
+        // Stored as validated compact raster data URI so avatars persist across Render Free ephemeral restarts.
+        $user->forceFill([
+            'avatar_data' => sprintf('data:%s;base64,%s', $info['mime'], base64_encode($rawBytes)),
+        ])->save();
+
+        return response()->json([
+            'message' => 'Profile photo updated.',
+            'user' => $this->formatUser($user->fresh()),
+        ]);
+    }
+
+    public function removeAvatar(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $user->forceFill(['avatar_data' => null])->save();
+
+        return response()->json([
+            'message' => 'Profile photo removed.',
             'user' => $this->formatUser($user->fresh()),
         ]);
     }
@@ -359,14 +435,21 @@ class AuthController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formatUser(User $user): array
+    public static function formatUserPayload(User $user): array
     {
+        $hasTwoFactor = $user->hasTwoFactorEnabled();
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'is_email_verified' => $user->email_verified_at !== null || $user->isEphemeralDemo(),
+            'avatar_url' => $user->avatar_data,
+            'two_factor_enabled' => $hasTwoFactor,
+            'two_factor_recovery_codes_remaining' => $hasTwoFactor && is_array($user->two_factor_recovery_codes)
+                ? count($user->two_factor_recovery_codes)
+                : 0,
             'program' => $user->program,
             'semester' => $user->semester,
             'weekly_study_goal_hours' => (int) $user->weekly_study_goal_hours,
@@ -376,5 +459,13 @@ class AuthController extends Controller
             'weekly_progress_summaries' => $user->weekly_progress_summaries ?? true,
             'created_at' => $user->created_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatUser(User $user): array
+    {
+        return self::formatUserPayload($user);
     }
 }

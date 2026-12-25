@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'email_verified_at', 'password', 'program', 'semester', 'weekly_study_goal_hours', 'milestone_celebrations', 'onboarding_dismissed', 'study_reminders', 'weekly_progress_summaries'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -31,7 +31,17 @@ class User extends Authenticatable
             'onboarding_dismissed' => 'boolean',
             'study_reminders' => 'boolean',
             'weekly_progress_summaries' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null
+            && is_string($this->two_factor_secret)
+            && $this->two_factor_secret !== '';
     }
 
     public function isEphemeralDemo(): bool

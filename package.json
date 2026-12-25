@@ -22,6 +22,7 @@
         "chart.js": "^4.6.3",
         "lucide-vue-next": "^0.475.0",
         "pinia": "^3.0.4",
+        "qrcode": "^1.5.4",
         "vue": "^3.5.48",
         "vue-chartjs": "^5.3.7",
         "vue-router": "^4.6.5"

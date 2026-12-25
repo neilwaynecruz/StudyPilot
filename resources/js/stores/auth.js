@@ -67,16 +67,29 @@ export const useAuthStore = defineStore('auth', {
             }
         },
 
+        setUser(user) {
+            this.user = user;
+            localStorage.setItem('studypilot_user', JSON.stringify(user));
+        },
+
         async updateEngagement(preferences) {
             const { data } = await api.patch('/profile/engagement', preferences);
-            this.user = { ...this.user, ...data.user };
-            localStorage.setItem('studypilot_user', JSON.stringify(this.user));
+            this.setUser({ ...this.user, ...data.user });
         },
 
         async login(payload) {
             const { data } = await api.post('/login', payload);
+            if (data.requires_two_factor) {
+                return data;
+            }
             this.setSession(data.user, data.token);
-            return data.user;
+            return data;
+        },
+
+        async verifyTwoFactor(payload) {
+            const { data } = await api.post('/two-factor/challenge', payload);
+            this.setSession(data.user, data.token);
+            return data;
         },
 
         async register(payload) {

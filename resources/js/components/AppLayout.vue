@@ -277,13 +277,24 @@ onBeforeUnmount(() => {
             <!-- Account strip -->
             <div class="p-3 border-t border-line">
                 <div class="flex items-center gap-2.5 p-1.5 rounded-lg">
-                    <div class="w-8 h-8 rounded-full bg-fg text-canvas font-display font-semibold text-[11px] flex items-center justify-center shrink-0">
-                        {{ auth.initials }}
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[13px] font-semibold text-fg truncate leading-tight">{{ auth.user?.name }}</div>
-                        <div class="text-[11px] text-fg-muted truncate leading-tight mt-0.5">{{ auth.user?.semester || 'Student' }}</div>
-                    </div>
+                    <router-link to="/settings" @click="app.sidebarOpen = false" class="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg hover:opacity-90 transition">
+                        <img
+                            v-if="auth.user?.avatar_url"
+                            :src="auth.user.avatar_url"
+                            :alt="`${auth.user?.name || 'Student'} profile photo`"
+                            class="w-8 h-8 rounded-full object-cover ring-1 ring-line shrink-0 bg-subtle"
+                        />
+                        <div
+                            v-else
+                            class="w-8 h-8 rounded-full bg-fg text-canvas font-display font-semibold text-[11px] flex items-center justify-center shrink-0"
+                        >
+                            {{ auth.initials }}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[13px] font-semibold text-fg truncate leading-tight">{{ auth.user?.name }}</div>
+                            <div class="text-[11px] text-fg-muted truncate leading-tight mt-0.5">{{ auth.user?.semester || 'Student' }}</div>
+                        </div>
+                    </router-link>
                     <button
                         type="button"
                         @click="handleLogout"

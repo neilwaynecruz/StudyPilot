@@ -1,7 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2, Download, MailCheck, Mail } from 'lucide-vue-next';
+import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2, Download, MailCheck, Mail, Camera } from 'lucide-vue-next';
+import AvatarEditorModal from '@/components/AvatarEditorModal.vue';
+import TwoFactorSection from '@/components/TwoFactorSection.vue';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
@@ -80,6 +82,22 @@ const profile = ref({
 const profileSaving = ref(false);
 const profileError = ref('');
 const resendingVerify = ref(false);
+const avatarModalOpen = ref(false);
+const removingAvatar = ref(false);
+
+async function removeAvatar() {
+    if (removingAvatar.value) return;
+    removingAvatar.value = true;
+    try {
+        const { data } = await api.delete('/profile/avatar');
+        auth.setUser(data.user);
+        app.toast(data.message || 'Profile photo removed.');
+    } catch (e) {
+        app.toast(extractErrorMessage(e, 'Could not remove profile photo.'), 'error');
+    } finally {
+        removingAvatar.value = false;
+    }
+}
 
 async function resendVerification() {
     if (resendingVerify.value) return;
@@ -444,6 +462,44 @@ onMounted(() => {
         <!-- Profile -->
         <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-7">
             <h2 class="font-display text-base font-semibold text-fg mb-4">Profile</h2>
+
+            <!-- Avatar strip -->
+            <div class="flex flex-wrap items-center gap-4 pb-5 mb-5 border-b border-line">
+                <div class="relative shrink-0">
+                    <img
+                        v-if="auth.user?.avatar_url"
+                        :src="auth.user.avatar_url"
+                        :alt="`${auth.user?.name || 'Student'} profile photo`"
+                        class="w-16 h-16 rounded-full object-cover ring-2 ring-line bg-subtle"
+                    />
+                    <div
+                        v-else
+                        class="w-16 h-16 rounded-full bg-fg text-canvas font-display font-semibold text-lg flex items-center justify-center ring-2 ring-line"
+                    >
+                        {{ auth.initials }}
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-fg truncate">{{ auth.user?.name || 'Student' }}</div>
+                    <p class="text-xs text-fg-muted mt-0.5">Upload a photo and crop, rotate, or apply filters.</p>
+                    <div class="flex flex-wrap items-center gap-2 mt-2.5">
+                        <button type="button" class="btn-secondary !py-1.5 !px-3 !text-xs" @click="avatarModalOpen = true">
+                            <Camera class="w-3.5 h-3.5" aria-hidden="true" />
+                            {{ auth.user?.avatar_url ? 'Edit photo' : 'Upload photo' }}
+                        </button>
+                        <button
+                            v-if="auth.user?.avatar_url"
+                            type="button"
+                            class="text-xs font-medium text-fg-muted hover:text-[var(--tone-danger-fg)] px-2 py-1 transition"
+                            :disabled="removingAvatar"
+                            @click="removeAvatar"
+                        >
+                            {{ removingAvatar ? 'Removing...' : 'Remove' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div v-if="profileError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ profileError }}</div>
             <form @submit.prevent="saveProfile" class="space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -523,7 +579,15 @@ onMounted(() => {
                     {{ pwdSaving ? 'Updating...' : 'Update password' }}
                 </button>
             </form>
+
+            <TwoFactorSection />
         </section>
+
+        <AvatarEditorModal
+            :open="avatarModalOpen"
+            :current-avatar="auth.user?.avatar_url || null"
+            @close="avatarModalOpen = false"
+        />
 
         <!-- Privacy & Data -->
         <section class="panel min-w-0 space-y-5 p-4 sm:p-6 xl:col-span-12">

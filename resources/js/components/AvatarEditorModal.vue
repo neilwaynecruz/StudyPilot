@@ -1,0 +1,553 @@
+<script setup>
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
+import {
+    Upload,
+    RotateCcw,
+    RotateCw,
+    FlipHorizontal2,
+    FlipVertical2,
+    ZoomIn,
+    ZoomOut,
+    SlidersHorizontal,
+    Sparkles,
+    RefreshCw,
+    Check,
+} from 'lucide-vue-next';
+import ModalDialog from './ModalDialog.vue';
+import api, { extractErrorMessage } from '@/lib/api';
+import { useAuthStore } from '@/stores/auth';
+import { useAppStore } from '@/stores/app';
+
+const props = defineProps({
+    open: { type: Boolean, default: false },
+    currentAvatar: { type: String, default: null },
+});
+
+const emit = defineEmits(['close']);
+
+const auth = useAuthStore();
+const app = useAppStore();
+
+const STAGE_SIZE = 248;
+const EXPORT_SIZE = 256;
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+const PRESETS = [
+    { id: 'original', label: 'Original', filter: '' },
+    { id: 'botanical', label: 'Botanical', filter: 'contrast(1.06) saturate(0.92) brightness(1.03) hue-rotate(-6deg)' },
+    { id: 'warm', label: 'Warm Ivory', filter: 'sepia(0.18) saturate(1.1) brightness(1.04) contrast(1.03)' },
+    { id: 'mono', label: 'Studio B&W', filter: 'grayscale(1) contrast(1.14) brightness(1.03)' },
+    { id: 'vivid', label: 'Crisp Vivid', filter: 'contrast(1.12) saturate(1.28) brightness(1.02)' },
+    { id: 'soft', label: 'Soft Film', filter: 'contrast(0.92) brightness(1.06) saturate(0.88) sepia(0.10)' },
+];
+
+const fileInputRef = ref(null);
+const canvasRef = ref(null);
+
+const imageEl = ref(null);
+const objectUrl = ref(null);
+const dragOver = ref(false);
+const activeTab = ref('filters');
+
+// Transform & filter state
+const zoom = ref(1);
+const offsetX = ref(0);
+const offsetY = ref(0);
+const rotation = ref(0);
+const flipH = ref(false);
+const flipV = ref(false);
+const presetId = ref('original');
+const brightness = ref(100);
+const contrast = ref(100);
+const saturation = ref(100);
+const warmth = ref(0);
+
+// Pointer drag state
+const dragging = ref(false);
+const dragStart = ref({ x: 0, y: 0, ox: 0, oy: 0 });
+
+const saving = ref(false);
+const error = ref('');
+
+const combinedFilter = computed(() => {
+    const preset = PRESETS.find((p) => p.id === presetId.value)?.filter || '';
+    const parts = [];
+    if (preset) parts.push(preset);
+    if (brightness.value !== 100) parts.push(`brightness(${(brightness.value / 100).toFixed(2)})`);
+    if (contrast.value !== 100) parts.push(`contrast(${(contrast.value / 100).toFixed(2)})`);
+    if (saturation.value !== 100) parts.push(`saturate(${(saturation.value / 100).toFixed(2)})`);
+    if (warmth.value > 0) parts.push(`sepia(${(warmth.value / 100).toFixed(2)})`);
+    return parts.length ? parts.join(' ') : 'none';
+});
+
+function revokeObjectUrl() {
+    if (objectUrl.value) {
+        URL.revokeObjectURL(objectUrl.value);
+        objectUrl.value = null;
+    }
+}
+
+function resetEdits() {
+    zoom.value = 1;
+    offsetX.value = 0;
+    offsetY.value = 0;
+    rotation.value = 0;
+    flipH.value = false;
+    flipV.value = false;
+    presetId.value = 'original';
+    brightness.value = 100;
+    contrast.value = 100;
+    saturation.value = 100;
+    warmth.value = 0;
+}
+
+function loadImageSrc(src, isObjectUrl = false) {
+    error.value = '';
+    const img = new Image();
+    img.onload = () => {
+        if (!isObjectUrl) revokeObjectUrl();
+        imageEl.value = img;
+        resetEdits();
+        nextTick(drawPreview);
+    };
+    img.onerror = () => {
+        if (isObjectUrl) revokeObjectUrl();
+        error.value = 'Could not read that image. Try a JPG, PNG, or WebP photo.';
+    };
+    img.src = src;
+}
+
+function handleFile(file) {
+    if (!file) return;
+    error.value = '';
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        error.value = 'Choose a JPG, PNG, or WebP image.';
+        return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+        error.value = 'Image must be 8 MB or smaller.';
+        return;
+    }
+    revokeObjectUrl();
+    const url = URL.createObjectURL(file);
+    objectUrl.value = url;
+    loadImageSrc(url, true);
+}
+
+function onFileChange(event) {
+    const file = event.target.files?.[0];
+    if (file) handleFile(file);
+    event.target.value = '';
+}
+
+function onDrop(event) {
+    dragOver.value = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) handleFile(file);
+}
+
+function clampOffsets(size) {
+    const img = imageEl.value;
+    if (!img) return;
+    const rotated = Math.abs(rotation.value) % 180 === 90;
+    const iw = rotated ? img.naturalHeight : img.naturalWidth;
+    const ih = rotated ? img.naturalWidth : img.naturalHeight;
+    const baseScale = Math.max(size / iw, size / ih);
+    const drawnW = iw * baseScale * zoom.value;
+    const drawnH = ih * baseScale * zoom.value;
+    const maxX = Math.max(0, (drawnW - size) / 2);
+    const maxY = Math.max(0, (drawnH - size) / 2);
+    offsetX.value = Math.min(maxX, Math.max(-maxX, offsetX.value));
+    offsetY.value = Math.min(maxY, Math.max(-maxY, offsetY.value));
+}
+
+function renderToCanvas(canvas, size, withMask) {
+    const img = imageEl.value;
+    if (!canvas || !img) return;
+
+    const dpr = withMask ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, size, size);
+
+    const scaleRatio = size / STAGE_SIZE;
+    const rotated = Math.abs(rotation.value) % 180 === 90;
+    const iw = rotated ? img.naturalHeight : img.naturalWidth;
+    const ih = rotated ? img.naturalWidth : img.naturalHeight;
+    const baseScale = Math.max(size / iw, size / ih);
+    const drawScale = baseScale * zoom.value;
+
+    ctx.filter = combinedFilter.value;
+    ctx.translate(size / 2 + offsetX.value * scaleRatio, size / 2 + offsetY.value * scaleRatio);
+    ctx.rotate((rotation.value * Math.PI) / 180);
+    ctx.scale(flipH.value ? -1 : 1, flipV.value ? -1 : 1);
+    ctx.drawImage(
+        img,
+        (-img.naturalWidth * drawScale) / 2,
+        (-img.naturalHeight * drawScale) / 2,
+        img.naturalWidth * drawScale,
+        img.naturalHeight * drawScale,
+    );
+    ctx.restore();
+
+    if (withMask) {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = 'rgba(13, 21, 18, 0.48)';
+        ctx.beginPath();
+        ctx.rect(0, 0, size, size);
+        ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2, true);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+function drawPreview() {
+    if (!imageEl.value || !canvasRef.value) return;
+    clampOffsets(STAGE_SIZE);
+    renderToCanvas(canvasRef.value, STAGE_SIZE, true);
+}
+
+function onPointerDown(e) {
+    if (!imageEl.value) return;
+    dragging.value = true;
+    dragStart.value = { x: e.clientX, y: e.clientY, ox: offsetX.value, oy: offsetY.value };
+    e.currentTarget?.setPointerCapture?.(e.pointerId);
+}
+
+function onPointerMove(e) {
+    if (!dragging.value) return;
+    offsetX.value = dragStart.value.ox + (e.clientX - dragStart.value.x);
+    offsetY.value = dragStart.value.oy + (e.clientY - dragStart.value.y);
+    drawPreview();
+}
+
+function onPointerUp(e) {
+    dragging.value = false;
+    e.currentTarget?.releasePointerCapture?.(e.pointerId);
+}
+
+function onWheel(e) {
+    if (!imageEl.value) return;
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    zoom.value = Number(Math.min(3, Math.max(1, zoom.value + delta)).toFixed(2));
+}
+
+function rotateBy(deg) {
+    rotation.value = (rotation.value + deg + 360) % 360;
+}
+
+function adjustZoom(delta) {
+    zoom.value = Number(Math.min(3, Math.max(1, zoom.value + delta)).toFixed(2));
+}
+
+function exportAvatarDataUri() {
+    const out = document.createElement('canvas');
+    renderToCanvas(out, EXPORT_SIZE, false);
+
+    // Prefer compact WebP; fall back to JPEG when browser lacks WebP canvas encoding.
+    let uri = out.toDataURL('image/webp', 0.86);
+    if (!uri.startsWith('data:image/webp')) {
+        uri = out.toDataURL('image/jpeg', 0.88);
+    }
+    if (uri.length > 275000) {
+        uri = out.toDataURL('image/jpeg', 0.76);
+    }
+    return uri;
+}
+
+async function saveAvatar() {
+    if (!imageEl.value || saving.value) return;
+    saving.value = true;
+    error.value = '';
+    try {
+        const avatarData = exportAvatarDataUri();
+        const { data } = await api.put('/profile/avatar', { avatar_data: avatarData });
+        auth.setUser(data.user);
+        app.toast(data.message || 'Profile photo updated.');
+        emit('close');
+    } catch (e) {
+        error.value = extractErrorMessage(e, 'Could not save profile photo.');
+    } finally {
+        saving.value = false;
+    }
+}
+
+watch(
+    () => props.open,
+    (isOpen) => {
+        if (isOpen) {
+            error.value = '';
+            activeTab.value = 'filters';
+            if (props.currentAvatar) {
+                loadImageSrc(props.currentAvatar, false);
+            } else {
+                imageEl.value = null;
+                resetEdits();
+            }
+        } else {
+            revokeObjectUrl();
+        }
+    },
+);
+
+watch([zoom, rotation, flipH, flipV, presetId, brightness, contrast, saturation, warmth], () => {
+    drawPreview();
+});
+
+onBeforeUnmount(revokeObjectUrl);
+</script>
+
+<template>
+    <ModalDialog
+        :open="open"
+        title="Profile photo"
+        subtitle="Crop, rotate, adjust, or apply a filter before saving."
+        max-width="max-w-2xl"
+        @close="emit('close')"
+    >
+        <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            class="sr-only"
+            @change="onFileChange"
+        />
+
+        <div v-if="error" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">
+            {{ error }}
+        </div>
+
+        <!-- Empty upload dropzone -->
+        <div
+            v-if="!imageEl"
+            class="rounded-xl border-2 border-dashed p-10 text-center transition cursor-pointer"
+            :class="dragOver ? 'border-accent bg-accent-soft/40' : 'border-line bg-canvas/60 hover:border-line-strong'"
+            @click="fileInputRef?.click()"
+            @dragover.prevent="dragOver = true"
+            @dragleave.prevent="dragOver = false"
+            @drop.prevent="onDrop"
+        >
+            <div class="mx-auto w-11 h-11 rounded-full bg-accent-soft text-accent flex items-center justify-center mb-3">
+                <Upload class="w-5 h-5" aria-hidden="true" />
+            </div>
+            <p class="text-sm font-semibold text-fg">Choose a photo or drop it here</p>
+            <p class="text-xs text-fg-muted mt-1">JPG, PNG, or WebP up to 8 MB. Cropped cleanly to a square avatar.</p>
+            <button type="button" class="btn-primary mt-4" @click.stop="fileInputRef?.click()">
+                <Upload class="w-4 h-4" aria-hidden="true" />
+                Upload photo
+            </button>
+        </div>
+
+        <!-- Active editor -->
+        <div v-else class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <!-- Left: circular crop viewport + transform toolbar -->
+            <div class="md:col-span-6 flex flex-col items-center gap-3">
+                <div
+                    class="relative rounded-2xl overflow-hidden border border-line bg-canvas select-none touch-none"
+                    :style="{ width: `${STAGE_SIZE}px`, height: `${STAGE_SIZE}px` }"
+                    @dragover.prevent="dragOver = true"
+                    @dragleave.prevent="dragOver = false"
+                    @drop.prevent="onDrop"
+                >
+                    <canvas
+                        ref="canvasRef"
+                        :style="{ width: `${STAGE_SIZE}px`, height: `${STAGE_SIZE}px` }"
+                        class="block cursor-grab active:cursor-grabbing"
+                        aria-label="Profile photo crop preview. Drag to reposition."
+                        @pointerdown="onPointerDown"
+                        @pointermove="onPointerMove"
+                        @pointerup="onPointerUp"
+                        @pointercancel="onPointerUp"
+                        @wheel.prevent="onWheel"
+                    />
+                </div>
+
+                <p class="text-[11px] text-fg-muted">Drag to reposition · Scroll or slide to zoom</p>
+
+                <!-- Zoom slider -->
+                <div class="w-full max-w-[248px] flex items-center gap-2">
+                    <button
+                        type="button"
+                        class="p-1.5 rounded-lg border border-line bg-canvas text-fg-secondary hover:text-fg transition"
+                        aria-label="Zoom out"
+                        @click="adjustZoom(-0.15)"
+                    >
+                        <ZoomOut class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <input
+                        v-model.number="zoom"
+                        type="range"
+                        min="1"
+                        max="3"
+                        step="0.02"
+                        aria-label="Zoom level"
+                        class="flex-1 accent-accent"
+                    />
+                    <button
+                        type="button"
+                        class="p-1.5 rounded-lg border border-line bg-canvas text-fg-secondary hover:text-fg transition"
+                        aria-label="Zoom in"
+                        @click="adjustZoom(0.15)"
+                    >
+                        <ZoomIn class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                </div>
+
+                <!-- Transform actions -->
+                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                    <button type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" title="Rotate left" @click="rotateBy(-90)">
+                        <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" title="Rotate right" @click="rotateBy(90)">
+                        <RotateCw class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-secondary !px-2.5 !py-1.5 !text-xs"
+                        :class="{ '!border-accent !text-accent': flipH }"
+                        title="Flip horizontal"
+                        @click="flipH = !flipH"
+                    >
+                        <FlipHorizontal2 class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-secondary !px-2.5 !py-1.5 !text-xs"
+                        :class="{ '!border-accent !text-accent': flipV }"
+                        title="Flip vertical"
+                        @click="flipV = !flipV"
+                    >
+                        <FlipVertical2 class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" title="Reset edits" @click="resetEdits">
+                        <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: filters & fine-tune adjustments -->
+            <div class="md:col-span-6 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="inline-flex rounded-lg border border-line bg-canvas p-0.5" role="tablist">
+                        <button
+                            type="button"
+                            role="tab"
+                            :aria-selected="activeTab === 'filters'"
+                            class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition"
+                            :class="activeTab === 'filters' ? 'bg-surface text-fg shadow-xs' : 'text-fg-secondary hover:text-fg'"
+                            @click="activeTab = 'filters'"
+                        >
+                            <Sparkles class="w-3.5 h-3.5" aria-hidden="true" />
+                            Filters
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            :aria-selected="activeTab === 'adjust'"
+                            class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition"
+                            :class="activeTab === 'adjust' ? 'bg-surface text-fg shadow-xs' : 'text-fg-secondary hover:text-fg'"
+                            @click="activeTab = 'adjust'"
+                        >
+                            <SlidersHorizontal class="w-3.5 h-3.5" aria-hidden="true" />
+                            Adjust
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="text-xs font-medium text-accent hover:underline"
+                        @click="fileInputRef?.click()"
+                    >
+                        Replace photo
+                    </button>
+                </div>
+
+                <!-- Filters grid -->
+                <div v-if="activeTab === 'filters'" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button
+                        v-for="preset in PRESETS"
+                        :key="preset.id"
+                        type="button"
+                        class="group rounded-xl border p-2 text-left transition flex flex-col items-center gap-1.5"
+                        :class="presetId === preset.id ? 'border-accent bg-accent-soft/45' : 'border-line bg-canvas hover:border-line-strong'"
+                        @click="presetId = preset.id"
+                    >
+                        <div class="relative w-12 h-12 rounded-full overflow-hidden border border-line shrink-0">
+                            <img
+                                :src="imageEl.src"
+                                :alt="preset.label"
+                                class="w-full h-full object-cover"
+                                :style="{ filter: preset.filter || 'none' }"
+                            />
+                            <span
+                                v-if="presetId === preset.id"
+                                class="absolute inset-0 bg-accent/25 flex items-center justify-center text-white"
+                            >
+                                <Check class="w-4 h-4 drop-shadow" aria-hidden="true" />
+                            </span>
+                        </div>
+                        <span class="text-[11px] font-medium text-fg">{{ preset.label }}</span>
+                    </button>
+                </div>
+
+                <!-- Fine-tune sliders -->
+                <div v-else class="space-y-3.5 rounded-xl border border-line bg-canvas/50 p-3.5">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="av-bright" class="font-medium text-fg-secondary">Brightness</label>
+                            <span class="font-mono text-fg-muted">{{ brightness }}%</span>
+                        </div>
+                        <input id="av-bright" v-model.number="brightness" type="range" min="60" max="140" class="w-full accent-accent" />
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="av-contrast" class="font-medium text-fg-secondary">Contrast</label>
+                            <span class="font-mono text-fg-muted">{{ contrast }}%</span>
+                        </div>
+                        <input id="av-contrast" v-model.number="contrast" type="range" min="60" max="140" class="w-full accent-accent" />
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="av-sat" class="font-medium text-fg-secondary">Saturation</label>
+                            <span class="font-mono text-fg-muted">{{ saturation }}%</span>
+                        </div>
+                        <input id="av-sat" v-model.number="saturation" type="range" min="0" max="180" class="w-full accent-accent" />
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label for="av-warm" class="font-medium text-fg-secondary">Warmth</label>
+                            <span class="font-mono text-fg-muted">{{ warmth }}%</span>
+                        </div>
+                        <input id="av-warm" v-model.number="warmth" type="range" min="0" max="60" class="w-full accent-accent" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <template #footer>
+            <button type="button" class="btn-secondary" @click="emit('close')">Cancel</button>
+            <button
+                v-if="imageEl"
+                type="button"
+                class="btn-primary"
+                :disabled="saving"
+                @click="saveAvatar"
+            >
+                {{ saving ? 'Saving...' : 'Save photo' }}
+            </button>
+        </template>
+    </ModalDialog>
+</template>
