@@ -20,8 +20,18 @@ const themeIcon = computed(() => {
     return Monitor;
 });
 
+function readQueryParam(query, name) {
+    const val = query[name] ?? query[`amp;${name}`];
+    if (Array.isArray(val)) return String(val[0] || '').trim();
+    return val != null ? String(val).trim() : '';
+}
+
 onMounted(async () => {
-    const { id, hash, expires, signature } = route.query;
+    const id = readQueryParam(route.query, 'id');
+    const hash = readQueryParam(route.query, 'hash');
+    const expires = readQueryParam(route.query, 'expires');
+    const signature = readQueryParam(route.query, 'signature');
+
     if (!id || !hash || !expires || !signature) {
         status.value = 'error';
         message.value = 'This verification link is incomplete or invalid.';
@@ -29,14 +39,13 @@ onMounted(async () => {
     }
 
     try {
-        const { data } = await api.get(`/email/verify/${encodeURIComponent(String(id))}/${encodeURIComponent(String(hash))}`, {
+        const { data } = await api.get(`/email/verify/${encodeURIComponent(id)}/${encodeURIComponent(hash)}`, {
             params: { expires, signature },
         });
         status.value = 'verified';
         message.value = data.message || 'Your email address is verified.';
         if (auth.isAuthenticated && data.user && auth.user?.id === data.user.id) {
-            auth.user = { ...auth.user, ...data.user };
-            localStorage.setItem('studypilot_user', JSON.stringify(auth.user));
+            auth.setUser({ ...auth.user, ...data.user });
         }
     } catch (e) {
         status.value = 'error';
@@ -73,7 +82,7 @@ onMounted(async () => {
                 <div class="pt-2">
                     <router-link
                         :to="auth.isAuthenticated ? (status === 'error' ? '/settings' : '/dashboard') : '/login'"
-                        class="btn-primary w-full !py-2.5"
+                        class="btn-primary w-full py-2.5!"
                     >
                         {{ auth.isAuthenticated ? (status === 'error' ? 'Open Settings to resend' : 'Go to dashboard') : 'Sign in' }}
                     </router-link>

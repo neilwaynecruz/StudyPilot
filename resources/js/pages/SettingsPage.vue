@@ -169,6 +169,7 @@ async function addWindow() {
     availError.value = '';
     try {
         await api.post('/availability', newWin.value);
+        app.invalidateCache();
         app.toast('Availability window added.');
         await fetchAvailability();
     } catch (e) {
@@ -179,6 +180,7 @@ async function addWindow() {
 async function removeWindow(id) {
     try {
         await api.delete(`/availability/${id}`);
+        app.invalidateCache();
         await fetchAvailability();
     } catch {
         app.toast('Could not remove window.', 'error');
@@ -190,6 +192,7 @@ async function addException() {
     try {
         await api.post('/availability/exceptions', newEx.value);
         newEx.value.description = '';
+        app.invalidateCache();
         app.toast('Schedule change saved.');
         await fetchAvailability();
     } catch (e) {
@@ -200,6 +203,7 @@ async function addException() {
 async function removeException(id) {
     try {
         await api.delete(`/availability/exceptions/${id}`);
+        app.invalidateCache();
         await fetchAvailability();
     } catch {
         app.toast('Couldn’t remove the schedule change.', 'error');
@@ -211,6 +215,7 @@ async function savePreferences() {
     availError.value = '';
     try {
         await api.put('/study-preferences', prefs.value);
+        app.invalidateCache();
         app.toast('Study preferences saved.');
     } catch (e) {
         availError.value = extractErrorMessage(e, 'Could not save preferences.');
@@ -224,6 +229,7 @@ async function saveProfile() {
     profileError.value = '';
     try {
         const res = await auth.updateProfile(profile.value);
+        app.invalidateCache();
         app.toast(res?.message || 'Profile saved.');
     } catch (e) {
         profileError.value = extractErrorMessage(e, 'Could not update profile.');
@@ -246,7 +252,10 @@ async function savePassword() {
     }
 }
 
-onMounted(() => {
+onMounted(async () => {
+    if (auth.user && !auth.user.is_email_verified) {
+        await auth.fetchUser();
+    }
     if (auth.user) {
         profile.value = {
             name: auth.user.name || '',

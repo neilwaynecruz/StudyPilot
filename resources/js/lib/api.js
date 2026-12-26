@@ -41,7 +41,8 @@ api.interceptors.response.use(
             setApiToken(null);
             localStorage.removeItem('studypilot_token');
             localStorage.removeItem('studypilot_user');
-            if (window.location.pathname !== '/login' && window.location.pathname !== '/register' && window.location.pathname !== '/') {
+            const publicAuthPaths = ['/', '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
+            if (!publicAuthPaths.includes(window.location.pathname)) {
                 window.location.href = '/login';
             }
         }

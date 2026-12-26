@@ -333,13 +333,19 @@ class AuthController extends Controller
 
     public function verifyEmail(Request $request, int $id, string $hash): JsonResponse
     {
-        if (! $request->hasValidSignature()) {
+        // Support relative signatures (proxy/HTTPS-safe) as well as previously issued absolute signatures
+        if (! $request->hasValidSignature(false) && ! $request->hasValidSignature(true)) {
             return response()->json([
                 'message' => 'This verification link is invalid or has expired. Request a new one from Settings.',
             ], 403);
         }
 
-        $user = User::findOrFail($id);
+        $user = User::find($id);
+        if (! $user) {
+            return response()->json([
+                'message' => 'This verification link is no longer valid because the account could not be found.',
+            ], 404);
+        }
 
         if (! hash_equals(sha1((string) $user->getEmailForVerification()), $hash)) {
             return response()->json([

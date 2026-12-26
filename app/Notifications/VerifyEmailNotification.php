@@ -29,7 +29,8 @@ class VerifyEmailNotification extends Notification
             [
                 'id' => $notifiable->getKey(),
                 'hash' => $hash,
-            ]
+            ],
+            absolute: false
         );
 
         parse_str((string) parse_url($signedApiUrl, PHP_URL_QUERY), $query);

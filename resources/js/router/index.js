@@ -34,8 +34,8 @@ const routes = [
     { path: '/', name: 'landing', component: LandingPage, meta: { public: true } },
     { path: '/login', name: 'login', component: LoginPage, meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
-    { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordPage, meta: { guestOnly: true } },
-    { path: '/reset-password', name: 'reset-password', component: ResetPasswordPage, meta: { guestOnly: true } },
+    { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordPage, meta: { public: true } },
+    { path: '/reset-password', name: 'reset-password', component: ResetPasswordPage, meta: { public: true } },
     { path: '/verify-email', name: 'verify-email', component: VerifyEmailPage, meta: { public: true } },
     {
         path: '/',

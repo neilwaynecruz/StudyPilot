@@ -31,6 +31,14 @@ const themeIcon = computed(() => {
     return Monitor;
 });
 
+function safeRedirect() {
+    const raw = typeof route.query.redirect === 'string' ? route.query.redirect : '';
+    if (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/login')) {
+        return raw;
+    }
+    return '/dashboard';
+}
+
 async function submit() {
     error.value = '';
     loading.value = true;
@@ -43,7 +51,7 @@ async function submit() {
             return;
         }
         app.toast('Signed in.');
-        router.push(route.query.redirect || '/dashboard');
+        router.push(safeRedirect());
     } catch (e) {
         error.value = extractErrorMessage(e, 'Unable to sign in. Check your email and password.');
     } finally {
@@ -60,7 +68,7 @@ async function submitTwoFactor() {
             : { challenge_token: challengeToken.value, code: twoFactorCode.value };
         const res = await auth.verifyTwoFactor(payload);
         app.toast(res.used_recovery_code ? 'Signed in using a recovery code.' : 'Signed in.');
-        router.push(route.query.redirect || '/dashboard');
+        router.push(safeRedirect());
     } catch (e) {
         error.value = extractErrorMessage(e, 'Verification code did not match. Try again.');
     } finally {

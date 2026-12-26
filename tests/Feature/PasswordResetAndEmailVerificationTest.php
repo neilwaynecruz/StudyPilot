@@ -132,4 +132,38 @@ class PasswordResetAndEmailVerificationTest extends TestCase
 
         Notification::assertNothingSent();
     }
+
+    public function test_relative_signed_verification_works_across_proxy_schemes_and_handles_missing_user(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'proxy@university.edu',
+            'email_verified_at' => null,
+        ]);
+
+        // Generate verification link exactly as VerifyEmailNotification does (relative signature)
+        $mail = (new VerifyEmailNotification)->toMail($user);
+        parse_str((string) parse_url($mail->actionUrl, PHP_URL_QUERY), $q);
+        $this->assertArrayHasKey('expires', $q);
+        $this->assertArrayHasKey('signature', $q);
+
+        // Web fallback /email/verify/{id}/{hash} redirects cleanly into /verify-email with params intact
+        $webFallback = $this->get("/email/verify/{$q['id']}/{$q['hash']}?expires={$q['expires']}&signature={$q['signature']}");
+        $webFallback->assertRedirect();
+        $this->assertStringContainsString('/verify-email?', (string) $webFallback->headers->get('Location'));
+        $this->assertStringContainsString("signature={$q['signature']}", (string) $webFallback->headers->get('Location'));
+
+        // Verify over a different HTTPS host/scheme (simulating Render TLS proxy) — succeeds with relative signature
+        $this->getJson(
+            "https://studypilot-demo.onrender.com/api/email/verify/{$q['id']}/{$q['hash']}?expires={$q['expires']}&signature={$q['signature']}"
+        )->assertOk()->assertJsonPath('user.is_email_verified', true);
+
+        // Deleting the user returns a friendly 404 message instead of raw "Not Found"
+        $deletedId = $user->id;
+        $user->delete();
+        $this->getJson(
+            "https://studypilot-demo.onrender.com/api/email/verify/{$deletedId}/{$q['hash']}?expires={$q['expires']}&signature={$q['signature']}"
+        )
+            ->assertNotFound()
+            ->assertJsonPath('message', 'This verification link is no longer valid because the account could not be found.');
+    }
 }

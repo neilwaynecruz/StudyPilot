@@ -33,12 +33,42 @@ const EXPORT_SIZE = 256;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 const PRESETS = [
-    { id: 'original', label: 'Original', filter: '' },
-    { id: 'botanical', label: 'Botanical', filter: 'contrast(1.06) saturate(0.92) brightness(1.03) hue-rotate(-6deg)' },
-    { id: 'warm', label: 'Warm Ivory', filter: 'sepia(0.18) saturate(1.1) brightness(1.04) contrast(1.03)' },
-    { id: 'mono', label: 'Studio B&W', filter: 'grayscale(1) contrast(1.14) brightness(1.03)' },
-    { id: 'vivid', label: 'Crisp Vivid', filter: 'contrast(1.12) saturate(1.28) brightness(1.02)' },
-    { id: 'soft', label: 'Soft Film', filter: 'contrast(0.92) brightness(1.06) saturate(0.88) sepia(0.10)' },
+    {
+        id: 'original',
+        label: 'Original',
+        css: 'none',
+        params: { brightness: 1, contrast: 1, saturation: 1, warmth: 0, grayscale: 0, tint: [0, 0, 0] },
+    },
+    {
+        id: 'botanical',
+        label: 'Botanical',
+        css: 'contrast(1.08) saturate(0.9) brightness(1.04) hue-rotate(-8deg)',
+        params: { brightness: 1.04, contrast: 1.08, saturation: 0.9, warmth: -0.06, grayscale: 0, tint: [-6, 11, 2] },
+    },
+    {
+        id: 'warm',
+        label: 'Warm Ivory',
+        css: 'sepia(0.26) saturate(1.12) brightness(1.05) contrast(1.04)',
+        params: { brightness: 1.05, contrast: 1.04, saturation: 1.12, warmth: 0.42, grayscale: 0, tint: [10, 4, -8] },
+    },
+    {
+        id: 'mono',
+        label: 'Studio B&W',
+        css: 'grayscale(1) contrast(1.22) brightness(1.04)',
+        params: { brightness: 1.04, contrast: 1.22, saturation: 0, warmth: 0, grayscale: 1, tint: [0, 0, 0] },
+    },
+    {
+        id: 'vivid',
+        label: 'Crisp Vivid',
+        css: 'contrast(1.18) saturate(1.48) brightness(1.03)',
+        params: { brightness: 1.03, contrast: 1.18, saturation: 1.48, warmth: 0.08, grayscale: 0, tint: [0, 0, 0] },
+    },
+    {
+        id: 'soft',
+        label: 'Soft Film',
+        css: 'contrast(0.86) brightness(1.08) saturate(0.82) sepia(0.16)',
+        params: { brightness: 1.08, contrast: 0.86, saturation: 0.82, warmth: 0.24, grayscale: 0, tint: [9, 6, 3] },
+    },
 ];
 
 const fileInputRef = ref(null);
@@ -62,29 +92,36 @@ const contrast = ref(100);
 const saturation = ref(100);
 const warmth = ref(0);
 
-// Pointer drag state
+// Pointer drag & rAF redraw state
 const dragging = ref(false);
 const dragStart = ref({ x: 0, y: 0, ox: 0, oy: 0 });
+let rafId = null;
 
 const saving = ref(false);
 const error = ref('');
 
-const combinedFilter = computed(() => {
-    const preset = PRESETS.find((p) => p.id === presetId.value)?.filter || '';
-    const parts = [];
-    if (preset) parts.push(preset);
-    if (brightness.value !== 100) parts.push(`brightness(${(brightness.value / 100).toFixed(2)})`);
-    if (contrast.value !== 100) parts.push(`contrast(${(contrast.value / 100).toFixed(2)})`);
-    if (saturation.value !== 100) parts.push(`saturate(${(saturation.value / 100).toFixed(2)})`);
-    if (warmth.value > 0) parts.push(`sepia(${(warmth.value / 100).toFixed(2)})`);
-    return parts.length ? parts.join(' ') : 'none';
-});
+const hasCustomAdjustments = computed(() => (
+    brightness.value !== 100
+    || contrast.value !== 100
+    || saturation.value !== 100
+    || warmth.value !== 0
+));
+
+const activePreset = computed(() => PRESETS.find((p) => p.id === presetId.value) || PRESETS[0]);
 
 function revokeObjectUrl() {
     if (objectUrl.value) {
         URL.revokeObjectURL(objectUrl.value);
         objectUrl.value = null;
     }
+}
+
+function resetAdjustments() {
+    brightness.value = 100;
+    contrast.value = 100;
+    saturation.value = 100;
+    warmth.value = 0;
+    scheduleDraw();
 }
 
 function resetEdits() {
@@ -99,17 +136,20 @@ function resetEdits() {
     contrast.value = 100;
     saturation.value = 100;
     warmth.value = 0;
-    nextTick(drawPreview);
+    nextTick(scheduleDraw);
 }
 
 function loadImageSrc(src, isObjectUrl = false) {
     error.value = '';
     const img = new Image();
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+        img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
         if (!isObjectUrl) revokeObjectUrl();
         imageEl.value = img;
         resetEdits();
-        nextTick(drawPreview);
+        nextTick(scheduleDraw);
     };
     img.onerror = () => {
         if (isObjectUrl) revokeObjectUrl();
@@ -162,14 +202,80 @@ function clampOffsets(size) {
     offsetY.value = Math.min(maxY, Math.max(-maxY, offsetY.value));
 }
 
+function clampByte(v) {
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+}
+
+/**
+ * Pixel-level color pipeline so presets and Brightness/Contrast/Saturation/Warmth sliders
+ * work identically across every browser (including Safari/WebKit and headless canvases
+ * where CanvasRenderingContext2D.filter is unsupported or ignored).
+ */
+function applyPixelFilters(ctx, pixelWidth, pixelHeight) {
+    const p = activePreset.value.params;
+    const brightFactor = p.brightness * (brightness.value / 100);
+    const contrastFactor = p.contrast * (contrast.value / 100);
+    const satFactor = p.grayscale >= 1 ? 0 : p.saturation * (saturation.value / 100);
+    const warmShift = p.warmth + warmth.value / 100;
+    const [tintR, tintG, tintB] = p.tint;
+
+    const isIdentity = Math.abs(brightFactor - 1) < 0.001
+        && Math.abs(contrastFactor - 1) < 0.001
+        && Math.abs(satFactor - 1) < 0.001
+        && Math.abs(warmShift) < 0.001
+        && tintR === 0 && tintG === 0 && tintB === 0;
+
+    if (isIdentity) return;
+
+    const imgData = ctx.getImageData(0, 0, pixelWidth, pixelHeight);
+    const data = imgData.data;
+
+    const warmR = warmShift >= 0 ? 32 * warmShift : 22 * warmShift;
+    const warmG = warmShift >= 0 ? 10 * warmShift : 4 * warmShift;
+    const warmB = warmShift >= 0 ? -30 * warmShift : -32 * warmShift;
+
+    for (let i = 0; i < data.length; i += 4) {
+        let r = data[i] * brightFactor;
+        let g = data[i + 1] * brightFactor;
+        let b = data[i + 2] * brightFactor;
+
+        // Contrast around mid-gray (128)
+        if (contrastFactor !== 1) {
+            r = (r - 128) * contrastFactor + 128;
+            g = (g - 128) * contrastFactor + 128;
+            b = (b - 128) * contrastFactor + 128;
+        }
+
+        // Saturation / grayscale via Rec.709 luminance
+        if (satFactor !== 1) {
+            const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r = luma + (r - luma) * satFactor;
+            g = luma + (g - luma) * satFactor;
+            b = luma + (b - luma) * satFactor;
+        }
+
+        // Warmth (golden ↔ cool) + preset editorial tint
+        r += warmR + tintR;
+        g += warmG + tintG;
+        b += warmB + tintB;
+
+        data[i] = clampByte(r);
+        data[i + 1] = clampByte(g);
+        data[i + 2] = clampByte(b);
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+}
+
 function renderToCanvas(canvas, size, withMask) {
     const img = imageEl.value;
     if (!canvas || !img) return;
 
     const dpr = withMask ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    const ctx = canvas.getContext('2d');
+    const px = Math.round(size * dpr);
+    canvas.width = px;
+    canvas.height = px;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
     ctx.save();
@@ -183,7 +289,6 @@ function renderToCanvas(canvas, size, withMask) {
     const baseScale = Math.max(size / iw, size / ih);
     const drawScale = baseScale * zoom.value;
 
-    ctx.filter = combinedFilter.value;
     ctx.translate(size / 2 + offsetX.value * scaleRatio, size / 2 + offsetY.value * scaleRatio);
     ctx.rotate((rotation.value * Math.PI) / 180);
     ctx.scale(flipH.value ? -1 : 1, flipV.value ? -1 : 1);
@@ -195,6 +300,9 @@ function renderToCanvas(canvas, size, withMask) {
         img.naturalHeight * drawScale,
     );
     ctx.restore();
+
+    // Apply deterministic pixel filters before the preview crop mask
+    applyPixelFilters(ctx, px, px);
 
     if (withMask) {
         ctx.save();
@@ -220,6 +328,14 @@ function drawPreview() {
     renderToCanvas(canvasRef.value, STAGE_SIZE, true);
 }
 
+function scheduleDraw() {
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(() => {
+        rafId = null;
+        drawPreview();
+    });
+}
+
 function onPointerDown(e) {
     if (!imageEl.value) return;
     dragging.value = true;
@@ -231,7 +347,7 @@ function onPointerMove(e) {
     if (!dragging.value) return;
     offsetX.value = dragStart.value.ox + (e.clientX - dragStart.value.x);
     offsetY.value = dragStart.value.oy + (e.clientY - dragStart.value.y);
-    drawPreview();
+    scheduleDraw();
 }
 
 function onPointerUp(e) {
@@ -304,13 +420,23 @@ watch(
             revokeObjectUrl();
         }
     },
+    { immediate: true },
 );
 
-watch([zoom, rotation, flipH, flipV, presetId, brightness, contrast, saturation, warmth], () => {
-    drawPreview();
+watch(canvasRef, (el) => {
+    if (el && imageEl.value) {
+        drawPreview();
+    }
 });
 
-onBeforeUnmount(revokeObjectUrl);
+watch([zoom, rotation, flipH, flipV, presetId, brightness, contrast, saturation, warmth], () => {
+    scheduleDraw();
+});
+
+onBeforeUnmount(() => {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    revokeObjectUrl();
+});
 </script>
 
 <template>
@@ -336,7 +462,7 @@ onBeforeUnmount(revokeObjectUrl);
         <!-- Empty upload dropzone -->
         <div
             v-if="!imageEl"
-            class="rounded-xl border-2 border-dashed p-10 text-center transition cursor-pointer"
+            class="rounded-xl border-2 border-dashed p-8 sm:p-10 text-center transition cursor-pointer"
             :class="dragOver ? 'border-accent bg-accent-soft/40' : 'border-line bg-canvas/60 hover:border-line-strong'"
             @click="fileInputRef?.click()"
             @dragover.prevent="dragOver = true"
@@ -359,7 +485,7 @@ onBeforeUnmount(revokeObjectUrl);
             <!-- Left: circular crop viewport + transform toolbar -->
             <div class="md:col-span-6 flex flex-col items-center gap-3">
                 <div
-                    class="relative rounded-2xl overflow-hidden border border-line bg-canvas select-none touch-none"
+                    class="relative rounded-2xl overflow-hidden border border-line bg-canvas select-none touch-none max-w-full"
                     :style="{ width: `${STAGE_SIZE}px`, height: `${STAGE_SIZE}px` }"
                     @dragover.prevent="dragOver = true"
                     @dragleave.prevent="dragOver = false"
@@ -411,10 +537,10 @@ onBeforeUnmount(revokeObjectUrl);
 
                 <!-- Transform actions -->
                 <div class="flex flex-wrap items-center justify-center gap-1.5">
-                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Rotate left" @click="rotateBy(-90)">
+                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Rotate left" aria-label="Rotate left" @click="rotateBy(-90)">
                         <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Rotate right" @click="rotateBy(90)">
+                    <button type="button" class="btn-secondary px-2.5! py-1.5! text-xs!" title="Rotate right" aria-label="Rotate right" @click="rotateBy(90)">
                         <RotateCw class="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     <button
@@ -422,6 +548,7 @@ onBeforeUnmount(revokeObjectUrl);
                         class="btn-secondary px-2.5! py-1.5! text-xs!"
                         :class="{ 'border-accent! text-accent!': flipH }"
                         title="Flip horizontal"
+                        aria-label="Flip horizontal"
                         @click="flipH = !flipH"
                     >
                         <FlipHorizontal2 class="w-3.5 h-3.5" aria-hidden="true" />
@@ -431,6 +558,7 @@ onBeforeUnmount(revokeObjectUrl);
                         class="btn-secondary px-2.5! py-1.5! text-xs!"
                         :class="{ 'border-accent! text-accent!': flipV }"
                         title="Flip vertical"
+                        aria-label="Flip vertical"
                         @click="flipV = !flipV"
                     >
                         <FlipVertical2 class="w-3.5 h-3.5" aria-hidden="true" />
@@ -444,7 +572,7 @@ onBeforeUnmount(revokeObjectUrl);
 
             <!-- Right: filters & fine-tune adjustments -->
             <div class="md:col-span-6 space-y-4">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="inline-flex rounded-lg border border-line bg-canvas p-0.5" role="tablist">
                         <button
                             type="button"
@@ -467,6 +595,7 @@ onBeforeUnmount(revokeObjectUrl);
                         >
                             <SlidersHorizontal class="w-3.5 h-3.5" aria-hidden="true" />
                             Adjust
+                            <span v-if="hasCustomAdjustments" class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                         </button>
                     </div>
 
@@ -494,7 +623,7 @@ onBeforeUnmount(revokeObjectUrl);
                                 :src="imageEl.src"
                                 :alt="preset.label"
                                 class="w-full h-full object-cover"
-                                :style="{ filter: preset.filter || 'none' }"
+                                :style="{ filter: preset.css }"
                             />
                             <span
                                 v-if="presetId === preset.id"
@@ -514,28 +643,33 @@ onBeforeUnmount(revokeObjectUrl);
                             <label for="av-bright" class="font-medium text-fg-secondary">Brightness</label>
                             <span class="font-mono text-fg-muted">{{ brightness }}%</span>
                         </div>
-                        <input id="av-bright" v-model.number="brightness" type="range" min="60" max="140" class="w-full accent-accent" />
+                        <input id="av-bright" v-model.number="brightness" type="range" min="40" max="160" step="1" class="w-full accent-accent" />
                     </div>
                     <div>
                         <div class="flex justify-between text-xs mb-1">
                             <label for="av-contrast" class="font-medium text-fg-secondary">Contrast</label>
                             <span class="font-mono text-fg-muted">{{ contrast }}%</span>
                         </div>
-                        <input id="av-contrast" v-model.number="contrast" type="range" min="60" max="140" class="w-full accent-accent" />
+                        <input id="av-contrast" v-model.number="contrast" type="range" min="40" max="160" step="1" class="w-full accent-accent" />
                     </div>
                     <div>
                         <div class="flex justify-between text-xs mb-1">
                             <label for="av-sat" class="font-medium text-fg-secondary">Saturation</label>
                             <span class="font-mono text-fg-muted">{{ saturation }}%</span>
                         </div>
-                        <input id="av-sat" v-model.number="saturation" type="range" min="0" max="180" class="w-full accent-accent" />
+                        <input id="av-sat" v-model.number="saturation" type="range" min="0" max="200" step="1" class="w-full accent-accent" />
                     </div>
                     <div>
                         <div class="flex justify-between text-xs mb-1">
                             <label for="av-warm" class="font-medium text-fg-secondary">Warmth</label>
-                            <span class="font-mono text-fg-muted">{{ warmth }}%</span>
+                            <span class="font-mono text-fg-muted">{{ warmth > 0 ? `+${warmth}` : warmth }}</span>
                         </div>
-                        <input id="av-warm" v-model.number="warmth" type="range" min="0" max="60" class="w-full accent-accent" />
+                        <input id="av-warm" v-model.number="warmth" type="range" min="-50" max="80" step="1" class="w-full accent-accent" />
+                    </div>
+                    <div v-if="hasCustomAdjustments" class="pt-1 flex justify-end">
+                        <button type="button" class="text-[11px] font-medium text-accent hover:underline" @click="resetAdjustments">
+                            Reset adjustments
+                        </button>
                     </div>
                 </div>
             </div>

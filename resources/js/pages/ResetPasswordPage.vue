@@ -4,13 +4,21 @@ import { useRoute } from 'vue-router';
 import { Eye, EyeOff, Sun, Moon, Monitor, KeyRound, CheckCircle2, ArrowLeft } from 'lucide-vue-next';
 import BrandLogo from '@/components/BrandLogo.vue';
 import { useTheme } from '@/composables/useTheme';
+import { useAuthStore } from '@/stores/auth';
 import api, { extractErrorMessage } from '@/lib/api';
 
 const route = useRoute();
+const auth = useAuthStore();
 const { preference, cycleTheme } = useTheme();
 
-const token = ref(String(route.query.token || ''));
-const email = ref(String(route.query.email || ''));
+function readQueryParam(query, name) {
+    const val = query[name] ?? query[`amp;${name}`];
+    if (Array.isArray(val)) return String(val[0] || '').trim();
+    return val != null ? String(val).trim() : '';
+}
+
+const token = ref(readQueryParam(route.query, 'token'));
+const email = ref(readQueryParam(route.query, 'email'));
 const password = ref('');
 const passwordConfirmation = ref('');
 const showPassword = ref(false);
@@ -34,6 +42,10 @@ async function submit() {
             password: password.value,
             password_confirmation: passwordConfirmation.value,
         });
+        // Backend revokes all tokens on password reset; clear any local session so Sign in works cleanly
+        if (auth.isAuthenticated) {
+            auth.clearSession();
+        }
         doneMessage.value = data.message || 'Your password has been reset. You can sign in now.';
     } catch (e) {
         error.value = extractErrorMessage(e, 'This reset link is invalid or expired. Request a new one.');
@@ -73,7 +85,7 @@ async function submit() {
                             </div>
                             <p class="opacity-90">{{ doneMessage }}</p>
                         </div>
-                        <router-link to="/login" class="btn-primary w-full !py-2.5">
+                        <router-link to="/login" class="btn-primary w-full py-2.5!">
                             Sign in with new password
                         </router-link>
                     </div>
@@ -82,7 +94,7 @@ async function submit() {
                         <p class="rounded-lg tone-warn px-3.5 py-3">
                             This reset link is missing a token. Request a fresh password reset email.
                         </p>
-                        <router-link to="/forgot-password" class="btn-primary w-full !py-2.5">
+                        <router-link to="/forgot-password" class="btn-primary w-full py-2.5!">
                             Request new reset link
                         </router-link>
                     </div>
@@ -115,7 +127,7 @@ async function submit() {
                                         minlength="8"
                                         autocomplete="new-password"
                                         placeholder="At least 8 characters"
-                                        class="input-field !pr-10"
+                                        class="input-field pr-10!"
                                     />
                                     <button
                                         type="button"
@@ -142,7 +154,7 @@ async function submit() {
                                 />
                             </div>
 
-                            <button type="submit" :disabled="loading" class="btn-primary w-full !py-2.5">
+                            <button type="submit" :disabled="loading" class="btn-primary w-full py-2.5!">
                                 <KeyRound class="w-4 h-4" aria-hidden="true" />
                                 {{ loading ? 'Resetting password...' : 'Reset password' }}
                             </button>

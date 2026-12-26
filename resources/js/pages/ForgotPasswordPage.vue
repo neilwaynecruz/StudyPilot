@@ -84,7 +84,7 @@ async function submit() {
                                 />
                             </div>
 
-                            <button type="submit" :disabled="loading" class="btn-primary w-full !py-2.5">
+                            <button type="submit" :disabled="loading" class="btn-primary w-full py-2.5!">
                                 <Mail class="w-4 h-4" aria-hidden="true" />
                                 {{ loading ? 'Sending link...' : 'Send reset link' }}
                             </button>

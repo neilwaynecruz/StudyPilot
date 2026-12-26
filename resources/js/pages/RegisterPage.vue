@@ -103,7 +103,7 @@ async function submit() {
                                         minlength="8"
                                         autocomplete="new-password"
                                         placeholder="Min. 8 chars"
-                                        class="input-field !pr-9"
+                                        class="input-field pr-9!"
                                     />
                                     <button
                                         type="button"
