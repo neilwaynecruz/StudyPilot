@@ -452,6 +452,19 @@
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
+input[type="date"].input-field,
+input[type="time"].input-field,
+input[type="datetime-local"].input-field {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    line-height: 1.4;
+}
+
 .input-field::placeholder {
     color: var(--text-muted);
 }
@@ -531,6 +544,13 @@
     .input-field {
         min-block-size: 2.75rem;
         font-size: 1rem;
+    }
+
+    input[type="date"].input-field,
+    input[type="time"].input-field,
+    input[type="datetime-local"].input-field,
+    select.input-field {
+        block-size: 2.75rem;
     }
 
     .btn-primary, .btn-secondary, .btn-ghost {

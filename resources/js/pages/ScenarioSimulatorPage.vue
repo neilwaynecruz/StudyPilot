@@ -260,7 +260,9 @@ onMounted(async () => {
                                 class="input-field py-2! text-xs"
                             />
                         </label>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div
+                            class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end"
+                        >
                             <label
                                 class="block min-w-0 text-xs text-fg-secondary"
                             >
@@ -290,7 +292,7 @@ onMounted(async () => {
                                 />
                             </label>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <select
                                 v-model="draftTask.task_type"
                                 aria-label="Task type"
@@ -304,7 +306,7 @@ onMounted(async () => {
                             </select>
                             <button
                                 type="submit"
-                                class="btn-secondary py-2! text-xs! justify-center"
+                                class="btn-secondary w-full py-2! text-xs! justify-center"
                             >
                                 Add to comparison
                             </button>
@@ -355,11 +357,11 @@ onMounted(async () => {
                         />
                         Adjust existing task
                     </h2>
-                    <div class="flex gap-2">
+                    <div class="flex items-center gap-2">
                         <select
                             v-model="draftOverrideTaskId"
                             aria-label="Select task to adjust"
-                            class="input-field py-2! text-xs flex-1"
+                            class="input-field py-2! text-xs min-w-0 flex-1"
                         >
                             <option value="">Choose an active task...</option>
                             <option
@@ -372,7 +374,7 @@ onMounted(async () => {
                         </select>
                         <button
                             type="button"
-                            class="btn-secondary py-2! text-xs!"
+                            class="btn-secondary shrink-0 py-2! text-xs!"
                             :disabled="!draftOverrideTaskId"
                             @click="addTaskOverride"
                         >
@@ -403,22 +405,36 @@ onMounted(async () => {
                                 />
                             </button>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input
-                                v-model="ov.due_date"
-                                type="date"
-                                aria-label="New due date"
-                                class="input-field py-1.5! text-xs"
-                            />
-                            <input
-                                v-model="ov.estimated_hours"
-                                type="number"
-                                step="0.25"
-                                min="0.25"
-                                max="80"
-                                aria-label="New estimated hours"
-                                class="input-field py-1.5! text-xs"
-                            />
+                        <div
+                            class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end"
+                        >
+                            <label
+                                class="block min-w-0 text-[11px] text-fg-muted"
+                            >
+                                <span class="mb-1 block">New due date</span>
+                                <input
+                                    v-model="ov.due_date"
+                                    type="date"
+                                    aria-label="New due date"
+                                    class="input-field py-1.5! text-xs"
+                                />
+                            </label>
+                            <label
+                                class="block min-w-0 text-[11px] text-fg-muted"
+                            >
+                                <span class="mb-1 block"
+                                    >Estimated time (hours)</span
+                                >
+                                <input
+                                    v-model="ov.estimated_hours"
+                                    type="number"
+                                    step="0.25"
+                                    min="0.25"
+                                    max="80"
+                                    aria-label="New estimated hours"
+                                    class="input-field py-1.5! text-xs"
+                                />
+                            </label>
                         </div>
                         <label
                             class="inline-flex items-center gap-2 text-fg-secondary"
@@ -434,15 +450,17 @@ onMounted(async () => {
                 </div>
 
                 <!-- Study and review time -->
-                <div class="panel p-5 space-y-3 text-xs">
+                <div class="panel p-5 space-y-3.5 text-xs">
                     <h2 class="font-display text-sm font-semibold text-fg">
                         Study and review time
                     </h2>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
+                    <div
+                        class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start"
+                    >
+                        <div class="min-w-0">
                             <label
                                 for="sim-extra-min"
-                                class="block text-[11px] text-fg-muted mb-1"
+                                class="block text-[11px] text-fg-muted mb-1 sm:min-h-8 sm:flex sm:items-end"
                                 >Change to daily study time (minutes)</label
                             >
                             <input
@@ -454,14 +472,14 @@ onMounted(async () => {
                                 step="15"
                                 class="input-field py-1.5! text-xs"
                             />
-                            <p class="mt-1 text-fg-muted">
+                            <p class="mt-1 text-[11px] text-fg-muted">
                                 Use a minus sign to reduce time.
                             </p>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <label
                                 for="sim-cap"
-                                class="block text-[11px] text-fg-muted mb-1"
+                                class="block text-[11px] text-fg-muted mb-1 sm:min-h-8 sm:flex sm:items-end"
                                 >Daily study limit (minutes)</label
                             >
                             <input
@@ -474,7 +492,7 @@ onMounted(async () => {
                                 class="input-field py-1.5! text-xs"
                             />
                         </div>
-                        <div class="col-span-2">
+                        <div class="min-w-0 sm:col-span-2">
                             <label
                                 for="sim-rev"
                                 class="block text-[11px] text-fg-muted mb-1"
@@ -491,16 +509,26 @@ onMounted(async () => {
                             />
                         </div>
                     </div>
-                    <div class="flex gap-2 pt-1">
-                        <input
-                            v-model="unavailableDate"
-                            type="date"
-                            aria-label="Mark date unavailable"
-                            class="input-field py-1.5! text-xs flex-1"
-                        />
+                    <div
+                        class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2.5 items-end pt-1"
+                    >
+                        <div class="min-w-0">
+                            <label
+                                for="sim-unavail-date"
+                                class="block text-[11px] text-fg-muted mb-1"
+                                >Day to mark unavailable</label
+                            >
+                            <input
+                                id="sim-unavail-date"
+                                v-model="unavailableDate"
+                                type="date"
+                                aria-label="Mark date unavailable"
+                                class="input-field py-1.5! text-xs"
+                            />
+                        </div>
                         <button
                             type="button"
-                            class="btn-secondary py-1.5! text-xs!"
+                            class="btn-secondary w-full sm:w-auto justify-center whitespace-nowrap py-1.5! text-xs!"
                             @click="addUnavailableDate"
                         >
                             Mark day unavailable
@@ -532,39 +560,42 @@ onMounted(async () => {
             <section class="@min-[50rem]/workspace:col-span-7 space-y-4">
                 <div class="panel overflow-hidden">
                     <div
-                        class="px-5 py-4 border-b border-line flex items-center justify-between gap-2"
+                        class="px-5 py-4 border-b border-line flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
                     >
                         <h2
                             class="font-display text-base font-semibold text-fg"
                         >
                             Current schedule vs simulated
                         </h2>
-                        <span class="font-mono text-xs text-fg-muted"
+                        <span
+                            class="font-mono text-xs text-fg-muted whitespace-nowrap"
                             >{{ result.period_start }} →
                             {{ result.period_end }}</span
                         >
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-xs">
+                        <table class="w-full min-w-104 text-xs">
                             <thead>
                                 <tr
                                     class="border-b border-line text-fg-muted text-left"
                                 >
-                                    <th class="px-5 py-2.5 font-medium">
+                                    <th
+                                        class="px-4 sm:px-5 py-2.5 font-medium whitespace-nowrap"
+                                    >
                                         Metric
                                     </th>
                                     <th
-                                        class="px-3 py-2.5 font-medium text-right"
+                                        class="px-3 py-2.5 font-medium text-right whitespace-nowrap"
                                     >
                                         Current
                                     </th>
                                     <th
-                                        class="px-3 py-2.5 font-medium text-right"
+                                        class="px-3 py-2.5 font-medium text-right whitespace-nowrap"
                                     >
                                         With changes
                                     </th>
                                     <th
-                                        class="px-5 py-2.5 font-medium text-right"
+                                        class="px-4 sm:px-5 py-2.5 font-medium text-right whitespace-nowrap"
                                     >
                                         Change
                                     </th>
@@ -572,12 +603,16 @@ onMounted(async () => {
                             </thead>
                             <tbody class="divide-y divide-line">
                                 <tr>
-                                    <td class="px-5 py-2.5 text-fg-secondary">
+                                    <td
+                                        class="px-4 sm:px-5 py-2.5 text-fg-secondary whitespace-nowrap"
+                                    >
                                         Status
                                     </td>
-                                    <td class="px-3 py-2.5 text-right">
+                                    <td
+                                        class="px-3 py-2.5 text-right whitespace-nowrap"
+                                    >
                                         <span
-                                            class="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                                            class="inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold"
                                             :class="
                                                 classificationTone(
                                                     result.baseline
@@ -592,9 +627,11 @@ onMounted(async () => {
                                             }}</span
                                         >
                                     </td>
-                                    <td class="px-3 py-2.5 text-right">
+                                    <td
+                                        class="px-3 py-2.5 text-right whitespace-nowrap"
+                                    >
                                         <span
-                                            class="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                                            class="inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold"
                                             :class="
                                                 classificationTone(
                                                     result.simulated
@@ -610,7 +647,7 @@ onMounted(async () => {
                                         >
                                     </td>
                                     <td
-                                        class="px-5 py-2.5 text-right font-mono text-fg-muted"
+                                        class="px-4 sm:px-5 py-2.5 text-right font-mono text-fg-muted whitespace-nowrap"
                                     >
                                         —
                                     </td>
