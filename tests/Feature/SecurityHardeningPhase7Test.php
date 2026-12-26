@@ -24,6 +24,8 @@ class SecurityHardeningPhase7Test extends TestCase
         $res->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
         $csp = (string) $res->headers->get('Content-Security-Policy');
         $this->assertStringContainsString("default-src 'self'", $csp);
+        $this->assertStringContainsString("worker-src 'self' blob:", $csp);
+        $this->assertStringContainsString('https://*.ingest.us.sentry.io', $csp);
         $this->assertStringContainsString("object-src 'none'", $csp);
     }
 

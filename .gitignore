@@ -4,6 +4,7 @@
 .env
 .env.backup
 .env.production
+.env.sentry-build-plugin
 .phpactor.json
 .phpunit.result.cache
 /.codex

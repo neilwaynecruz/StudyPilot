@@ -10,7 +10,10 @@ COPY vite.config.js ./
 COPY resources ./resources
 COPY public ./public
 
-RUN npm run build
+# Optional Render build args for uploading hidden Vue source maps (never persisted into final image)
+ARG SENTRY_AUTH_TOKEN=""
+ARG RENDER_GIT_COMMIT=""
+RUN SENTRY_AUTH_TOKEN="${SENTRY_AUTH_TOKEN}" RENDER_GIT_COMMIT="${RENDER_GIT_COMMIT}" npm run build
 
 # Stage 2: Production PHP 8.4 + Apache runtime for Render
 FROM php:8.4-apache AS production

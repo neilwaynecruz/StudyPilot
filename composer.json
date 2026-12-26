@@ -10,7 +10,8 @@
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
-        "resend/resend-php": "*"
+        "resend/resend-php": "*",
+        "sentry/sentry-laravel": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

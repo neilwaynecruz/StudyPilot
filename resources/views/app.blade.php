@@ -1,5 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-study-timezone="{{ config('app.timezone') }}">
+<html
+    lang="en"
+    data-study-timezone="{{ config('app.timezone') }}"
+    data-sentry-dsn="{{ config('sentry.frontend_dsn') }}"
+    data-sentry-env="{{ config('sentry.environment') ?: config('app.env') }}"
+    data-sentry-release="{{ config('sentry.release') }}"
+>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
