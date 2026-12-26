@@ -5,6 +5,7 @@ import { Sun, Moon, Monitor, CheckCircle2, AlertCircle, Loader2 } from 'lucide-v
 import BrandLogo from '@/components/BrandLogo.vue';
 import { useTheme } from '@/composables/useTheme';
 import { useAuthStore } from '@/stores/auth';
+import { notifySyncChange } from '@/lib/syncBus';
 import api, { extractErrorMessage } from '@/lib/api';
 
 const route = useRoute();
@@ -47,6 +48,7 @@ onMounted(async () => {
         if (auth.isAuthenticated && data.user && auth.user?.id === data.user.id) {
             auth.setUser({ ...auth.user, ...data.user });
         }
+        notifySyncChange('email-verified');
     } catch (e) {
         status.value = 'error';
         message.value = extractErrorMessage(e, 'This verification link is invalid or has expired. Request a new one from Settings.');

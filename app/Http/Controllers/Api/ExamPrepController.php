@@ -95,6 +95,7 @@ class ExamPrepController extends Controller
         ]);
 
         $prep->topics()->create($validated);
+        $prep->touch();
         $prep->load('task.subject');
 
         return response()->json([
@@ -131,6 +132,7 @@ class ExamPrepController extends Controller
         }
 
         $topic->update($validated);
+        $prep->touch();
         $prep->load('task.subject');
 
         return response()->json([
@@ -143,6 +145,7 @@ class ExamPrepController extends Controller
     {
         abort_if($prep->user_id !== $request->user()->id || $topic->exam_preparation_id !== $prep->id, 404);
         $topic->delete();
+        $prep->touch();
         $prep->load('task.subject');
 
         return response()->json([

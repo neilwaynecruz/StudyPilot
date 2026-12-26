@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { GraduationCap, Plus, Trash2, CheckCircle2, Circle, Play, AlertCircle } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatDate, formatMinutes } from '@/lib/format';
 import EmptyState from '@/components/EmptyState.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
@@ -46,7 +47,7 @@ const compatibleSubjectTopics = computed(() => {
     return sid ? allTopics.value.filter((t) => Number(t.subject_id) === Number(sid) && !t.is_archived) : [];
 });
 
-async function fetchAll() {
+async function fetchAll(silent = false) {
     const cached = app.getCached('exam_prep');
     if (cached) {
         exams.value = cached.exams;
@@ -57,7 +58,7 @@ async function fetchAll() {
             selectedTaskId.value = exams.value[0].task.id;
         }
         loading.value = false;
-    } else {
+    } else if (!silent || exams.value.length === 0) {
         loading.value = true;
     }
     try {
@@ -167,7 +168,10 @@ async function launchExamReview() {
     router.push({ path: '/flashcards/practice', query: { exam_preparation_id: String(prepId), mode: 'exam' } });
 }
 
-onMounted(fetchAll);
+onMounted(() => fetchAll(false));
+useSyncRefresh(['learning', 'tasks', 'subjects', 'reviewers'], () => fetchAll(true), {
+    skipWhen: () => typeof document !== 'undefined' && document.activeElement?.tagName === 'TEXTAREA',
+});
 </script>
 
 <template>

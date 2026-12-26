@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatClockRange, forecastLabel, formatDate, formatMinutes, formatRelativeDue, todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import ModalDialog from '@/components/ModalDialog.vue';
@@ -73,7 +74,7 @@ const forecastTone = computed(() => {
 
 
 let plannerRequest = 0;
-async function fetchAll() {
+async function fetchAll(silent = false) {
     const request = ++plannerRequest;
     const selectedDays = days.value;
     const cacheKey = `study_plan_${selectedDays}`;
@@ -86,7 +87,7 @@ async function fetchAll() {
         tasks.value = cached.tasks;
         topicPriorities.value = cached.topicPriorities;
         loading.value = false;
-    } else {
+    } else if (!silent || !forecast.value) {
         loading.value = true;
     }
     try {
@@ -245,7 +246,8 @@ function focusLink(b) {
     return `/focus?${params.toString()}`;
 }
 
-onMounted(fetchAll);
+onMounted(() => fetchAll(false));
+useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => fetchAll(true));
 </script>
 
 <template>

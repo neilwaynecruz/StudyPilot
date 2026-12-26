@@ -23,6 +23,7 @@ import {
 import api from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { useTheme } from '@/composables/useTheme';
 import {
     formatMinutes,
@@ -233,6 +234,7 @@ async function load() {
 }
 
 onMounted(load);
+useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learning', 'notifications', 'account'], load);
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { notifySyncChange } from '@/lib/syncBus';
 
 const tokenKey = 'studypilot_token';
 let activeToken = localStorage.getItem(tokenKey);
@@ -31,6 +32,11 @@ api.interceptors.response.use(
         const bearer = response.config?.headers?.Authorization;
         if (bearer && (bearer !== 'Bearer ' + activeToken || activeToken !== localStorage.getItem(tokenKey))) {
             return Promise.reject(new axios.CanceledError('Your signed-in account changed.'));
+        }
+        const method = String(response.config?.method || 'get').toLowerCase();
+        const url = String(response.config?.url || '');
+        if (['post', 'put', 'patch', 'delete'].includes(method) && !url.includes('/logout') && !url.includes('/achievements/check')) {
+            notifySyncChange(`${method}:${url}`);
         }
         return response;
     },

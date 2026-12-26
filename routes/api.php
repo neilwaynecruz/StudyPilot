@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ScenarioController;
 use App\Http\Controllers\Api\StudySessionController;
 use App\Http\Controllers\Api\SubjectController;
 use App\Http\Controllers\Api\SubjectTopicController;
+use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\TaskSubtaskController;
 use App\Http\Controllers\Api\TwoFactorController;
@@ -36,6 +37,7 @@ Route::post('/demo/start', [AuthController::class, 'startDemo'])->middleware('th
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/sync/state', [SyncController::class, 'state'])->middleware('throttle:120,1');
     Route::put('/profile', [AuthController::class, 'updateProfile']);
     Route::put('/profile/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:15,1,profile-avatar');
     Route::delete('/profile/avatar', [AuthController::class, 'removeAvatar'])->middleware('throttle:15,1,profile-avatar');

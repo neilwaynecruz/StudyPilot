@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import { ChevronLeft, ChevronRight, Save } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { forecastLabel, formatDate, formatMinutes } from '@/lib/format';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
 
@@ -17,19 +18,22 @@ const reflection = ref({
     next_week_priorities: '',
 });
 
-async function loadWeek(weekStart = null) {
+async function loadWeek(weekStart = null, silent = false) {
     const cacheKey = `weekly_review_${weekStart || 'current'}`;
     const cached = app.getCached(cacheKey);
+    const isEditingReflection = typeof document !== 'undefined' && document.activeElement?.tagName === 'TEXTAREA';
     if (cached) {
         review.value = cached;
-        reflection.value = {
-            went_well: cached.reflection?.went_well || '',
-            challenges: cached.reflection?.challenges || '',
-            improvements: cached.reflection?.improvements || '',
-            next_week_priorities: cached.reflection?.next_week_priorities || '',
-        };
+        if (!isEditingReflection) {
+            reflection.value = {
+                went_well: cached.reflection?.went_well || '',
+                challenges: cached.reflection?.challenges || '',
+                improvements: cached.reflection?.improvements || '',
+                next_week_priorities: cached.reflection?.next_week_priorities || '',
+            };
+        }
         loading.value = false;
-    } else {
+    } else if (!silent || !review.value) {
         loading.value = true;
     }
     try {
@@ -37,15 +41,17 @@ async function loadWeek(weekStart = null) {
             params: weekStart ? { week_start: weekStart } : {},
         });
         review.value = data;
-        reflection.value = {
-            went_well: data.reflection?.went_well || '',
-            challenges: data.reflection?.challenges || '',
-            improvements: data.reflection?.improvements || '',
-            next_week_priorities: data.reflection?.next_week_priorities || '',
-        };
+        if (!isEditingReflection) {
+            reflection.value = {
+                went_well: data.reflection?.went_well || '',
+                challenges: data.reflection?.challenges || '',
+                improvements: data.reflection?.improvements || '',
+                next_week_priorities: data.reflection?.next_week_priorities || '',
+            };
+        }
         app.setCached(cacheKey, data);
     } catch {
-        if (!cached) app.toast('Failed to load weekly review.', 'error');
+        if (!cached && !silent) app.toast('Failed to load weekly review.', 'error');
     } finally {
         loading.value = false;
     }
@@ -70,6 +76,7 @@ async function saveReflection() {
 }
 
 onMounted(() => loadWeek());
+useSyncRefresh(['reflections', 'tasks', 'sessions', 'planner', 'learning'], () => loadWeek(review.value?.week_start || null, true));
 </script>
 
 <template>

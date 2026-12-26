@@ -18,6 +18,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import ModalDialog from '@/components/ModalDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -169,14 +170,14 @@ async function switchTab(nextTab) {
     }
 }
 
-async function fetchAll(force = false) {
+async function fetchAll(force = false, silent = false) {
     const cachedHome = !force ? app.getCached('flashcards_home') : null;
     if (cachedHome) {
         subjects.value = cachedHome.subjects;
         decks.value = cachedHome.decks;
         queueSummary.value = cachedHome.queueSummary;
         loading.value = false;
-    } else {
+    } else if (!silent || decks.value.length === 0) {
         loading.value = true;
     }
 
@@ -396,6 +397,8 @@ onMounted(async () => {
         }
     }
 });
+
+useSyncRefresh(['learning', 'subjects', 'reviewers'], () => fetchAll(true, true));
 </script>
 
 <template>

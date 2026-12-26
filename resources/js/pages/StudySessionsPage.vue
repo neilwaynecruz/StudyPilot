@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { Clock, Plus, Trash2, AlertCircle, Timer, Star } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatDate, formatMinutes, todayIso } from '@/lib/format';
 import ModalDialog from '@/components/ModalDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -72,14 +73,14 @@ function openCreate() {
     void ensureSessionOptions().catch(() => {});
 }
 
-async function fetchAll() {
+async function fetchAll(silent = false) {
     const cached = app.getCached('study_sessions');
     if (cached) {
         sessions.value = cached.sessions;
         balance.value = cached.balance;
         subjects.value = cached.subjects;
         loading.value = false;
-    } else {
+    } else if (!silent || sessions.value.length === 0) {
         loading.value = true;
     }
     try {
@@ -136,7 +137,8 @@ async function confirmDelete() {
     }
 }
 
-onMounted(fetchAll);
+onMounted(() => fetchAll(false));
+useSyncRefresh(['sessions', 'subjects', 'tasks'], () => fetchAll(true));
 </script>
 
 <template>

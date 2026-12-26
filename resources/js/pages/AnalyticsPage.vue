@@ -15,6 +15,7 @@ import {
 } from 'chart.js';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { useTheme } from '@/composables/useTheme';
 import { formatMinutes, healthBarColor, chartThemeColors } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -142,7 +143,7 @@ function heatCellClass(minutes) {
     return 'bg-muted';
 }
 
-async function load() {
+async function load(silent = false) {
     const days = behaviorDays.value;
     const cacheKey = `analytics_${days}`;
     const cached = app.getCached(cacheKey);
@@ -153,7 +154,7 @@ async function load() {
         topicGaps.value = cached.topicGaps;
         recoveryHistory.value = cached.recoveryHistory;
         loading.value = false;
-    } else {
+    } else if (!silent || !data.value) {
         loading.value = true;
     }
     try {
@@ -202,6 +203,7 @@ async function dismissRecommendation(rec) {
 }
 
 onMounted(load);
+useSyncRefresh(['tasks', 'sessions', 'reviewers', 'planner', 'learning', 'reflections'], () => load(true));
 </script>
 
 <template>

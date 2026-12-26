@@ -4,6 +4,7 @@ import { ArrowRight, Check } from 'lucide-vue-next';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
 import MilestoneBadge from '@/components/MilestoneBadge.vue';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatDate, formatMinutes } from '@/lib/format';
 
 const app = useAppStore();
@@ -32,18 +33,21 @@ function progressLabel(item) {
     return item.progress + ' of ' + item.target;
 }
 
-async function load() {
-    loading.value = true;
+async function load(silent = false) {
+    if (!silent || !app.milestones) {
+        loading.value = true;
+    }
     failed.value = false;
     try {
         await app.fetchMilestones();
     } catch {
-        failed.value = true;
+        if (!silent) failed.value = true;
     } finally {
         loading.value = false;
     }
 }
-onMounted(load);
+onMounted(() => load(false));
+useSyncRefresh(['reflections', 'tasks', 'sessions', 'learning', 'planner'], () => load(true));
 </script>
 
 <template>

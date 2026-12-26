@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { TASK_TYPES, formatRelativeDue, formatShortDate, todayIso } from '@/lib/format';
 import ModalDialog from '@/components/ModalDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -107,7 +108,7 @@ function removeSubtaskDraft(idx) {
     form.value.subtasks.splice(idx, 1);
 }
 
-async function fetchTasks() {
+async function fetchTasks(silent = false) {
     taskRequest?.abort();
     const request = new AbortController();
     taskRequest = request;
@@ -120,7 +121,7 @@ async function fetchTasks() {
         tasks.value = cached;
         ready.value = true;
         loading.value = false;
-    } else {
+    } else if (!silent || !ready.value) {
         loading.value = true;
     }
     taskError.value = false;
@@ -131,7 +132,7 @@ async function fetchTasks() {
         ready.value = true;
         app.setCached(cacheKey, tasks.value);
     } catch {
-        if (taskRequest === request && !request.signal.aborted && !cached) taskError.value = true;
+        if (taskRequest === request && !request.signal.aborted && !cached && !silent) taskError.value = true;
     } finally {
         if (taskRequest === request) loading.value = false;
     }
@@ -214,6 +215,15 @@ onMounted(async () => {
         // silent
     }
     await fetchTasks();
+});
+
+useSyncRefresh(['tasks', 'subjects', 'sessions'], async () => {
+    try {
+        subjects.value = await app.fetchSubjects();
+    } catch {
+        // silent
+    }
+    await fetchTasks(true);
 });
 </script>
 

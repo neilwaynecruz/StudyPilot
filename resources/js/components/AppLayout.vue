@@ -36,6 +36,7 @@ import MilestoneBadge from './MilestoneBadge.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
+import { useLiveSync } from '@/composables/useLiveSync';
 import { formatTimeAgo } from '@/lib/format';
 
 const route = useRoute();
@@ -43,6 +44,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const app = useAppStore();
 const { preference, cycleTheme } = useTheme();
+useLiveSync();
 
 const notifOpen = ref(false);
 const notifRef = useTemplateRef('notifRef');

@@ -8,6 +8,7 @@ import api, { extractErrorMessage } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 import { useTheme } from '@/composables/useTheme';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatClockRange, formatDate, formatMinutes, todayIso } from '@/lib/format';
 
 const auth = useAuthStore();
@@ -229,6 +230,7 @@ async function saveProfile() {
     profileError.value = '';
     try {
         const res = await auth.updateProfile(profile.value);
+        syncProfileForm(true);
         app.invalidateCache();
         app.toast(res?.message || 'Profile saved.');
     } catch (e) {
@@ -252,21 +254,43 @@ async function savePassword() {
     }
 }
 
+const lastSyncedProfile = ref(null);
+
 onMounted(async () => {
     if (auth.user && !auth.user.is_email_verified) {
         await auth.fetchUser();
     }
-    if (auth.user) {
-        profile.value = {
-            name: auth.user.name || '',
-            email: auth.user.email || '',
-            program: auth.user.program || '',
-            semester: auth.user.semester || '1st Semester 2026-2027',
-            weekly_study_goal_hours: auth.user.weekly_study_goal_hours || 15,
-        };
-    }
+    syncProfileForm(true);
     fetchAvailability();
 });
+
+function syncProfileForm(forceAll = false) {
+    if (!auth.user) return;
+    const next = {
+        name: auth.user.name || '',
+        email: auth.user.email || '',
+        program: auth.user.program || '',
+        semester: auth.user.semester || '1st Semester 2026-2027',
+        weekly_study_goal_hours: auth.user.weekly_study_goal_hours || 15,
+    };
+    const prev = lastSyncedProfile.value;
+    if (forceAll || !prev) {
+        profile.value = { ...next };
+    } else {
+        // Only update fields the user has not edited locally since the last sync
+        for (const key of Object.keys(next)) {
+            if (profile.value[key] === prev[key]) {
+                profile.value[key] = next[key];
+            }
+        }
+    }
+    lastSyncedProfile.value = { ...next };
+}
+
+useSyncRefresh(['account'], () => {
+    syncProfileForm(false);
+});
+useSyncRefresh(['planner'], fetchAvailability);
 </script>
 
 <template>

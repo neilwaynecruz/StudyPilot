@@ -27,6 +27,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { useTheme } from '@/composables/useTheme';
 import { chartThemeColors, formatShortDate, formatTimeAgo } from '@/lib/format';
 import MasteryArcGauge from '@/components/MasteryArcGauge.vue';
@@ -125,13 +126,13 @@ function chipTone(mastery) {
     return 'tone-neutral';
 }
 
-async function fetchData() {
+async function fetchData(silent = false) {
     const cacheKey = `learning_intel_${subjectFilter.value || 'all'}`;
     const cached = app.getCached(cacheKey);
     if (cached) {
         data.value = cached;
         loading.value = false;
-    } else {
+    } else if (!silent || !data.value) {
         loading.value = true;
     }
     loadError.value = false;
@@ -184,7 +185,8 @@ async function recordRecState(rec, status) {
     }
 }
 
-onMounted(fetchData);
+onMounted(() => fetchData(false));
+useSyncRefresh(['learning', 'subjects', 'reviewers', 'tasks'], () => fetchData(true));
 </script>
 
 <template>

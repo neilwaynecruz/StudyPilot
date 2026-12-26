@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { CONFIDENCE_OPTIONS, formatTimeAgo } from '@/lib/format';
 import ModalDialog from '@/components/ModalDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -99,7 +100,7 @@ function onFileChange(e) {
     selectedFile.value = e.target.files?.[0] || null;
 }
 
-async function fetchReviewers() {
+async function fetchReviewers(silent = false) {
     const params = {};
     if (filters.value.search) params.search = filters.value.search;
     if (filters.value.subject_id) params.subject_id = filters.value.subject_id;
@@ -112,7 +113,7 @@ async function fetchReviewers() {
         reviewers.value = cached.reviewers;
         weakTopics.value = cached.weakTopics;
         loading.value = false;
-    } else {
+    } else if (!silent || reviewers.value.length === 0) {
         loading.value = true;
     }
     try {
@@ -121,7 +122,7 @@ async function fetchReviewers() {
         weakTopics.value = data.weak_topics;
         app.setCached(cacheKey, { reviewers: reviewers.value, weakTopics: weakTopics.value });
     } catch {
-        app.toast('Failed to load reviewers.', 'error');
+        if (!silent) app.toast('Failed to load reviewers.', 'error');
     } finally {
         loading.value = false;
     }
@@ -215,7 +216,21 @@ onMounted(async () => {
     } catch {
         // silent
     }
-    await fetchReviewers();
+    await fetchReviewers(true);
+});
+
+useSyncRefresh(['reviewers', 'subjects', 'learning'], async () => {
+    try {
+        const [subs, topRes] = await Promise.all([
+            app.fetchSubjects(),
+            api.get('/topics'),
+        ]);
+        subjects.value = subs;
+        allTopics.value = topRes.data.data || [];
+    } catch {
+        // silent
+    }
+    await fetchReviewers(true);
 });
 </script>
 

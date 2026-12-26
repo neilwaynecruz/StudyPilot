@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { CalendarDays, List, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import api from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatClockTime, formatDate, formatRelativeDue, todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -22,7 +23,7 @@ const hideCompleted = ref(true);
 const showBlocks = ref(true);
 const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
-async function fetchTimeline() {
+async function fetchTimeline(silent = false) {
     pendingRequest?.abort();
     const request = new AbortController();
     pendingRequest = request;
@@ -35,7 +36,7 @@ async function fetchTimeline() {
         items.value = cached.items;
         studyBlocks.value = cached.studyBlocks;
         loading.value = false;
-    } else {
+    } else if (!silent || items.value.length === 0) {
         loading.value = true;
     }
     loadError.value = false;
@@ -92,7 +93,7 @@ function shiftMonth(delta) {
     currentMonth.value = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + delta, 1);
 }
 
-watch([subjectFilter, hideCompleted], fetchTimeline, { immediate: true });
+watch([subjectFilter, hideCompleted], () => fetchTimeline(false), { immediate: true });
 onBeforeUnmount(() => pendingRequest?.abort());
 
 onMounted(async () => {
@@ -101,6 +102,15 @@ onMounted(async () => {
     } catch {
         // silent
     }
+});
+
+useSyncRefresh(['tasks', 'planner', 'sessions', 'subjects'], async () => {
+    try {
+        subjects.value = await app.fetchSubjects();
+    } catch {
+        // silent
+    }
+    await fetchTimeline(true);
 });
 </script>
 

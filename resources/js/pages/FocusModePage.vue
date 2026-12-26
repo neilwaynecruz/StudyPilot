@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { Play, Pause, RotateCcw, CheckCircle2, Circle, Save, Wind, Footprints, Trees } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { useAuthStore } from '@/stores/auth';
 import { todayIso } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -343,10 +344,7 @@ function restoreTimer() {
     }
 }
 
-onMounted(async () => {
-    // Restore synchronously before network requests so reload immediately shows saved state
-    restoreTimer();
-
+async function loadFocusOptions(silent = false) {
     try {
         const [subData, tRes, rRes] = await Promise.all([
             app.fetchSubjects(),
@@ -364,11 +362,21 @@ onMounted(async () => {
             selectedReviewerId.value = reviewers.value[0].id;
         }
     } catch {
-        app.toast('Your study items couldn’t load. Reload before saving a session.', 'error');
+        if (!silent) {
+            app.toast('Your study items couldn’t load. Reload before saving a session.', 'error');
+        }
     } finally {
         loadingItems.value = false;
     }
+}
+
+onMounted(async () => {
+    // Restore synchronously before network requests so reload immediately shows saved state
+    restoreTimer();
+    await loadFocusOptions(false);
 });
+
+useSyncRefresh(['sessions', 'planner', 'tasks', 'subjects', 'reviewers'], () => loadFocusOptions(true));
 
 onBeforeUnmount(() => {
     if (intervalId) {

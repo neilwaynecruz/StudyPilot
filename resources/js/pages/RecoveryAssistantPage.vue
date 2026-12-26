@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatClockRange, formatMinutes, formatShortDate } from '@/lib/format';
 import ScheduleComparison from '@/components/ScheduleComparison.vue';
 import RecoveryApprovalDialog from '@/components/RecoveryApprovalDialog.vue';
@@ -64,7 +65,7 @@ function genIdemKey() {
     return `rec-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-async function fetchAll(keepStrategy = false) {
+async function fetchAll(keepStrategy = false, silent = false) {
     const cacheKey = `recovery_${days.value}`;
     const cached = !keepStrategy ? app.getCached(cacheKey) : null;
     if (cached) {
@@ -73,7 +74,7 @@ async function fetchAll(keepStrategy = false) {
         selectedStrategy.value = cached.recommended_strategy || 'balanced';
         historyData.value = cached.historyData;
         loading.value = false;
-    } else {
+    } else if (!silent || !assessment.value) {
         loading.value = true;
     }
     loadError.value = false;
@@ -193,6 +194,9 @@ async function rejectPlan() {
 }
 
 onMounted(() => fetchAll(false));
+useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true, true), {
+    skipWhen: () => Boolean(editedBlocks.value),
+});
 </script>
 
 <template>

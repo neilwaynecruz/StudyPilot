@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import { BookOpen, Plus, Pencil, Trash2, Clock, FileText, ArrowRight, User, Archive, RotateCcw } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { useAuthStore } from '@/stores/auth';
 import { SUBJECT_COLORS, healthBarColor } from '@/lib/format';
 import ModalDialog from '@/components/ModalDialog.vue';
@@ -64,11 +65,11 @@ function openEdit(subject) {
     modalOpen.value = true;
 }
 
-async function fetchSubjects() {
+async function fetchSubjects(silent = false) {
     if (!showArchived.value && app.subjectsLoaded) {
         subjects.value = app.subjects;
         loading.value = false;
-    } else {
+    } else if (!silent || subjects.value.length === 0) {
         loading.value = true;
     }
     try {
@@ -145,7 +146,8 @@ async function confirmDelete() {
     }
 }
 
-onMounted(fetchSubjects);
+onMounted(() => fetchSubjects(false));
+useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () => fetchSubjects(true));
 </script>
 
 <template>

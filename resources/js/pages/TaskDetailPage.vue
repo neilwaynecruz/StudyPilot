@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, CheckCircle2, Circle, Plus, Trash2, Timer, Clock, AlertTriangle } from 'lucide-vue-next';
 import api from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatDate, formatMinutes, formatRelativeDue } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
@@ -17,15 +18,21 @@ const loading = ref(true);
 const progressDraft = ref(0);
 const newSubtask = ref('');
 
-async function load() {
-    loading.value = true;
+async function load(silent = false) {
+    if (!silent || !task.value) {
+        loading.value = true;
+    }
     try {
         const { data } = await api.get(`/tasks/${route.params.id}`);
         task.value = data.data;
-        progressDraft.value = task.value.progress;
+        if (!silent) {
+            progressDraft.value = task.value.progress;
+        }
     } catch {
-        app.toast('Task not found.', 'error');
-        router.push('/tasks');
+        if (!silent) {
+            app.toast('Task not found.', 'error');
+            router.push('/tasks');
+        }
     } finally {
         loading.value = false;
     }
@@ -86,8 +93,9 @@ async function removeSubtask(id) {
     }
 }
 
-watch(() => route.params.id, load);
-onMounted(load);
+watch(() => route.params.id, () => load(false));
+onMounted(() => load(false));
+useSyncRefresh(['tasks', 'subjects', 'sessions'], () => load(true));
 </script>
 
 <template>

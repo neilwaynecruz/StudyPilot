@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAppStore } from '@/stores/app';
+import { useSyncRefresh } from '@/composables/useLiveSync';
 import { formatDate, formatMinutes, formatRelativeDue, healthBarColor } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge.vue';
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue';
@@ -89,9 +90,11 @@ async function loadLinkableResources() {
     }
 }
 
-async function load() {
-    loading.value = true;
-    selectedTopic.value = null;
+async function load(silent = false) {
+    if (!silent || !subject.value) {
+        loading.value = true;
+        selectedTopic.value = null;
+    }
     try {
         const { data } = await api.get(`/subjects/${route.params.id}`);
         subject.value = data.data;
@@ -102,8 +105,10 @@ async function load() {
         }
         await loadLinkableResources();
     } catch {
-        app.toast('Subject not found.', 'error');
-        router.push('/subjects');
+        if (!silent) {
+            app.toast('Subject not found.', 'error');
+            router.push('/subjects');
+        }
     } finally {
         loading.value = false;
     }
@@ -193,8 +198,9 @@ function onTopicSearch() {
     searchTimer = setTimeout(loadTopics, 180);
 }
 
-watch(() => route.params.id, load);
-onMounted(load);
+watch(() => route.params.id, () => load(false));
+onMounted(() => load(false));
+useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () => load(true));
 </script>
 
 <template>

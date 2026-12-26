@@ -362,6 +362,8 @@ final class SubjectTopicService
                 }
                 $topic->reviewers()->sync($ids);
             }
+
+            $topic->touch();
         });
 
         // Backfill prior reviews from newly linked cards/decks idempotently and refresh today's snapshot

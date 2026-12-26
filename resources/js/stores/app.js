@@ -14,6 +14,18 @@ export const useAppStore = defineStore('app', {
         notifications: [],
         notificationsLoaded: false,
         unreadCount: 0,
+        syncVersions: null,
+        syncRevisions: {
+            account: 0,
+            subjects: 0,
+            tasks: 0,
+            reviewers: 0,
+            sessions: 0,
+            planner: 0,
+            learning: 0,
+            notifications: 0,
+            reflections: 0,
+        },
         toasts: [],
         sidebarOpen: false,
         milestones: null,
@@ -84,6 +96,49 @@ export const useAppStore = defineStore('app', {
             }
             for (const k of Object.keys(this.pageCache)) {
                 if (k.startsWith(prefix)) delete this.pageCache[k];
+            }
+        },
+
+        applySyncVersions(nextVersions, unreadCount, suppressRevision = false) {
+            if (typeof unreadCount === 'number') {
+                this.unreadCount = unreadCount;
+            }
+
+            if (!this.syncVersions) {
+                this.syncVersions = { ...nextVersions };
+                return [];
+            }
+
+            const changed = [];
+            for (const key of Object.keys(nextVersions)) {
+                if (this.syncVersions[key] !== nextVersions[key]) {
+                    changed.push(key);
+                }
+            }
+
+            this.syncVersions = { ...nextVersions };
+            if (changed.length === 0) return [];
+
+            // Invalidate only affected client caches so future navigations never show stale data
+            if (changed.includes('subjects')) {
+                this.invalidateSubjects();
+            }
+            if (changed.some((k) => k !== 'notifications')) {
+                this.invalidateCache();
+            }
+
+            if (!suppressRevision) {
+                this.bumpSyncRevisions(changed);
+            }
+
+            return changed;
+        },
+
+        bumpSyncRevisions(domains) {
+            for (const key of domains) {
+                if (key in this.syncRevisions) {
+                    this.syncRevisions[key] += 1;
+                }
             }
         },
 
