@@ -250,7 +250,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learni
             <!-- Asymmetric Botanical Academic Hero + Weekly Velocity Cockpit -->
             <div class="dashboard-intro grid grid-cols-1 @min-[58rem]/workspace:grid-cols-12 gap-[var(--section-gap)] items-stretch">
                 <section class="@min-[58rem]/workspace:col-span-8 @container/intro botanical-hero p-[clamp(0.875rem,3vi,1.75rem)] flex flex-col justify-between gap-6">
-                    <BotanicalHorizon variant="hero" />
+                    <BotanicalHorizon />
                     <div class="relative z-10 grid grid-cols-1 @min-[37rem]/intro:grid-cols-12 gap-5 items-end">
                         <div class="@min-[37rem]/intro:col-span-7 space-y-2.5">
                             <span class="inline-flex items-center gap-1.5 rounded-full bg-surface/80 backdrop-blur-xs border border-line/80 px-3 py-1 text-xs font-medium text-fg-secondary">

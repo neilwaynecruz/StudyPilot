@@ -84,7 +84,7 @@ const capabilities = [
         <main class="flex-1 @container/landing">
             <!-- Botanical Academic Hero -->
             <section class="relative overflow-hidden border-b border-line">
-                <BotanicalHorizon variant="hero" class="opacity-55" />
+                <BotanicalHorizon class="opacity-55" />
                 <div class="relative z-10 page-width py-[clamp(2rem,6vi,5rem)] grid grid-cols-1 @min-[56rem]/landing:grid-cols-2 gap-[clamp(1.5rem,4vi,3rem)] items-center">
                     <div class="min-w-0 space-y-5">
                         <h1 class="font-display text-[clamp(1.875rem,1.25rem_+_2vi,3rem)] font-bold leading-[1.08] tracking-tight text-fg max-w-xl text-balance">

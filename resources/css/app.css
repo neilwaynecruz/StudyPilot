@@ -39,22 +39,6 @@
     --botanical-tree-1: #276A55;
     --botanical-tree-2: #1B4E3E;
     --botanical-sun: rgba(255, 249, 232, 0.9);
-    --focus-sky-break-a: #F4E7D5;
-    --focus-sky-break-b: #F8F3E8;
-    --focus-wind: rgba(39, 106, 85, 0.42);
-    --focus-cloud: rgba(255, 254, 249, 0.72);
-    --focus-mist: rgba(255, 253, 246, 0.48);
-    --focus-leaf: #2E7D63;
-    --focus-leaf-alt: #D9854E;
-    --focus-trail: rgba(255, 253, 248, 0.85);
-    --focus-trail-done: #226853;
-    --focus-walker: #183A2F;
-    --focus-walker-scarf: #EAA16B;
-    --focus-cottage: #1E4D3E;
-    --focus-cottage-roof: #14362B;
-    --focus-star: rgba(255, 255, 255, 0);
-    --focus-moon-opacity: 0;
-    --focus-sun-opacity: 1;
     --fc-card-front: #FCFBF8;
     --fc-card-back: #F4F9F6;
     --fc-stack-1: #F2F6F3;
@@ -142,22 +126,6 @@
     --botanical-tree-1: #2B5B48;
     --botanical-tree-2: #1B3E31;
     --botanical-sun: rgba(235, 203, 108, 0.16);
-    --focus-sky-break-a: #24231D;
-    --focus-sky-break-b: #1B2722;
-    --focus-wind: rgba(144, 209, 175, 0.34);
-    --focus-cloud: rgba(124, 196, 158, 0.08);
-    --focus-mist: rgba(144, 209, 175, 0.10);
-    --focus-leaf: #F0D278;
-    --focus-leaf-alt: #EAA16B;
-    --focus-trail: rgba(180, 214, 196, 0.36);
-    --focus-trail-done: #7CC49E;
-    --focus-walker: #E8F2EC;
-    --focus-walker-scarf: #EAA16B;
-    --focus-cottage: #295544;
-    --focus-cottage-roof: #142C23;
-    --focus-star: rgba(242, 236, 208, 0.72);
-    --focus-moon-opacity: 1;
-    --focus-sun-opacity: 0;
     --fc-card-front: #17221E;
     --fc-card-back: #1B2A24;
     --fc-stack-1: #131D19;
@@ -433,10 +401,6 @@
     border-radius: 20px;
     box-shadow: var(--shadow-subtle);
     transition: background 600ms ease;
-}
-
-.botanical-hero.is-break-stage {
-    background: linear-gradient(155deg, var(--focus-sky-break-a) 0%, var(--focus-sky-break-b) 100%);
 }
 
 .input-field {
