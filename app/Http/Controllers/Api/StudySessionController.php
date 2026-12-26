@@ -29,7 +29,12 @@ class StudySessionController extends Controller
             ? $allUserSessions->where('subject_id', $subjectFilter)
             : $allUserSessions;
 
-        $sessions = $filteredSessions->map(fn (StudySession $s) => $this->formatSession($s))->values();
+        $totalSessions = $filteredSessions->count();
+        $visibleSessions = $request->filled('limit')
+            ? $filteredSessions->take(max(10, min(200, (int) $request->query('limit'))))
+            : $filteredSessions;
+
+        $sessions = $visibleSessions->map(fn (StudySession $s) => $this->formatSession($s))->values();
 
         // Study Time Balance calculation
         $today = CarbonImmutable::today();
@@ -95,6 +100,11 @@ class StudySessionController extends Controller
 
         return response()->json([
             'data' => $sessions,
+            'meta' => [
+                'total' => $totalSessions,
+                'loaded' => $sessions->count(),
+                'has_more' => $sessions->count() < $totalSessions,
+            ],
             'balance' => [
                 'total_hours' => round($totalMinutes / 60, 1),
                 'weekly_hours' => round($weekMinutes / 60, 1),

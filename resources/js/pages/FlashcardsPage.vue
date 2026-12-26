@@ -115,18 +115,32 @@ async function fetchDecks() {
     decks.value = data.data;
 }
 
-async function fetchCards() {
-    const { data } = await api.get('/flashcards', {
-        params: {
-            archived: showArchivedCards.value ? 1 : 0,
-            deck_id: cardFilterDeck.value || undefined,
-            topic_id: cardFilterTopic.value || undefined,
-            state: cardFilterState.value || undefined,
-            search: cardSearch.value || undefined,
-            per_page: 60,
-        },
-    });
-    cards.value = data.data;
+const cardPage = ref(1);
+const cardMeta = ref({ current_page: 1, last_page: 1, total: 0 });
+const loadingMoreCards = ref(false);
+
+async function fetchCards(append = false) {
+    const isAppend = append === true;
+    const nextPage = isAppend ? cardPage.value + 1 : 1;
+    if (isAppend) loadingMoreCards.value = true;
+    try {
+        const { data } = await api.get('/flashcards', {
+            params: {
+                archived: showArchivedCards.value ? 1 : 0,
+                deck_id: cardFilterDeck.value || undefined,
+                topic_id: cardFilterTopic.value || undefined,
+                state: cardFilterState.value || undefined,
+                search: cardSearch.value || undefined,
+                per_page: 40,
+                page: nextPage,
+            },
+        });
+        cards.value = isAppend ? [...cards.value, ...data.data] : data.data;
+        cardPage.value = data.meta?.current_page ?? nextPage;
+        cardMeta.value = data.meta || { current_page: nextPage, last_page: nextPage, total: cards.value.length };
+    } finally {
+        loadingMoreCards.value = false;
+    }
 }
 
 async function ensureAuxiliaryData() {
@@ -661,6 +675,12 @@ useSyncRefresh(['learning', 'subjects', 'reviewers'], () => fetchAll(true, true)
                         </button>
                     </div>
                 </article>
+                <div v-if="cardMeta.current_page < cardMeta.last_page" class="px-4 py-3 bg-canvas/40 flex items-center justify-between gap-3">
+                    <span class="text-xs text-fg-muted">Showing {{ cards.length }} of {{ cardMeta.total }} flashcards</span>
+                    <button type="button" class="btn-secondary py-1.5! text-xs!" :disabled="loadingMoreCards" @click="fetchCards(true)">
+                        {{ loadingMoreCards ? 'Loading...' : `Load more (${cardMeta.total - cards.length} remaining)` }}
+                    </button>
+                </div>
             </div>
         </div>
 

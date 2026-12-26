@@ -232,13 +232,10 @@ final class SpacedRepetitionService
 
             $session->increment('cards_reviewed');
 
-            // Record normalized learning evidence and update today's versioned mastery snapshot
+            // Record normalized learning evidence immediately; daily mastery snapshots are captured once
+            // at session completion (or on-demand when viewing topic mastery) to keep rating clicks fast.
             $evidenceService = $this->evidenceService ?? new LearningEvidenceService;
-            $affectedTopicIds = $evidenceService->recordFlashcardReview($review, $card, $session->mode);
-            if ($affectedTopicIds !== []) {
-                $masteryService = $this->masteryService ?? new TopicMasteryService;
-                $masteryService->captureSnapshotsForTopics($user, $affectedTopicIds, $now, $card->deck?->subject_id);
-            }
+            $evidenceService->recordFlashcardReview($review, $card, $session->mode);
 
             return [
                 'review' => $review,

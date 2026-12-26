@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\WeeklyReflection;
 use App\Services\BehaviorAnalyticsService;
 use App\Services\RecommendationService;
+use App\Services\SyncVersionService;
 use App\Services\WeeklyReviewService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -24,15 +25,23 @@ class InsightsController extends Controller
         ));
     }
 
-    public function weeklyReview(Request $request, WeeklyReviewService $service): JsonResponse
+    public function weeklyReview(Request $request, WeeklyReviewService $service, SyncVersionService $syncVersions): JsonResponse
     {
         $validated = $request->validate([
             'week_start' => ['nullable', 'date'],
         ]);
 
-        return response()->json(
-            $service->buildForWeek($request->user(), $validated['week_start'] ?? null)
+        $user = $request->user();
+        $weekKey = $validated['week_start'] ?? 'current';
+        $payload = $syncVersions->rememberForUser(
+            $user,
+            ['account', 'subjects', 'tasks', 'sessions', 'planner', 'learning', 'reflections'],
+            "weekly:{$weekKey}",
+            fn (): array => $service->buildForWeek($user, $validated['week_start'] ?? null),
+            ttlSeconds: 120,
         );
+
+        return response()->json($payload);
     }
 
     public function saveReflection(Request $request): JsonResponse

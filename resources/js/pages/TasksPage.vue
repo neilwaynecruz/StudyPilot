@@ -108,17 +108,25 @@ function removeSubtaskDraft(idx) {
     form.value.subtasks.splice(idx, 1);
 }
 
+const taskLimit = ref(40);
+const taskMeta = ref({ total: 0, loaded: 0, has_more: false });
+const loadingMore = ref(false);
+
 async function fetchTasks(silent = false) {
     taskRequest?.abort();
     const request = new AbortController();
     taskRequest = request;
-    const params = Object.fromEntries(
-        Object.entries(filters.value).filter(([, v]) => v !== '' && v !== null)
-    );
+    const params = {
+        ...Object.fromEntries(
+            Object.entries(filters.value).filter(([, v]) => v !== '' && v !== null)
+        ),
+        limit: taskLimit.value,
+    };
     const cacheKey = `tasks_${JSON.stringify(params)}`;
     const cached = app.getCached(cacheKey);
     if (cached) {
-        tasks.value = cached;
+        tasks.value = cached.items ?? cached;
+        if (cached.meta) taskMeta.value = cached.meta;
         ready.value = true;
         loading.value = false;
     } else if (!silent || !ready.value) {
@@ -129,13 +137,24 @@ async function fetchTasks(silent = false) {
         const { data } = await api.get('/tasks', { params, signal: request.signal });
         if (taskRequest !== request) return;
         tasks.value = data.data;
+        taskMeta.value = data.meta || { total: tasks.value.length, loaded: tasks.value.length, has_more: false };
         ready.value = true;
-        app.setCached(cacheKey, tasks.value);
+        app.setCached(cacheKey, { items: tasks.value, meta: taskMeta.value });
     } catch {
         if (taskRequest === request && !request.signal.aborted && !cached && !silent) taskError.value = true;
     } finally {
-        if (taskRequest === request) loading.value = false;
+        if (taskRequest === request) {
+            loading.value = false;
+            loadingMore.value = false;
+        }
     }
+}
+
+async function loadMoreTasks() {
+    if (loadingMore.value || !taskMeta.value.has_more) return;
+    loadingMore.value = true;
+    taskLimit.value += 40;
+    await fetchTasks(true);
 }
 
 async function save() {
@@ -198,9 +217,10 @@ function resetFilters() {
 
 let searchTimer;
 watch(filters, () => {
+    taskLimit.value = 40;
     taskRequest?.abort();
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(fetchTasks, 180);
+    searchTimer = setTimeout(() => fetchTasks(false), 180);
 }, { deep: true });
 
 onBeforeUnmount(() => {
@@ -397,6 +417,12 @@ useSyncRefresh(['tasks', 'subjects', 'sessions'], async () => {
                     </div>
                 </li>
             </ul>
+            <div v-if="taskMeta.has_more" class="px-5 py-3 border-t border-line bg-canvas/40 flex items-center justify-between gap-3">
+                <span class="text-xs text-fg-muted">Showing {{ tasks.length }} of {{ taskMeta.total }} tasks</span>
+                <button type="button" class="btn-secondary py-1.5! text-xs!" :disabled="loadingMore" @click="loadMoreTasks">
+                    {{ loadingMore ? 'Loading...' : `Load more (${taskMeta.total - tasks.length} remaining)` }}
+                </button>
+            </div>
         </div>
 
         <!-- Modal -->

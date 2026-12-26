@@ -73,10 +73,16 @@ function openCreate() {
     void ensureSessionOptions().catch(() => {});
 }
 
+const sessionLimit = ref(30);
+const sessionMeta = ref({ total: 0, loaded: 0, has_more: false });
+const loadingMore = ref(false);
+
 async function fetchAll(silent = false) {
-    const cached = app.getCached('study_sessions');
+    const cacheKey = `study_sessions_${sessionLimit.value}`;
+    const cached = app.getCached(cacheKey);
     if (cached) {
         sessions.value = cached.sessions;
+        sessionMeta.value = cached.meta || { total: cached.sessions.length, loaded: cached.sessions.length, has_more: false };
         balance.value = cached.balance;
         subjects.value = cached.subjects;
         loading.value = false;
@@ -85,22 +91,32 @@ async function fetchAll(silent = false) {
     }
     try {
         const [sesRes, subData] = await Promise.all([
-            api.get('/study-sessions'),
+            api.get('/study-sessions', { params: { limit: sessionLimit.value } }),
             app.fetchSubjects(),
         ]);
         sessions.value = sesRes.data.data;
+        sessionMeta.value = sesRes.data.meta || { total: sessions.value.length, loaded: sessions.value.length, has_more: false };
         balance.value = sesRes.data.balance;
         subjects.value = subData;
-        app.setCached('study_sessions', {
+        app.setCached(cacheKey, {
             sessions: sessions.value,
+            meta: sessionMeta.value,
             balance: balance.value,
             subjects: subjects.value,
         });
     } catch {
-        if (!cached) app.toast('Failed to load study sessions.', 'error');
+        if (!cached && !silent) app.toast('Failed to load study sessions.', 'error');
     } finally {
         loading.value = false;
+        loadingMore.value = false;
     }
+}
+
+async function loadMoreSessions() {
+    if (loadingMore.value || !sessionMeta.value.has_more) return;
+    loadingMore.value = true;
+    sessionLimit.value += 30;
+    await fetchAll(true);
 }
 
 async function save() {
@@ -244,6 +260,12 @@ useSyncRefresh(['sessions', 'subjects', 'tasks'], () => fetchAll(true));
                             </div>
                         </li>
                     </ul>
+                    <div v-if="sessionMeta.has_more" class="px-5 py-3 border-t border-line bg-canvas/40 flex items-center justify-between gap-3">
+                        <span class="text-xs text-fg-muted">Showing {{ sessions.length }} of {{ sessionMeta.total }} sessions</span>
+                        <button type="button" class="btn-secondary py-1.5! text-xs!" :disabled="loadingMore" @click="loadMoreSessions">
+                            {{ loadingMore ? 'Loading...' : `Load more (${sessionMeta.total - sessions.length} remaining)` }}
+                        </button>
+                    </div>
                 </section>
             </div>
         </template>

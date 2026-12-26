@@ -83,7 +83,20 @@ class TaskController extends Controller
             ) ?: ($a['id'] <=> $b['id'])),
         };
 
-        return response()->json(['data' => $sorted->values()]);
+        $sortedValues = $sorted->values();
+        $total = $sortedValues->count();
+        $items = $request->filled('limit')
+            ? $sortedValues->take(max(10, min(200, (int) $request->query('limit'))))->values()
+            : $sortedValues;
+
+        return response()->json([
+            'data' => $items,
+            'meta' => [
+                'total' => $total,
+                'loaded' => $items->count(),
+                'has_more' => $items->count() < $total,
+            ],
+        ]);
     }
 
     public function store(

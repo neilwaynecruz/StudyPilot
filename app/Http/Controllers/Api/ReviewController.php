@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Flashcard;
 use App\Models\FlashcardReviewSession;
+use App\Models\LearningEvidenceEvent;
 use App\Models\StudyBlock;
 use App\Services\LearningAnalyticsService;
 use App\Services\ReviewQueueService;
 use App\Services\SpacedRepetitionService;
+use App\Services\TopicMasteryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -141,7 +143,7 @@ class ReviewController extends Controller
         ]);
     }
 
-    public function complete(Request $request, int $session): JsonResponse
+    public function complete(Request $request, int $session, TopicMasteryService $masteryService): JsonResponse
     {
         $user = $request->user();
         $validated = $request->validate([
@@ -205,6 +207,23 @@ class ReviewController extends Controller
 
             return $sessionModel;
         }, attempts: 3);
+
+        if (! $wasAlreadyCompleted && $completed->cards_reviewed > 0) {
+            $reviewIds = $completed->reviews()->pluck('id')->all();
+            if ($reviewIds !== []) {
+                $topicIds = LearningEvidenceEvent::query()
+                    ->where('user_id', $user->id)
+                    ->where('source_module', 'flashcard')
+                    ->whereIn('source_id', $reviewIds)
+                    ->distinct()
+                    ->pluck('subject_topic_id')
+                    ->all();
+
+                if ($topicIds !== []) {
+                    $masteryService->captureSnapshotsForTopics($user, $topicIds);
+                }
+            }
+        }
 
         return response()->json([
             'message' => $wasAlreadyCompleted ? 'Session already completed.' : 'Review session completed.',

@@ -84,4 +84,98 @@ class LiveSyncStateTest extends TestCase
         $v4 = $this->getJson('/api/sync/state')->assertOk()->json('versions');
         $this->assertNotSame($v3['learning'], $v4['learning']);
     }
+
+    public function test_version_keyed_dashboard_cache_serves_warm_hits_in_one_query_and_busts_on_write(): void
+    {
+        $user = User::factory()->create();
+        $sub = Subject::create([
+            'user_id' => $user->id,
+            'name' => 'Algorithms',
+            'code' => 'CS 201',
+            'difficulty_level' => 'Hard',
+            'color' => '#176A58',
+            'semester' => '1st Semester 2026-2027',
+        ]);
+        Sanctum::actingAs($user);
+
+        // First call populates version-keyed cache
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('overview.total_tasks', 0);
+
+        // Second unchanged call hits cache in a single SQL stamp query
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('overview.total_tasks', 0);
+        $cachedQueries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $this->assertCount(1, $cachedQueries);
+
+        // Creating a task changes the sync stamp and immediately busts the cache
+        Task::create([
+            'user_id' => $user->id,
+            'subject_id' => $sub->id,
+            'title' => 'Dynamic Programming Lab',
+            'task_type' => 'Assignment',
+            'priority' => 'High',
+            'difficulty' => 'Hard',
+            'due_date' => now()->addDays(2)->toDateString(),
+            'estimated_hours' => 3,
+            'progress' => 0,
+            'status' => 'Pending',
+        ]);
+
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('overview.total_tasks', 1);
+    }
+
+    public function test_tasks_and_study_sessions_support_backward_compatible_limit_pagination(): void
+    {
+        $user = User::factory()->create();
+        $sub = Subject::create([
+            'user_id' => $user->id,
+            'name' => 'Databases',
+            'code' => 'IT 301',
+            'difficulty_level' => 'Moderate',
+            'color' => '#176A58',
+            'semester' => '1st Semester 2026-2027',
+        ]);
+        for ($i = 1; $i <= 12; $i++) {
+            Task::create([
+                'user_id' => $user->id,
+                'subject_id' => $sub->id,
+                'title' => "Task {$i}",
+                'task_type' => 'Assignment',
+                'priority' => 'Medium',
+                'difficulty' => 'Moderate',
+                'due_date' => now()->addDays($i)->toDateString(),
+                'estimated_hours' => 1,
+                'progress' => 0,
+                'status' => 'Pending',
+            ]);
+            $user->studySessions()->create([
+                'subject_id' => $sub->id,
+                'duration_minutes' => 30,
+                'session_date' => now()->toDateString(),
+            ]);
+        }
+
+        Sanctum::actingAs($user);
+
+        // Without limit: returns all 12 items (backward-compatible)
+        $this->getJson('/api/tasks')->assertOk()->assertJsonCount(12, 'data')->assertJsonPath('meta.has_more', false);
+
+        // With limit=10: returns 10 items + accurate meta
+        $this->getJson('/api/tasks?limit=10')
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('meta.loaded', 10)
+            ->assertJsonPath('meta.has_more', true);
+
+        // Study sessions limit=10 preserves full balance totals (12 * 30 = 360 min)
+        $this->getJson('/api/study-sessions?limit=10')
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('balance.weekly_minutes', 360);
+    }
 }

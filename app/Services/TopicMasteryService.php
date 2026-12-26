@@ -434,12 +434,46 @@ final class TopicMasteryService
         $map = $this->evaluateAllForUser($user, $topic->subject_id, true, $now);
         $eval = $map[$topic->id] ?? $this->calculateFromEvidence(collect(), collect(), null, $now);
 
-        $history = TopicMasterySnapshot::query()
+        $todayStr = $now->toDateString();
+        $evidenceCount = (int) ($eval['evidence']['total_events'] ?? 0);
+
+        $snapshots = TopicMasterySnapshot::query()
             ->where('user_id', $user->id)
             ->where('subject_topic_id', $topic->id)
             ->orderBy('captured_date')
             ->take(30)
-            ->get()
+            ->get();
+
+        // Ensure today's daily snapshot is synced if reviews occurred mid-session before session completion
+        $todaySnap = $snapshots->first(fn (TopicMasterySnapshot $s): bool => $s->captured_date->toDateString() === $todayStr);
+        if ($evidenceCount > 0 && ($todaySnap === null || (int) $todaySnap->evidence_count !== $evidenceCount || $todaySnap->score !== $eval['score'])) {
+            $timestamp = now();
+            TopicMasterySnapshot::upsert(
+                [[
+                    'user_id' => $user->id,
+                    'subject_topic_id' => $topic->id,
+                    'captured_date' => $todayStr,
+                    'algorithm_version' => self::ALGORITHM_VERSION,
+                    'score' => $eval['score'],
+                    'status' => $eval['status'],
+                    'evidence_count' => $evidenceCount,
+                    'dimensions' => json_encode($eval['dimensions']),
+                    'created_at' => $timestamp,
+                    'updated_at' => $timestamp,
+                ]],
+                ['user_id', 'subject_topic_id', 'captured_date', 'algorithm_version'],
+                ['score', 'status', 'evidence_count', 'dimensions', 'updated_at'],
+            );
+
+            $snapshots = TopicMasterySnapshot::query()
+                ->where('user_id', $user->id)
+                ->where('subject_topic_id', $topic->id)
+                ->orderBy('captured_date')
+                ->take(30)
+                ->get();
+        }
+
+        $eval['history'] = $snapshots
             ->map(fn (TopicMasterySnapshot $s) => [
                 'date' => $s->captured_date->toDateString(),
                 'score' => $s->score,
@@ -449,8 +483,6 @@ final class TopicMasteryService
             ])
             ->values()
             ->all();
-
-        $eval['history'] = $history;
 
         return $eval;
     }

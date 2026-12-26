@@ -11,24 +11,40 @@
 *Know what to study first, see whether your week is realistic, practice active recall, and adjust your plan when deadlines shift — powered by transparent, rule-based intelligence.*
 
 <p>
+  <a href="https://studypilot-76yh.onrender.com"><img alt="Live Demo" src="https://img.shields.io/badge/Live_Demo-studypilot--76yh.onrender.com-1F634F?style=flat-square&logo=render&logoColor=white" /></a>
   <img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white" />
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" />
   <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" />
   <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?style=flat-square&logo=mysql&logoColor=white" />
-  <img alt="PHPUnit 54 Passing" src="https://img.shields.io/badge/Tests-54%20passing%20(588%20assertions)-276A55?style=flat-square" />
+  <img alt="PHPUnit 67 Passing" src="https://img.shields.io/badge/Tests-67%20passing%20(773%20assertions)-276A55?style=flat-square" />
 </p>
 
 <p>
+  <a href="https://studypilot-76yh.onrender.com"><strong>Live Demo</strong></a> •
+  <a href="#screenshots">Screenshots</a> •
   <a href="#what-is-studypilot">Overview</a> •
-  <a href="#how-it-works">How It Works</a> •
   <a href="#features">Features</a> •
-  <a href="#how-the-smart-engines-work">Smart Engines</a> •
+  <a href="#performance-benchmarks">Benchmarks</a> •
   <a href="#quick-start">Quick Start</a> •
-  <a href="#trying-the-demo">Demo</a> •
   <a href="#documentation">Docs</a>
 </p>
 
+> **Try it live:** **[studypilot-76yh.onrender.com](https://studypilot-76yh.onrender.com)** — click **Try isolated interactive demo** on `/login` for a private 24-hour pre-populated workspace (auto-pruned after 24h).
+> *Note: Hosted on Render Free Tier, so the first visit after 15 minutes of inactivity may take ~30–50 seconds to wake up.*
+
 </div>
+
+---
+
+## Screenshots
+
+| Desktop — Light Mode (Dashboard) | Desktop — Dark Mode (Analytics) |
+| :---: | :---: |
+| ![StudyPilot Dashboard in Light Mode](docs/screenshots/dashboard-light-desktop.png) | ![StudyPilot Analytics in Dark Mode](docs/screenshots/analytics-dark-desktop.png) |
+
+| Mobile — Dark Mode (Dashboard) | Mobile — Light Mode (3D Flashcard Recall) |
+| :---: | :---: |
+| <img alt="StudyPilot Mobile Dashboard in Dark Mode" src="docs/screenshots/dashboard-dark-mobile.png" width="260" /> | <img alt="StudyPilot Mobile Flashcard Practice in Light Mode" src="docs/screenshots/flashcards-light-mobile.png" width="260" /> |
 
 ---
 
@@ -90,7 +106,7 @@ flowchart LR
 - **Learning Intelligence & Topic Mastery (`mastery-v1`)** — Dedicated `/learning-intelligence` workspace with connected topic hierarchies, grouped concept chips, semi-circular retention coverage arc, explainable dimension breakdowns, confidence-vs-practice mismatch alerts, 30-day mastery trends, and grounded knowledge-gap recommendations.
 - **Behavioral Analytics** — 28-day study consistency heatmap, strictly linked planned-vs-actual block completion, and historical effort-estimation accuracy (activates after 5+ comparable completed tasks).
 - **Weekly Academic Review & Milestones** — Monday–Sunday progress digest, optional private reflections, centralized recommendations, smart deduplicated notifications, and **48 evidence-based milestones**.
-- **Botanical Academic Design System** — Built in Light, Dark, and System modes with anti-flash theme boot, theme-reactive Chart.js visualizations, and responsive layouts across desktop, tablet, and mobile.
+- **Botanical Academic Design System & Live Sync** — Built in Light, Dark, and System modes with anti-flash theme boot, theme-reactive Chart.js visualizations, responsive fluid layouts across `320px`–`3840px`, **change-only cross-tab & cross-device real-time sync** (`GET /api/sync/state` + `BroadcastChannel`), **TOTP 2FA** (lazy-loaded QR setup + hashed recovery codes), **HTML5 Canvas profile photo editor** (pixel-level filters, brightness/contrast/saturation/warmth, rotate, flip, crop), and **Resend transactional emails** (proxy-safe email verification & password reset).
 
 ---
 
@@ -132,8 +148,25 @@ Every recommendation in StudyPilot comes from transparent, auditable rules in [`
 | **Backend** | Laravel 13 (`^13.17`), PHP `^8.3` (verified on PHP 8.4), Laravel Sanctum `^4.5`, Eloquent ORM |
 | **Frontend** | Vue 3 (`<script setup>` Composition API), Pinia `^3.0`, Vue Router `^4.6`, Axios `^1.23` |
 | **Styling & Visuals** | Tailwind CSS v4 (`@tailwindcss/vite`), Chart.js `^4.6` (`vue-chartjs`), Lucide Icons, Vite `^8.0` |
-| **Database** | MySQL 8.4 (22 migrations, strict ownership scoping & foreign-key integrity) |
-| **Quality & CI** | PHPUnit 12 (49 tests / 503 assertions on MySQL), Laravel Pint, GitHub Actions CI |
+| **Database** | MySQL 8.4 / TiDB Cloud (24 migrations, strict ownership scoping & foreign-key integrity) |
+| **Quality & CI** | PHPUnit 12 (67 tests / 773 assertions on MySQL 8.4 & SQLite), Laravel Pint, GitHub Actions CI |
+
+---
+
+## Performance Benchmarks
+
+Measured on an isolated local **MySQL 8.4** database (`studypilot_test`) against the **Large History** fixture (active student workspace + 300 flashcards + 1,200 reviews + 120 study sessions):
+
+| Endpoint | Before (Warm) | After (Warm) | SQL Queries | Optimization |
+| :--- | :---: | :---: | :---: | :--- |
+| `GET /api/dashboard` | `172.4 ms` | **`15.2 ms`** | `31 → 1` | Shared subject/topic queries + version-keyed server cache |
+| `GET /api/analytics` | `180.8 ms` | **`14.0 ms`** | `13 → 1` | Flat `toBase()` join + `O(N)` weekly bucketing + version-keyed cache |
+| `GET /api/weekly-review` | `84.1 ms` | **`15.1 ms`** | `19 → 1` | Conditional milestone check + version-keyed cache |
+| `POST /api/reviews/sessions/{id}/submit` | `64.0–119.4 ms` | **`21.5–23.5 ms`** | `20 → 11` | Removed double session fetch + deferred daily mastery snapshots to `/complete` |
+| `GET /api/sync/state` | — | **`~12 ms`** | `1` | Single-query per-domain stamp check powering change-only live sync |
+
+- **Frontend bundle:** Lazy-loaded routes + dynamic `qrcode` import cut `SettingsPage` from `23.87 kB` → **`15.05 kB` gzip (`-37%`)**; Apache `mod_deflate` + 1-year `immutable` caching enabled for Vite hashed assets in Docker.
+- **Scalable list views:** Backward-compatible `Load more` pagination on Tasks, Study Sessions, and Flashcards keeps multi-semester history fast without dropping aggregate weekly totals.
 
 ---
 
@@ -144,14 +177,14 @@ StudyPilot/
 ├── app/
 │   ├── Console/Commands/       # Scheduled maintenance (e.g., demo:prune)
 │   ├── Http/
-│   │   ├── Controllers/Api/    # REST API controllers (112 routes)
-│   │   ├── Middleware/         # Global SecurityHeaders & auth guards
+│   │   ├── Controllers/Api/    # REST API controllers (130 routes)
+│   │   ├── Middleware/         # Global enforced CSP & SecurityHeaders
 │   │   └── Requests/           # Laravel Form Requests for strict validation
 │   ├── Models/                 # Eloquent models & user-scoped relationships
-│   └── Services/               # 26 deterministic domain & intelligence services
+│   └── Services/               # 27 deterministic domain, sync & intelligence services
 ├── database/
 │   ├── factories/              # Model factories for testing
-│   ├── migrations/             # 22 MySQL-compatible schema migrations
+│   ├── migrations/             # 24 MySQL-compatible schema migrations
 │   └── seeders/                # Idempotent demo dataset seeder
 ├── resources/js/
 │   ├── components/             # Reusable UI, layout, charts, topic & mastery components
@@ -265,16 +298,17 @@ php vendor/bin/pint --test
 npm run build
 ```
 
-> **Verified baseline:** 54 passing tests (588 assertions) on MySQL 8.4, 118 API routes, 23 migrations, clean Laravel Pint check, zero Composer/NPM production advisories, and production Vite bundle (`app` entry ~72.7 kB gzip, lazy-loaded `RecoveryAssistantPage` ~9.4 kB gzip, Chart.js chunk ~70.3 kB gzip).
+> **Verified baseline:** **67 passing tests (773 assertions)** on both MySQL 8.4 and SQLite, **130 API routes**, **24 migrations**, clean Laravel Pint check, zero Composer/NPM production advisories, enforced `Content-Security-Policy`, and production Vite bundle (`app` entry ~74.2 kB gzip, lazy `SettingsPage` ~15.1 kB gzip, `useLiveSync` ~1.1 kB gzip, Chart.js chunk ~70.3 kB gzip).
 
 ---
 
 ## Security & Privacy Highlights
 
-- **Strict User Isolation:** Every subject, task, subtask, reviewer, flashcard, study block, reflection, and analytics query is scoped to the authenticated student on the backend.
-- **Security Headers Middleware:** Applies `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy-Report-Only`, and HTTPS-only `HSTS`.
-- **Self-Service Data Control:** Students can export their entire academic dataset as JSON (`GET /api/account/export`) or permanently delete their account with password confirmation (`DELETE /api/account`).
-- **Automated CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs Composer/NPM audits, Laravel Pint, MySQL PHPUnit tests, and Vite production builds on push and pull requests.
+- **Strict User Isolation:** Every subject, task, subtask, reviewer, flashcard, study block, reflection, sync stamp, and analytics query is scoped to the authenticated student on the backend.
+- **Enforced Security Headers:** Applies enforced `Content-Security-Policy` (`object-src 'none'`, `frame-ancestors 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, and HTTPS-only `HSTS`.
+- **Account Security & Email Verification:** TOTP Authenticator App 2FA with encrypted secrets and 8 hashed recovery codes, 7-day Sanctum token expiration, proxy-safe relative signed verification URLs, and Resend transactional password reset & verification emails.
+- **Self-Service Data Control:** Students can export their entire academic dataset as JSON (`GET /api/account/export`) or permanently delete their account with password confirmation (`DELETE /api/account`). Expired 24h demo workspaces prune automatically via `demo:prune` and opportunistically on `/api/demo/start`.
+- **Automated CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs Composer/NPM audits, Laravel Pint, PHPUnit tests, and Vite production builds on push and pull requests.
 
 ---
 
@@ -294,11 +328,10 @@ Want to explore the engineering decisions, math, or deployment checklist in deta
 
 ## Current Scope & Planned Enhancements
 
-StudyPilot is feature-complete for solo student academic productivity and decision support. Future production/v2 improvements tracked in the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md):
+StudyPilot is feature-complete for solo student academic productivity and decision support. Future v2 enhancements tracked in the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md):
 
-- Production SMTP mail driver for live password-reset delivery
 - Migrating first-party SPA auth from Sanctum bearer tokens to `HttpOnly` cookie sessions
-- Promoting `Content-Security-Policy-Report-Only` to enforced `Content-Security-Policy`
+- Moving profile photo storage to S3 / Cloudflare R2 object storage for multi-instance scale
 - Exportable weekly PDF study summaries and `.ics` calendar feed export
 
 ---

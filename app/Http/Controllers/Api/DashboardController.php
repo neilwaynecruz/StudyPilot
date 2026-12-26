@@ -10,15 +10,27 @@ use App\Services\AnalyticsService;
 use App\Services\DashboardService;
 use App\Services\StudyLoadService;
 use App\Services\StudyPlanService;
+use App\Services\SyncVersionService;
 use App\Services\TaskRiskService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, DashboardService $service): JsonResponse
+    public function index(Request $request, DashboardService $service, SyncVersionService $syncVersions): JsonResponse
     {
-        return response()->json($service->buildForUser($request->user()));
+        $user = $request->user();
+        $payload = $syncVersions->rememberForUser(
+            $user,
+            ['account', 'subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learning', 'notifications'],
+            'dashboard',
+            fn (): array => $service->buildForUser($user),
+            ttlSeconds: 60,
+            timeSliceSeconds: 300,
+            storeUnderPostComputeStamp: true,
+        );
+
+        return response()->json($payload);
     }
 
     public function studyLoad(Request $request, StudyLoadService $service): JsonResponse
@@ -60,9 +72,18 @@ class DashboardController extends Controller
         return response()->json($service->evaluateForUser($request->user()));
     }
 
-    public function analytics(Request $request, AnalyticsService $service): JsonResponse
+    public function analytics(Request $request, AnalyticsService $service, SyncVersionService $syncVersions): JsonResponse
     {
-        return response()->json($service->buildForUser($request->user()));
+        $user = $request->user();
+        $payload = $syncVersions->rememberForUser(
+            $user,
+            ['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learning', 'reflections'],
+            'analytics',
+            fn (): array => $service->buildForUser($user),
+            ttlSeconds: 120,
+        );
+
+        return response()->json($payload);
     }
 
     public function timeline(Request $request, TaskRiskService $riskService, AdaptiveSchedulerService $scheduler): JsonResponse
