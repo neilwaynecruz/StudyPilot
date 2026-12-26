@@ -213,13 +213,13 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                 <select
                     v-model.number="days"
                     aria-label="Days to plan"
-                    class="input-field !w-auto !py-2 text-xs font-medium"
+                    class="input-field w-auto! py-2! text-xs font-medium"
                     @change="fetchAll(true)"
                 >
                     <option :value="7">Next 7 days</option>
                     <option :value="14">Next 14 days</option>
                 </select>
-                <button type="button" class="btn-secondary !py-2 !text-xs" :disabled="comparing || loading" @click="refreshPreviews">
+                <button type="button" class="btn-secondary py-2! text-xs!" :disabled="comparing || loading" @click="refreshPreviews">
                     <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': comparing }" aria-hidden="true" />
                     Refresh
                 </button>
@@ -254,7 +254,7 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
 
         <section v-else-if="loadError" class="panel p-8 text-center space-y-3">
             <p class="font-display text-base font-semibold text-fg">We couldn’t assess your schedule right now.</p>
-            <button type="button" class="btn-secondary !py-2 !text-xs" @click="fetchAll(false)">
+            <button type="button" class="btn-secondary py-2! text-xs!" @click="fetchAll(false)">
                 <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" /> Try again
             </button>
         </section>
@@ -272,7 +272,7 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                     <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>Your schedule changed while you were looking. Refresh to see updated options.</span>
                 </div>
-                <button type="button" class="btn-secondary !py-1.5 !text-xs shrink-0 self-start sm:self-auto" @click="refreshPreviews">
+                <button type="button" class="btn-secondary py-1.5! text-xs! shrink-0 self-start sm:self-auto" @click="refreshPreviews">
                     Refresh options
                 </button>
             </div>
@@ -308,23 +308,23 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                         <router-link
                             v-if="!assessment.summary.has_availability_configured"
                             to="/settings#availability"
-                            class="btn-primary !py-2 !text-xs"
+                            class="btn-primary py-2! text-xs!"
                         >
                             <CalendarClock class="w-3.5 h-3.5" aria-hidden="true" /> Set study hours
                         </router-link>
                         <button
                             v-else-if="currentPlan && currentPlan.metrics.blocks_count > 0"
                             type="button"
-                            class="btn-primary !py-2 !text-xs"
+                            class="btn-primary py-2! text-xs!"
                             @click="approvalError = ''; approvalOpen = true"
                         >
                             Apply {{ currentPlan.strategy_label }} plan
                             <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
-                        <router-link to="/study-plan" class="btn-secondary !py-2 !text-xs">
+                        <router-link to="/study-plan" class="btn-secondary py-2! text-xs!">
                             Study plan
                         </router-link>
-                        <router-link to="/scenarios" class="btn-ghost !text-xs">
+                        <router-link to="/scenarios" class="btn-ghost text-xs!">
                             <SlidersHorizontal class="w-3.5 h-3.5" aria-hidden="true" /> What if?
                         </router-link>
                     </div>
@@ -433,7 +433,7 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                         <div class="flex items-center gap-1.5 shrink-0 pl-5 sm:pl-0">
                             <button
                                 type="button"
-                                class="btn-secondary !py-1.5 !px-2.5 !text-xs"
+                                class="btn-secondary py-1.5! px-2.5! text-xs!"
                                 :disabled="resolvingBlockId === mb.id"
                                 @click="resolveMissedBlock(mb, 'completed')"
                             >
@@ -441,7 +441,7 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                             </button>
                             <button
                                 type="button"
-                                class="btn-ghost !text-xs"
+                                class="btn-ghost text-xs!"
                                 :disabled="resolvingBlockId === mb.id"
                                 @click="resolveMissedBlock(mb, 'cancelled')"
                             >
@@ -519,7 +519,7 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                                 type="button"
-                                class="btn-secondary !py-2 !text-xs"
+                                class="btn-secondary py-2! text-xs!"
                                 :disabled="rejecting"
                                 @click="rejectPlan"
                             >
@@ -527,7 +527,7 @@ useSyncRefresh(['planner', 'tasks', 'sessions', 'learning'], () => fetchAll(true
                             </button>
                             <button
                                 type="button"
-                                class="btn-primary !py-2 !text-xs"
+                                class="btn-primary py-2! text-xs!"
                                 :disabled="currentPlan.metrics.blocks_count === 0"
                                 @click="approvalError = ''; approvalOpen = true"
                             >

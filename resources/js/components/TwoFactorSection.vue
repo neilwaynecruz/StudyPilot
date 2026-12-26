@@ -1,6 +1,5 @@
 <script setup>
 import { ref, computed } from 'vue';
-import QRCode from 'qrcode';
 import { ShieldCheck, ShieldOff, Copy, Download, RefreshCw, QrCode, Check } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
@@ -42,6 +41,7 @@ async function beginSetup() {
     busy.value = true;
     try {
         const { data } = await api.post('/two-factor/setup', { current_password: password.value });
+        const { default: QRCode } = await import('qrcode');
         secret.value = data.secret;
         qrDataUrl.value = await QRCode.toDataURL(data.otpauth_url, {
             width: 196,

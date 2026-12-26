@@ -68,14 +68,14 @@ const capabilities = [
                         <component :is="themeIcon" class="w-4 h-4" aria-hidden="true" />
                     </button>
                     <template v-if="auth.isAuthenticated">
-                        <router-link to="/dashboard" class="btn-primary !py-1.5">
+                        <router-link to="/dashboard" class="btn-primary py-1.5!">
                             Open workspace
                             <ArrowRight class="w-4 h-4" aria-hidden="true" />
                         </router-link>
                     </template>
                     <template v-else>
                         <router-link to="/login" class="btn-ghost">Sign in</router-link>
-                        <router-link to="/register" class="btn-primary !py-1.5">Get started</router-link>
+                        <router-link to="/register" class="btn-primary py-1.5!">Get started</router-link>
                     </template>
                 </div>
             </div>
@@ -94,11 +94,11 @@ const capabilities = [
                             StudyPilot brings subjects, adaptive scheduling, active recall flashcards, exam preparation, and weekly reflection into one calm academic workspace.
                         </p>
                         <div class="flex flex-wrap items-center gap-3 pt-1">
-                            <router-link :to="auth.isAuthenticated ? '/dashboard' : '/register'" class="btn-primary !px-5 !py-2.5">
+                            <router-link :to="auth.isAuthenticated ? '/dashboard' : '/register'" class="btn-primary px-5! py-2.5!">
                                 {{ auth.isAuthenticated ? 'Go to Dashboard' : 'Create free account' }}
                                 <ArrowRight class="w-4 h-4" aria-hidden="true" />
                             </router-link>
-                            <router-link to="/login" class="btn-secondary !px-4 !py-2.5 bg-surface/90 backdrop-blur-sm">
+                            <router-link to="/login" class="btn-secondary px-4! py-2.5! bg-surface/90 backdrop-blur-sm">
                                 Try isolated demo
                             </router-link>
                         </div>

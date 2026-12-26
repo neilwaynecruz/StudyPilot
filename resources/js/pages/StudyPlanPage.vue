@@ -258,23 +258,23 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                 <p class="text-sm text-fg-secondary mt-0.5">See how much study time you need and plan around the time you have.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                <select v-model.number="days" @change="fetchAll" aria-label="Days to plan" class="input-field !w-auto !py-2 text-xs font-medium shrink-0">
+                <select v-model.number="days" @change="fetchAll" aria-label="Days to plan" class="input-field w-auto! py-2! text-xs font-medium shrink-0">
                     <option :value="7">Next 7 days</option>
                     <option :value="14">Next 14 days</option>
                 </select>
-                <router-link to="/recovery" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0">
+                <router-link to="/recovery" class="btn-secondary py-2! text-xs! whitespace-nowrap shrink-0">
                     Recovery
                 </router-link>
-                <router-link to="/scenarios" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0">
+                <router-link to="/scenarios" class="btn-secondary py-2! text-xs! whitespace-nowrap shrink-0">
                     What if?
                 </router-link>
-                <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="subjects.length === 0" @click="openAddBlock">
+                <button type="button" class="btn-secondary py-2! text-xs! whitespace-nowrap shrink-0" :disabled="subjects.length === 0" @click="openAddBlock">
                     <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add block
                 </button>
-                <button type="button" class="btn-secondary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(true)">
+                <button type="button" class="btn-secondary py-2! text-xs! whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(true)">
                     <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" /> Adjust schedule
                 </button>
-                <button type="button" class="btn-primary !py-2 !text-xs whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(false)">
+                <button type="button" class="btn-primary py-2! text-xs! whitespace-nowrap shrink-0" :disabled="previewLoading" @click="generatePreview(false)">
                     <Sparkles class="w-3.5 h-3.5" aria-hidden="true" /> {{ previewLoading ? 'Planning…' : 'Create my study plan' }}
                 </button>
             </div>
@@ -296,7 +296,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                         <p class="text-xs text-fg-secondary mt-0.5">StudyPilot never guesses free time. Add when you can study so forecasts and schedules stay realistic.</p>
                     </div>
                 </div>
-                <router-link to="/settings#availability" class="btn-primary shrink-0 !text-xs">Set availability</router-link>
+                <router-link to="/settings#availability" class="btn-primary shrink-0 text-xs!">Set availability</router-link>
             </div>
 
             <!-- Topic Review Priorities (Phase 11E) -->
@@ -431,7 +431,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                                     <router-link
                                         v-if="b.status === 'scheduled' && b.block_type === 'review'"
                                         :to="`/flashcards/practice?study_block_id=${b.id}&mode=scheduled`"
-                                        class="btn-secondary !py-1 !px-2.5 !text-xs"
+                                        class="btn-secondary py-1! px-2.5! text-xs!"
                                         :aria-label="`Start flashcard review for ${b.subject?.code}`"
                                     >
                                         <Play class="w-3 h-3 text-accent" aria-hidden="true" /> Review
@@ -439,7 +439,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                                     <router-link
                                         v-else-if="b.status === 'scheduled'"
                                         :to="focusLink(b)"
-                                        class="btn-secondary !py-1 !px-2.5 !text-xs"
+                                        class="btn-secondary py-1! px-2.5! text-xs!"
                                         :aria-label="`Start focus session for ${b.task?.title || b.subject?.name}`"
                                     >
                                         <Play class="w-3 h-3 text-accent" aria-hidden="true" /> Focus

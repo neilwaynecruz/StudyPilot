@@ -181,7 +181,7 @@ useSyncRefresh(['learning', 'tasks', 'subjects', 'reviewers'], () => fetchAll(tr
                 <h1 class="page-title text-fg">Exam preparation</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Coverage checklists, linked reviewers and flashcards, and time available before your authoritative Exam task deadlines.</p>
             </div>
-            <router-link to="/tasks" class="btn-secondary !py-2 !text-xs self-start sm:self-auto">Manage exam tasks</router-link>
+            <router-link to="/tasks" class="btn-secondary py-2! text-xs! self-start sm:self-auto">Manage exam tasks</router-link>
         </div>
 
         <LoadingSkeleton v-if="loading" layout="list" label="Loading exam checklists…" :rows="3" />
@@ -238,7 +238,7 @@ useSyncRefresh(['learning', 'tasks', 'subjects', 'reviewers'], () => fetchAll(tr
                             </div>
                             <h2 class="font-display text-xl font-bold text-fg mt-0.5">{{ activeExam.task.title }}</h2>
                         </div>
-                        <button type="button" class="btn-primary !py-2 !text-xs shrink-0" :disabled="activeExam.indicators.linked_active_cards === 0" @click="launchExamReview">
+                        <button type="button" class="btn-primary py-2! text-xs! shrink-0" :disabled="activeExam.indicators.linked_active_cards === 0" @click="launchExamReview">
                             <Play class="w-3.5 h-3.5" aria-hidden="true" /> Review exam cards
                         </button>
                     </div>
@@ -318,22 +318,22 @@ useSyncRefresh(['learning', 'tasks', 'subjects', 'reviewers'], () => fetchAll(tr
                         <div class="flex flex-col sm:flex-row sm:items-end gap-2">
                             <label class="block min-w-0 flex-1 text-xs text-fg-secondary">
                                 <span class="mb-1 block">Topic name</span>
-                                <input v-model="topicForm.title" required maxlength="160" placeholder="For example, subnet masks" class="input-field !py-2 text-xs" />
+                                <input v-model="topicForm.title" required maxlength="160" placeholder="For example, subnet masks" class="input-field py-2! text-xs" />
                             </label>
-                            <button type="submit" class="btn-primary !py-2 !px-3.5 !text-xs shrink-0 justify-center" :disabled="addingTopic">
+                            <button type="submit" class="btn-primary py-2! px-3.5! text-xs! shrink-0 justify-center" :disabled="addingTopic">
                                 <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add topic
                             </button>
                         </div>
                         <div class="fluid-grid [--grid-min:9rem]">
-                            <select v-model="topicForm.subject_topic_id" aria-label="Link structured subject topic" class="input-field !py-2 text-xs">
+                            <select v-model="topicForm.subject_topic_id" aria-label="Link structured subject topic" class="input-field py-2! text-xs">
                                 <option value="">Topic (optional)</option>
                                 <option v-for="st in compatibleSubjectTopics" :key="st.id" :value="st.id">{{ st.name }}</option>
                             </select>
-                            <select v-model="topicForm.reviewer_id" aria-label="Link study note" class="input-field !py-2 text-xs">
+                            <select v-model="topicForm.reviewer_id" aria-label="Link study note" class="input-field py-2! text-xs">
                                 <option value="">Study note (optional)</option>
                                 <option v-for="r in compatibleReviewers" :key="r.id" :value="r.id">{{ r.topic }}</option>
                             </select>
-                            <select v-model="topicForm.deck_id" aria-label="Link flashcard deck" class="input-field !py-2 text-xs">
+                            <select v-model="topicForm.deck_id" aria-label="Link flashcard deck" class="input-field py-2! text-xs">
                                 <option value="">Deck (optional)</option>
                                 <option v-for="d in compatibleDecks" :key="d.id" :value="d.id">{{ d.name }}</option>
                             </select>
@@ -346,7 +346,7 @@ useSyncRefresh(['learning', 'tasks', 'subjects', 'reviewers'], () => fetchAll(tr
                     <label for="exam-notes" class="font-display text-sm font-semibold text-fg">Preparation notes</label>
                     <textarea id="exam-notes" v-model="activeExam.notes" rows="3" maxlength="2000" class="input-field text-xs" placeholder="Exam format, allowed materials, weak areas to prioritize..." />
                     <div class="flex justify-end">
-                        <button type="button" class="btn-secondary !py-1.5 !text-xs" :disabled="savingNotes" @click="saveNotes">
+                        <button type="button" class="btn-secondary py-1.5! text-xs!" :disabled="savingNotes" @click="saveNotes">
                             {{ savingNotes ? 'Saving...' : 'Save notes' }}
                         </button>
                     </div>

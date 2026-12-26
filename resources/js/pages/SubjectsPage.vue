@@ -160,7 +160,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () =>
             <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                 <button
                     type="button"
-                    class="btn-secondary !py-2 !text-xs"
+                    class="btn-secondary py-2! text-xs!"
                     @click="showArchived = !showArchived; fetchSubjects()"
                 >
                     <Archive class="w-3.5 h-3.5" aria-hidden="true" />

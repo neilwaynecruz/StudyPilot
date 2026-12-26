@@ -260,10 +260,10 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learni
                             </h1>
                             <p class="text-sm leading-relaxed text-fg-secondary max-w-md">{{ supportingMessage }}</p>
                             <div class="flex flex-wrap items-center gap-2.5 pt-2">
-                                <router-link to="/study-plan" class="btn-primary !py-2">
+                                <router-link to="/study-plan" class="btn-primary py-2!">
                                     Study plan <ArrowRight class="size-4" aria-hidden="true" />
                                 </router-link>
-                                <router-link to="/flashcards/practice" class="btn-secondary !py-2 bg-surface/90 backdrop-blur-xs">
+                                <router-link to="/flashcards/practice" class="btn-secondary py-2! bg-surface/90 backdrop-blur-xs">
                                     Start recall
                                 </router-link>
                             </div>
@@ -396,7 +396,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learni
                         </div>
                     </li>
                 </ul>
-                <button type="button" class="btn-ghost mb-3 !px-2" :disabled="updatingSetup" @click="hideSetup">Hide checklist</button>
+                <button type="button" class="btn-ghost mb-3 px-2!" :disabled="updatingSetup" @click="hideSetup">Hide checklist</button>
             </details>
             <!-- Priority Task Queue (tududi-inspired flat list) + Subject Health -->
             <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
@@ -522,7 +522,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learni
                     <p class="text-xs sm:text-sm text-fg-secondary">{{ data.recovery.explanation }}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                    <router-link to="/recovery" class="btn-secondary !py-1.5 !text-xs">
+                    <router-link to="/recovery" class="btn-secondary py-1.5! text-xs!">
                         Catch up <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
                     </router-link>
                 </div>
@@ -553,11 +553,11 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'planner', 'learni
                     <router-link
                         v-if="data.learning_intelligence.top_gap"
                         :to="data.learning_intelligence.top_gap.action_url"
-                        class="btn-primary !py-1.5 !text-xs"
+                        class="btn-primary py-1.5! text-xs!"
                     >
                         <Play class="w-3.5 h-3.5" aria-hidden="true" /> {{ data.learning_intelligence.top_gap.action_label }}
                     </router-link>
-                    <router-link to="/learning-intelligence" class="btn-secondary !py-1.5 !text-xs">
+                    <router-link to="/learning-intelligence" class="btn-secondary py-1.5! text-xs!">
                         Open intelligence
                     </router-link>
                 </div>

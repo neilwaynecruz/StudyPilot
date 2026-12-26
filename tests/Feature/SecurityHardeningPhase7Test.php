@@ -22,7 +22,9 @@ class SecurityHardeningPhase7Test extends TestCase
         $res->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $res->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $res->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-        $this->assertNotEmpty($res->headers->get('Content-Security-Policy-Report-Only'));
+        $csp = (string) $res->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("default-src 'self'", $csp);
+        $this->assertStringContainsString("object-src 'none'", $csp);
     }
 
     public function test_ephemeral_demo_accounts_are_isolated_and_prunable(): void
@@ -46,6 +48,13 @@ class SecurityHardeningPhase7Test extends TestCase
 
         $this->assertDatabaseMissing('users', ['id' => $demoA['user']['id']]);
         $this->assertDatabaseHas('users', ['id' => $demoB['user']['id']]);
+        $this->assertDatabaseHas('users', ['id' => $real->id]);
+
+        // Opportunistic pruning also cleans up expired demos when a new demo starts (for cron-less hosts)
+        User::where('id', $demoB['user']['id'])->update(['created_at' => now()->subHours(26)]);
+        $demoC = $this->postJson('/api/demo/start')->assertCreated()->json();
+        $this->assertDatabaseMissing('users', ['id' => $demoB['user']['id']]);
+        $this->assertDatabaseHas('users', ['id' => $demoC['user']['id']]);
         $this->assertDatabaseHas('users', ['id' => $real->id]);
     }
 

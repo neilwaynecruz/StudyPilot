@@ -358,7 +358,7 @@ useSyncRefresh(['tasks', 'sessions', 'reviewers', 'planner', 'learning', 'reflec
                         <h2 class="font-display text-base font-semibold text-fg">Study habits</h2>
                         <p class="text-xs text-fg-muted mt-0.5">Observable records only — no inferred personality or grade predictions.</p>
                     </div>
-                    <select v-model.number="behaviorDays" @change="loadBehavior" aria-label="Behavior reporting period" class="input-field !w-auto !py-1.5 text-xs">
+                    <select v-model.number="behaviorDays" @change="loadBehavior" aria-label="Behavior reporting period" class="input-field w-auto! py-1.5! text-xs">
                         <option :value="14">Last 14 days</option>
                         <option :value="30">Last 30 days</option>
                         <option :value="90">Last 90 days</option>
@@ -440,11 +440,11 @@ useSyncRefresh(['tasks', 'sessions', 'reviewers', 'planner', 'learning', 'reflec
                             <p class="text-xs text-fg-secondary mt-0.5">{{ rec.explanation }} <span class="text-fg-muted">({{ rec.evidence }})</span></p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
-                            <router-link :to="rec.action_url" class="btn-secondary !py-1.5 !px-3 !text-xs">{{ rec.action_label }}</router-link>
+                            <router-link :to="rec.action_url" class="btn-secondary py-1.5! px-3! text-xs!">{{ rec.action_label }}</router-link>
                             <button
                                 v-if="rec.recommendation_key"
                                 type="button"
-                                class="btn-ghost !text-xs"
+                                class="btn-ghost text-xs!"
                                 @click="dismissRecommendation(rec)"
                             >
                                 Hide

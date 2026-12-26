@@ -192,14 +192,14 @@ function tickHeight(item) {
             <router-link
                 v-if="topic.flashcards?.length || topic.decks?.length"
                 :to="`/flashcards/practice?mode=scheduled&topic_id=${topic.id}`"
-                class="btn-primary !py-1.5 !text-xs"
+                class="btn-primary py-1.5! text-xs!"
             >
                 <Play class="w-3.5 h-3.5" aria-hidden="true" /> Practice topic
             </router-link>
             <button
                 v-if="canManageLinks"
                 type="button"
-                class="btn-secondary !py-1.5 !text-xs"
+                class="btn-secondary py-1.5! text-xs!"
                 @click="emit('manage-links', topic)"
             >
                 <Link2 class="w-3.5 h-3.5" aria-hidden="true" /> Manage links

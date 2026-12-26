@@ -130,7 +130,7 @@ async function submit() {
                                 />
                             </div>
                         </div>
-                        <button type="submit" :disabled="loading" class="btn-primary w-full !py-2.5 mt-1">
+                        <button type="submit" :disabled="loading" class="btn-primary w-full py-2.5! mt-1">
                             {{ loading ? 'Creating account...' : 'Create account' }}
                         </button>
                     </form>

@@ -219,7 +219,7 @@ useSyncRefresh(['sessions', 'subjects', 'tasks'], () => fetchAll(true));
                     <div class="px-5 py-4 border-b border-line">
                         <h2 class="font-display text-base font-semibold text-fg">History</h2>
                     </div>
-                    <EmptyState v-if="sessions.length === 0" :icon="Clock" title="No study sessions yet" description="Start Focus Mode or log completed time manually." class="!border-0 !shadow-none" />
+                    <EmptyState v-if="sessions.length === 0" :icon="Clock" title="No study sessions yet" description="Start Focus Mode or log completed time manually." class="border-0! shadow-none!" />
                     <ul v-else class="divide-y divide-line">
                         <li v-for="s in sessions" :key="s.id" class="px-5 py-3 flex items-start justify-between gap-4 hover:bg-subtle/40 transition">
                             <div class="min-w-0 flex items-start gap-3">

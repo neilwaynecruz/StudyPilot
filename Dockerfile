@@ -31,7 +31,7 @@ RUN apt-get update \
         zip \
         opcache \
     && update-ca-certificates \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate expires \
     && rm -rf /var/lib/apt/lists/*
 
 # Tune Apache mpm_prefork to stay well inside Render Free tier's 512 MB RAM

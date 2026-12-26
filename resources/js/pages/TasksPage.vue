@@ -250,7 +250,7 @@ useSyncRefresh(['tasks', 'subjects', 'sessions'], async () => {
             <div class="grid grid-cols-1 sm:grid-cols-2 @min-[50rem]/workspace:grid-cols-12 gap-2.5 items-center">
                 <div class="sm:col-span-2 @min-[50rem]/workspace:col-span-4 relative">
                     <Search class="w-4 h-4 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                    <input v-model="filters.search" type="search" aria-label="Search tasks" placeholder="Search tasks..." class="input-field !pl-9 h-10" />
+                    <input v-model="filters.search" type="search" aria-label="Search tasks" placeholder="Search tasks..." class="input-field pl-9! h-10" />
                 </div>
                 <select v-model="filters.subject_id" aria-label="Filter by subject" class="input-field @min-[50rem]/workspace:col-span-2 h-10">
                     <option value="">All subjects</option>
@@ -296,7 +296,7 @@ useSyncRefresh(['tasks', 'subjects', 'sessions'], async () => {
                         {{ pill.label }}
                     </button>
                 </div>
-                <button type="button" @click="resetFilters" class="btn-ghost !py-1 !text-xs">
+                <button type="button" @click="resetFilters" class="btn-ghost py-1! text-xs!">
                     <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" /> Reset
                 </button>
             </div>

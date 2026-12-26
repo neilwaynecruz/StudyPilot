@@ -16,36 +16,48 @@ class StudySessionController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = $user->studySessions()
+        $subjectFilter = $request->filled('subject_id') ? (int) $request->query('subject_id') : null;
+
+        // Single study_sessions query serves both the list and the per-subject weekly balance
+        $allUserSessions = $user->studySessions()
             ->with(['subject', 'task:id,title', 'reviewer:id,title,topic'])
             ->orderByDesc('session_date')
-            ->orderByDesc('id');
+            ->orderByDesc('id')
+            ->get();
 
-        if ($request->filled('subject_id')) {
-            $query->where('subject_id', (int) $request->query('subject_id'));
-        }
+        $filteredSessions = $subjectFilter !== null
+            ? $allUserSessions->where('subject_id', $subjectFilter)
+            : $allUserSessions;
 
-        $sessions = $query->get()->map(fn (StudySession $s) => $this->formatSession($s))->values();
+        $sessions = $filteredSessions->map(fn (StudySession $s) => $this->formatSession($s))->values();
 
         // Study Time Balance calculation
         $today = CarbonImmutable::today();
         $weekStart = $today->startOfWeek()->toDateString();
         $daysElapsed = max(1, $today->dayOfWeekIso);
 
-        $subjects = $user->subjects()->with(['tasks', 'studySessions'])->get();
-        $allUserSessions = $subjects->flatMap->studySessions;
-        $weekSessions = $allUserSessions->filter(
+        $subjects = $user->subjects()
+            ->with(['tasks:id,subject_id,title,due_date,status'])
+            ->get();
+
+        $sessionsBySubject = $allUserSessions->groupBy('subject_id');
+        $activeSubjectIds = $subjects->pluck('id')->flip();
+        $subjectScopedSessions = $allUserSessions->filter(
+            fn (StudySession $s): bool => $s->subject_id !== null && $activeSubjectIds->has($s->subject_id)
+        );
+        $weekSessions = $subjectScopedSessions->filter(
             fn ($s) => $s->session_date && $s->session_date->toDateString() >= $weekStart
         );
 
         $weekMinutes = (int) $weekSessions->sum('duration_minutes');
-        $totalMinutes = (int) $allUserSessions->sum('duration_minutes');
+        $totalMinutes = (int) $subjectScopedSessions->sum('duration_minutes');
 
-        $perSubject = $subjects->map(function ($subject) use ($weekStart, $today): array {
-            $subWeekMins = (int) $subject->studySessions
+        $perSubject = $subjects->map(function ($subject) use ($sessionsBySubject, $weekStart, $today): array {
+            $subjectSessions = $sessionsBySubject->get($subject->id, collect());
+            $subWeekMins = (int) $subjectSessions
                 ->filter(fn ($s) => $s->session_date && $s->session_date->toDateString() >= $weekStart)
                 ->sum('duration_minutes');
-            $subTotalMins = (int) $subject->studySessions->sum('duration_minutes');
+            $subTotalMins = (int) $subjectSessions->sum('duration_minutes');
 
             $upcomingTask = $subject->tasks
                 ->where('status', '!=', 'Completed')

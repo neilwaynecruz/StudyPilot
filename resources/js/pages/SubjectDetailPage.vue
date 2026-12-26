@@ -287,20 +287,20 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () =>
                                 type="search"
                                 placeholder="Filter topics..."
                                 aria-label="Filter topics"
-                                class="input-field !pl-8 !py-1.5 !w-44 text-xs"
+                                class="input-field pl-8! py-1.5! w-44! text-xs"
                                 @input="onTopicSearch"
                             />
                         </div>
                         <button
                             v-if="topicStats.archived_count > 0 || showArchivedTopics"
                             type="button"
-                            class="btn-secondary !py-1.5 !text-xs"
+                            class="btn-secondary py-1.5! text-xs!"
                             @click="showArchivedTopics = !showArchivedTopics; loadTopics()"
                         >
                             <Archive class="w-3.5 h-3.5" aria-hidden="true" />
                             {{ showArchivedTopics ? 'Hide archived' : `Archived (${topicStats.archived_count})` }}
                         </button>
-                        <button type="button" class="btn-primary !py-1.5 !text-xs" @click="openCreateTopic()">
+                        <button type="button" class="btn-primary py-1.5! text-xs!" @click="openCreateTopic()">
                             <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add topic
                         </button>
                     </div>
@@ -313,7 +313,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () =>
                             <p class="text-xs text-fg-muted mt-1 max-w-md mx-auto">
                                 {{ topicSearch ? 'Try a different keyword or clear the search filter.' : 'Add top-level modules and subtopics so your flashcards, reviewers, and future mastery tracking stay structured.' }}
                             </p>
-                            <button v-if="!topicSearch" type="button" class="btn-secondary !py-1.5 !text-xs mt-3" @click="openCreateTopic()">
+                            <button v-if="!topicSearch" type="button" class="btn-secondary py-1.5! text-xs! mt-3" @click="openCreateTopic()">
                                 <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Create first topic
                             </button>
                         </div>

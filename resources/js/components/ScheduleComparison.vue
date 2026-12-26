@@ -125,7 +125,7 @@ function barWidth(mins, cap) {
                 <button
                     v-if="hasEdits"
                     type="button"
-                    class="btn-ghost !text-xs text-accent"
+                    class="btn-ghost text-xs! text-accent"
                     @click="editingIdx = null; emit('reset-edits')"
                 >
                     <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" /> Reset edits
@@ -172,7 +172,7 @@ function barWidth(mins, cap) {
                                     v-model="editStartTime"
                                     type="time"
                                     aria-label="Start time"
-                                    class="input-field !w-auto !py-1 !px-2 text-xs font-mono"
+                                    class="input-field w-auto! py-1! px-2! text-xs font-mono"
                                 />
                                 <input
                                     v-model.number="editDuration"
@@ -181,16 +181,16 @@ function barWidth(mins, cap) {
                                     max="240"
                                     step="5"
                                     aria-label="Duration in minutes"
-                                    class="input-field !w-20 !py-1 !px-2 text-xs font-mono"
+                                    class="input-field w-20! py-1! px-2! text-xs font-mono"
                                 />
-                                <button type="button" class="btn-primary !py-1 !px-2.5 !text-xs" @click="saveEdit(b)">
+                                <button type="button" class="btn-primary py-1! px-2.5! text-xs!" @click="saveEdit(b)">
                                     <Check class="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                             </div>
                             <button
                                 v-else
                                 type="button"
-                                class="btn-ghost !text-xs shrink-0 self-start sm:self-center"
+                                class="btn-ghost text-xs! shrink-0 self-start sm:self-center"
                                 :aria-label="`Adjust time for ${b.task_title || 'block'}`"
                                 @click="startEdit(b)"
                             >

@@ -24,7 +24,34 @@ final class DemoWorkspaceService
 {
     public function createEphemeralDemoUser(): User
     {
+        // Opportunistically clean up expired 24h demo workspaces (safe on Render Free without a cron worker)
+        try {
+            $this->pruneExpiredDemoUsers(24, 10);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return DB::transaction(fn (): User => $this->seedDemoWorkspace());
+    }
+
+    /**
+     * Delete expired ephemeral demo accounts without ever touching real student accounts.
+     */
+    public function pruneExpiredDemoUsers(int $hours = 24, int $limit = 10): int
+    {
+        $expired = User::query()
+            ->where('email', 'like', 'demo-%@studypilot.local')
+            ->where('created_at', '<', now()->subHours($hours))
+            ->orderBy('created_at')
+            ->limit($limit)
+            ->get();
+
+        foreach ($expired as $demoUser) {
+            $demoUser->tokens()->delete();
+            $demoUser->delete();
+        }
+
+        return $expired->count();
     }
 
     private function seedDemoWorkspace(): User

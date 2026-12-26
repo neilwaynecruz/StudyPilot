@@ -202,7 +202,7 @@ useSyncRefresh(['tasks', 'subjects', 'sessions'], () => load(true));
                             <span class="font-display text-2xl font-bold text-fg">{{ progressDraft }}%</span>
                         </div>
                         <input v-model.number="progressDraft" type="range" min="0" max="100" step="5" aria-label="Task progress percentage" class="w-full accent-[var(--brand-accent)]" />
-                        <button type="button" @click="saveProgress" class="btn-secondary w-full !py-2">Update progress</button>
+                        <button type="button" @click="saveProgress" class="btn-secondary w-full py-2!">Update progress</button>
 
                         <dl class="pt-4 border-t border-line space-y-2.5 text-sm">
                             <div class="flex justify-between"><dt class="text-fg-muted">Due date</dt><dd class="font-mono font-medium text-fg">{{ formatDate(task.due_date) }}</dd></div>

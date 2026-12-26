@@ -87,16 +87,16 @@ useSyncRefresh(['reflections', 'tasks', 'sessions', 'planner', 'learning'], () =
                 <p class="text-sm text-fg-secondary mt-0.5">See what you got done from Monday to Sunday and reflect privately if you’d like.</p>
             </div>
             <div v-if="review" class="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
-                <button type="button" class="btn-secondary !p-2" aria-label="Previous week" :disabled="loading || saving" @click="loadWeek(review.prev_week_start)">
+                <button type="button" class="btn-secondary p-2!" aria-label="Previous week" :disabled="loading || saving" @click="loadWeek(review.prev_week_start)">
                     <ChevronLeft class="w-4 h-4" aria-hidden="true" />
                 </button>
                 <span class="font-mono text-xs text-fg px-2 whitespace-nowrap">
                     {{ formatDate(review.week_start) }} – {{ formatDate(review.week_end) }}
                 </span>
-                <button type="button" class="btn-secondary !p-2" aria-label="Next week" :disabled="loading || saving" @click="loadWeek(review.next_week_start)">
+                <button type="button" class="btn-secondary p-2!" aria-label="Next week" :disabled="loading || saving" @click="loadWeek(review.next_week_start)">
                     <ChevronRight class="w-4 h-4" aria-hidden="true" />
                 </button>
-                <button v-if="!review.is_current_week" type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs ml-1" @click="loadWeek()">
+                <button v-if="!review.is_current_week" type="button" class="btn-secondary py-1.5! px-2.5! text-xs! ml-1" @click="loadWeek()">
                     This week
                 </button>
             </div>
@@ -181,9 +181,9 @@ useSyncRefresh(['reflections', 'tasks', 'sessions', 'planner', 'learning'], () =
                     <span v-if="review.outlook.current_due_flashcards > 0">{{ review.outlook.current_due_flashcards }} flashcard(s) currently in your daily queue.</span>
                 </p>
                 <div class="flex flex-wrap gap-2 pt-1">
-                    <router-link to="/scenarios" class="btn-secondary !py-1.5 !text-xs">Simulate next week</router-link>
-                    <router-link to="/study-plan" class="btn-secondary !py-1.5 !text-xs">Open study plan</router-link>
-                    <router-link to="/recovery" class="btn-secondary !py-1.5 !text-xs">Schedule recovery</router-link>
+                    <router-link to="/scenarios" class="btn-secondary py-1.5! text-xs!">Simulate next week</router-link>
+                    <router-link to="/study-plan" class="btn-secondary py-1.5! text-xs!">Open study plan</router-link>
+                    <router-link to="/recovery" class="btn-secondary py-1.5! text-xs!">Schedule recovery</router-link>
                 </div>
             </section>
 
@@ -213,7 +213,7 @@ useSyncRefresh(['reflections', 'tasks', 'sessions', 'planner', 'learning'], () =
                         </div>
                     </div>
                     <div class="flex justify-end">
-                        <button type="submit" class="btn-primary !py-2 !text-xs" :disabled="saving">
+                        <button type="submit" class="btn-primary py-2! text-xs!" :disabled="saving">
                             <Save class="w-3.5 h-3.5" aria-hidden="true" /> {{ saving ? 'Saving...' : 'Save reflection' }}
                         </button>
                     </div>
