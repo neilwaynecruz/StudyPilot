@@ -133,7 +133,7 @@ final class SpacedRepetitionService
      */
     public function submitReview(
         User $user,
-        FlashcardReviewSession $session,
+        FlashcardReviewSession|int $session,
         int $flashcardId,
         string $rating,
         string $idempotencyKey,
@@ -141,9 +141,10 @@ final class SpacedRepetitionService
         ?CarbonImmutable $now = null,
     ): array {
         $now ??= CarbonImmutable::now();
+        $sessionId = $session instanceof FlashcardReviewSession ? $session->id : $session;
 
-        return DB::transaction(function () use ($user, $session, $flashcardId, $rating, $idempotencyKey, $expectedVersion, $now): array {
-            $session = $user->flashcardReviewSessions()->lockForUpdate()->findOrFail($session->id);
+        return DB::transaction(function () use ($user, $sessionId, $flashcardId, $rating, $idempotencyKey, $expectedVersion, $now): array {
+            $session = $user->flashcardReviewSessions()->lockForUpdate()->findOrFail($sessionId);
             abort_unless($session->status === 'active', 422, 'This review session is no longer active.');
 
             $existing = FlashcardReview::query()
@@ -236,7 +237,7 @@ final class SpacedRepetitionService
             $affectedTopicIds = $evidenceService->recordFlashcardReview($review, $card, $session->mode);
             if ($affectedTopicIds !== []) {
                 $masteryService = $this->masteryService ?? new TopicMasteryService;
-                $masteryService->captureSnapshotsForTopics($user, $affectedTopicIds, $now);
+                $masteryService->captureSnapshotsForTopics($user, $affectedTopicIds, $now, $card->deck?->subject_id);
             }
 
             return [

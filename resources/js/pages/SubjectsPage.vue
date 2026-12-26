@@ -150,9 +150,9 @@ onMounted(fetchSubjects);
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Subjects</h1>
+                <h1 class="page-title text-fg">Subjects</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Organize your classes and see which subjects need attention.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">

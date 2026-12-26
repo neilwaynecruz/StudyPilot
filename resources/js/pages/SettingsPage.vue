@@ -261,18 +261,18 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-12">
-        <div class="xl:col-span-12">
-            <h1 class="font-display text-2xl font-bold text-fg">Settings</h1>
+    <div class="grid min-w-0 grid-cols-1 gap-5 @min-[55rem]/workspace:grid-cols-12">
+        <div class="@min-[55rem]/workspace:col-span-12">
+            <h1 class="page-title text-fg">Settings</h1>
             <p class="text-sm text-fg-secondary mt-0.5">Manage how StudyPilot looks, when you can study, and your account.</p>
             <p class="mt-2 text-xs text-fg-secondary"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
         </div>
 
         <!-- Appearance -->
-        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-7">
+        <section class="panel min-w-0 p-4 sm:p-6 @min-[55rem]/workspace:col-span-7">
             <h2 class="font-display text-base font-semibold text-fg">Appearance</h2>
             <p class="text-xs text-fg-muted mt-0.5 mb-4">Choose how StudyPilot looks across every page and chart.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Theme preference">
+            <div class="fluid-grid [--grid-min:9rem]" role="radiogroup" aria-label="Theme preference">
                 <button
                     v-for="opt in themeOptions"
                     :key="opt.id"
@@ -293,7 +293,7 @@ onMounted(() => {
         </section>
 
         <!-- Study Availability & Planner Preferences -->
-        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-5">
+        <section class="panel min-w-0 p-4 sm:p-6 @min-[55rem]/workspace:col-span-5">
             <h2 class="font-display text-base font-semibold">Progress and feedback</h2>
             <div class="mt-3 flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-3">
@@ -316,7 +316,7 @@ onMounted(() => {
             </div>
         </section>
 
-        <section id="availability" class="panel min-w-0 space-y-6 scroll-mt-20 p-4 sm:p-6 xl:col-span-12">
+        <section id="availability" class="panel @container/availability min-w-0 space-y-6 scroll-mt-20 p-4 sm:p-6 @min-[55rem]/workspace:col-span-12">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                     <h2 class="font-display text-base font-semibold text-fg">Study hours and planning</h2>
@@ -329,11 +329,11 @@ onMounted(() => {
 
             <div v-if="availError" role="alert" class="rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ availError }}</div>
 
-            <div class="grid gap-6 xl:grid-cols-2">
+            <div class="grid gap-[var(--section-gap)] @min-[48rem]/availability:grid-cols-2">
                 <!-- Weekly study hours -->
-                <div class="space-y-3">
+                <div class="@container/interval space-y-3">
                     <h3 class="text-xs font-semibold text-fg">Usual weekly hours</h3>
-                    <form @submit.prevent="addWindow" class="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
+                    <form @submit.prevent="addWindow" class="grid grid-cols-1 items-end gap-2 @min-[23rem]/interval:grid-cols-3">
                         <label class="block min-w-0 text-xs text-fg-secondary">
                             <span class="mb-1 block">Day</span>
                             <select v-model.number="newWin.day_of_week" required class="input-field">
@@ -348,7 +348,7 @@ onMounted(() => {
                             <span class="mb-1 block">End time</span>
                             <input v-model="newWin.end_time" type="time" lang="en-US" required class="input-field" />
                         </label>
-                        <button type="submit" class="btn-secondary justify-self-start sm:col-span-3"><Plus class="w-4 h-4" aria-hidden="true" /> Add study hours</button>
+                        <button type="submit" class="btn-secondary justify-self-start @min-[23rem]/interval:col-span-3"><Plus class="w-4 h-4" aria-hidden="true" /> Add study hours</button>
                     </form>
 
                     <div v-if="windows.length === 0" class="text-xs text-fg-muted py-3 border border-dashed border-line rounded-lg text-center">
@@ -365,9 +365,9 @@ onMounted(() => {
                 </div>
 
                 <!-- One-time schedule changes -->
-                <div class="min-w-0 space-y-3 border-t border-line pt-4 xl:border-0 xl:pt-0">
+                <div class="min-w-0 @container/interval space-y-3 border-t border-line pt-4 @min-[48rem]/availability:border-0 @min-[48rem]/availability:pt-0">
                     <h3 class="text-xs font-semibold text-fg">One-time schedule changes</h3>
-                    <form @submit.prevent="addException" class="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
+                    <form @submit.prevent="addException" class="grid grid-cols-1 items-end gap-2 @min-[23rem]/interval:grid-cols-3">
                         <label class="block min-w-0 text-xs text-fg-secondary">
                             <span class="mb-1 block">Date</span>
                             <input v-model="newEx.exception_date" type="date" required class="input-field" />
@@ -380,18 +380,18 @@ onMounted(() => {
                             <span class="mb-1 block">End time</span>
                             <input v-model="newEx.end_time" type="time" lang="en-US" required class="input-field" />
                         </label>
-                        <label class="block min-w-0 text-xs text-fg-secondary sm:col-span-2">
+                        <label class="block min-w-0 text-xs text-fg-secondary @min-[23rem]/interval:col-span-2">
                             <span class="mb-1 block">Change</span>
                             <select v-model="newEx.exception_type" required class="input-field">
                                 <option value="unavailable">Unavailable</option>
                                 <option value="available">Extra time to study</option>
                             </select>
                         </label>
-                        <label class="block min-w-0 text-xs text-fg-secondary sm:col-span-3">
+                        <label class="block min-w-0 text-xs text-fg-secondary @min-[23rem]/interval:col-span-3">
                             <span class="mb-1 block">Note (optional)</span>
                             <input v-model="newEx.description" type="text" placeholder="For example, a family event" class="input-field" />
                         </label>
-                        <button type="submit" class="btn-secondary justify-self-start sm:col-span-3">Add schedule change</button>
+                        <button type="submit" class="btn-secondary justify-self-start @min-[23rem]/interval:col-span-3">Add schedule change</button>
                     </form>
 
                     <ul v-if="exceptions.length" class="divide-y divide-line border border-line rounded-lg">
@@ -414,7 +414,7 @@ onMounted(() => {
             <!-- Study preferences -->
             <form @submit.prevent="savePreferences" class="space-y-4 pt-4 border-t border-line">
                 <h3 class="text-xs font-semibold text-fg">Study session and review preferences</h3>
-                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
+                <div class="fluid-grid [--grid-min:9rem]">
                     <div>
                         <label for="pref-min" class="block text-[11px] text-fg-muted mb-1">Shortest session (minutes)</label>
                         <input id="pref-min" required v-model.number="prefs.min_block_minutes" type="number" min="10" max="120" class="input-field" />
@@ -460,7 +460,7 @@ onMounted(() => {
         </section>
 
         <!-- Profile -->
-        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-7">
+        <section class="panel min-w-0 p-4 sm:p-6 @min-[55rem]/workspace:col-span-7">
             <h2 class="font-display text-base font-semibold text-fg mb-4">Profile</h2>
 
             <!-- Avatar strip -->
@@ -502,7 +502,7 @@ onMounted(() => {
 
             <div v-if="profileError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ profileError }}</div>
             <form @submit.prevent="saveProfile" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="fluid-grid [--grid-min:11rem]">
                     <div>
                         <label for="set-name" class="block text-xs font-medium text-fg-secondary mb-1.5">Full name</label>
                         <input id="set-name" v-model="profile.name" type="text" required class="input-field" />
@@ -512,7 +512,7 @@ onMounted(() => {
                         <input id="set-email" v-model="profile.email" type="email" required class="input-field" />
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="fluid-grid [--grid-min:10rem]">
                     <div>
                         <label for="set-prog" class="block text-xs font-medium text-fg-secondary mb-1.5">Program</label>
                         <input id="set-prog" v-model="profile.program" type="text" placeholder="BS Information Technology" class="input-field" />
@@ -557,7 +557,7 @@ onMounted(() => {
         </section>
 
         <!-- Security -->
-        <section class="panel min-w-0 p-4 sm:p-6 xl:col-span-5">
+        <section class="panel min-w-0 p-4 sm:p-6 @min-[55rem]/workspace:col-span-5">
             <h2 class="font-display text-base font-semibold text-fg mb-4">Account security</h2>
             <p class="text-xs text-fg-muted -mt-2 mb-4">Changing your password signs out your other active devices.</p>
             <div v-if="pwdError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ pwdError }}</div>
@@ -590,7 +590,7 @@ onMounted(() => {
         />
 
         <!-- Privacy & Data -->
-        <section class="panel min-w-0 space-y-5 p-4 sm:p-6 xl:col-span-12">
+        <section class="panel min-w-0 space-y-5 p-4 sm:p-6 @min-[55rem]/workspace:col-span-12">
             <div>
                 <h2 class="font-display text-base font-semibold text-fg">Privacy & data</h2>
                 <p class="text-xs text-fg-muted mt-0.5">Your school records and weekly reflections are private. Your download includes your records and excludes sign-in details.</p>

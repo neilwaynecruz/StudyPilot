@@ -145,7 +145,7 @@ final class DashboardService
             ->sortBy('due_date')
             ->values();
         $learningIntelligence = ($this->learningIntelligenceService ?? app(LearningIntelligenceService::class))
-            ->compactSummaryForUser($user, $now, $upcomingExams14d);
+            ->compactSummaryForUser($user, $now, $upcomingExams14d, $subjects);
         $recoveryAssessment = ($this->recoveryAssessmentService ?? app(RecoveryAssessmentService::class))
             ->assess($user, 7, $now, [
                 'detection' => $detectedMissed,

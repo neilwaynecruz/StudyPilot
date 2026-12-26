@@ -36,8 +36,9 @@ final class LearningIntelligenceService
             ? $allActiveSubjects->where('id', $subjectId)->values()
             : $allActiveSubjects;
 
-        $masteryMap = $this->masteryService->evaluateAllForUser($user, $subjectId, false, $now);
-        $gapData = $this->gapService->analyzeForUser($user, $subjectId, $now, $masteryMap);
+        $loadedTopics = null;
+        $masteryMap = $this->masteryService->evaluateAllForUser($user, $subjectId, false, $now, true, null, $loadedTopics);
+        $gapData = $this->gapService->analyzeForUser($user, $subjectId, $now, $masteryMap, null, $loadedTopics, $scopedSubjects);
 
         $subjectBreakdowns = [];
         $totalTopics = 0;
@@ -206,12 +207,18 @@ final class LearningIntelligenceService
      * Compact summary for Dashboard, Subjects list, and Analytics (zero duplicate walls).
      *
      * @param  Collection<int, Task>|null  $preloadedUpcomingExams
+     * @param  Collection<int, Subject>|null  $preloadedSubjects
      * @return array<string, mixed>
      */
-    public function compactSummaryForUser(User $user, ?CarbonImmutable $now = null, ?Collection $preloadedUpcomingExams = null): array
-    {
+    public function compactSummaryForUser(
+        User $user,
+        ?CarbonImmutable $now = null,
+        ?Collection $preloadedUpcomingExams = null,
+        ?Collection $preloadedSubjects = null,
+    ): array {
         $now ??= CarbonImmutable::now();
-        $masteryMap = $this->masteryService->evaluateAllForUser($user, null, false, $now);
+        $loadedTopics = null;
+        $masteryMap = $this->masteryService->evaluateAllForUser($user, null, false, $now, true, null, $loadedTopics);
         $totalTopics = count($masteryMap);
 
         if ($totalTopics === 0) {
@@ -225,7 +232,16 @@ final class LearningIntelligenceService
             ];
         }
 
-        $gapData = $this->gapService->analyzeForUser($user, null, $now, $masteryMap, $preloadedUpcomingExams);
+        $gapData = $this->gapService->analyzeForUser(
+            $user,
+            null,
+            $now,
+            $masteryMap,
+            $preloadedUpcomingExams,
+            $loadedTopics,
+            $preloadedSubjects,
+            false,
+        );
 
         $measured = 0;
         $proficient = 0;

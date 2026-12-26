@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, useTemplateRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
     LayoutDashboard,
@@ -45,7 +45,26 @@ const app = useAppStore();
 const { preference, cycleTheme } = useTheme();
 
 const notifOpen = ref(false);
-const notifRef = ref(null);
+const notifRef = useTemplateRef('notifRef');
+const sidebar = useTemplateRef('sidebar');
+const openMenu = useTemplateRef('openMenu');
+const closeMenu = useTemplateRef('closeMenu');
+/** @type {MediaQueryList | undefined} */
+let desktopLayout;
+
+watch(() => app.sidebarOpen, (open) => {
+    if (open) {
+        notifOpen.value = false;
+        closeMenu.value?.focus();
+    } else {
+        openMenu.value?.focus();
+    }
+}, { flush: 'post' });
+
+watch(() => route.path, () => {
+    app.sidebarOpen = false;
+    notifOpen.value = false;
+});
 
 const themeIcon = computed(() => {
     if (preference.value === 'light') return Sun;
@@ -157,17 +176,36 @@ async function handleLogout() {
     router.push('/login');
 }
 
+/** @param {MouseEvent} event */
 function handleClickOutside(event) {
-    if (notifOpen.value && notifRef.value && !notifRef.value.contains(event.target)) {
+    if (notifOpen.value && notifRef.value && event.target instanceof Node && !notifRef.value.contains(event.target)) {
         notifOpen.value = false;
     }
 }
 
+/** @param {KeyboardEvent} event */
 function handleKeydown(event) {
     if (event.key === 'Escape') {
         notifOpen.value = false;
         app.sidebarOpen = false;
     }
+    if (event.key === 'Tab' && app.sidebarOpen && sidebar.value) {
+        const items = sidebar.value.querySelectorAll('a[href], button:not(:disabled)');
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            if (last instanceof HTMLElement) last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            if (first instanceof HTMLElement) first.focus();
+        }
+    }
+}
+
+/** @param {Pick<MediaQueryList, 'matches'>} event */
+function handleDesktopLayout(event) {
+    if (event.matches) app.sidebarOpen = false;
 }
 
 onMounted(() => {
@@ -176,20 +214,25 @@ onMounted(() => {
     }
     document.addEventListener('click', handleClickOutside);
     document.addEventListener('keydown', handleKeydown);
+    desktopLayout = window.matchMedia('(min-width: 64rem)');
+    desktopLayout.addEventListener('change', handleDesktopLayout);
+    handleDesktopLayout(desktopLayout);
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener('click', handleClickOutside);
     document.removeEventListener('keydown', handleKeydown);
+    desktopLayout?.removeEventListener('change', handleDesktopLayout);
 });
 </script>
 
 <template>
-    <div class="min-h-screen flex bg-transparent text-fg">
-        <a href="#main-content" class="skip-link">Skip to content</a>
+    <div class="app-shell min-h-dvh flex bg-transparent text-fg" :data-menu-open="app.sidebarOpen">
+        <a href="#main-content" class="skip-link" :inert="app.sidebarOpen">Skip to content</a>
         <aside
-            v-if="app.celebration && !['focus', 'flashcards-practice'].includes(route.name)"
-            class="milestone-celebration fixed bottom-4 inset-x-4 sm:left-auto z-[65] sm:w-96 panel p-4 shadow-lg"
+            v-if="app.celebration && route.name !== 'focus' && route.name !== 'flashcards-practice'"
+            class="milestone-celebration fixed bottom-4 inset-x-4 sm:left-auto z-65 sm:w-96 panel p-4 shadow-lg"
+            :inert="app.sidebarOpen"
             aria-label="Milestone celebration"
         >
             <div class="flex gap-3">
@@ -222,22 +265,27 @@ onBeforeUnmount(() => {
             <div
                 v-if="app.sidebarOpen"
                 class="fixed inset-0 z-40 bg-overlay backdrop-blur-[2px] lg:hidden"
+                aria-hidden="true"
                 @click="app.sidebarOpen = false"
             />
         </Transition>
 
-        <!-- Sidebar (always visible on lg+, clean overlay drawer on mobile) -->
         <aside
-            class="fixed lg:sticky top-0 left-0 z-50 h-screen w-62 bg-sidebar backdrop-blur-md border-r border-line flex-col shrink-0 lg:flex"
-            :class="app.sidebarOpen ? 'flex' : 'hidden lg:flex'"
+            id="workspace-navigation"
+            ref="sidebar"
+            class="workspace-sidebar z-50 bg-sidebar backdrop-blur-md border-r border-line flex-col shrink-0"
+            :role="app.sidebarOpen ? 'dialog' : undefined"
+            :aria-modal="app.sidebarOpen ? true : undefined"
+            :aria-label="app.sidebarOpen ? 'StudyPilot menu' : undefined"
         >
-            <div class="h-14 px-4 flex items-center justify-between border-b border-line">
+            <div class="min-h-14 shrink-0 px-4 flex items-center justify-between border-b border-line">
                 <router-link to="/dashboard" @click="app.sidebarOpen = false" class="rounded-sm">
                     <BrandLogo :size="26" />
                 </router-link>
                 <button
                     type="button"
-                    class="lg:hidden p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-subtle"
+                    ref="closeMenu"
+                    class="lg:hidden grid size-11 place-items-center rounded-lg text-fg-muted hover:text-fg hover:bg-subtle"
                     @click="app.sidebarOpen = false"
                     aria-label="Close navigation menu"
                 >
@@ -245,7 +293,7 @@ onBeforeUnmount(() => {
                 </button>
             </div>
 
-            <nav aria-label="Main navigation" class="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
+            <nav aria-label="Main navigation" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2.5 py-4 space-y-5">
                 <div v-for="group in navGroups" :key="group.label">
                     <div class="px-2.5 mb-1 text-[11px] font-medium text-fg-muted">
                         {{ group.label }}
@@ -256,14 +304,14 @@ onBeforeUnmount(() => {
                                 :to="item.to"
                                 :aria-current="isActive(item.to) ? 'page' : undefined"
                                 @click="app.sidebarOpen = false"
-                                class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13.5px] transition-all"
+                                class="flex items-center gap-2.5 px-3 py-2 min-h-11 lg:min-h-9 rounded-xl text-[0.84375rem] transition-all"
                                 :class="isActive(item.to)
                                     ? 'bg-surface text-accent font-semibold shadow-xs border border-line'
                                     : 'text-fg-secondary hover:bg-surface/65 hover:text-fg font-medium border border-transparent'"
                             >
                                 <component
                                     :is="item.icon"
-                                    class="w-[17px] h-[17px] shrink-0"
+                                    class="w-4.25 h-4.25 shrink-0"
                                     :class="isActive(item.to) ? 'text-accent' : 'text-fg-muted'"
                                     aria-hidden="true"
                                 />
@@ -275,13 +323,15 @@ onBeforeUnmount(() => {
             </nav>
 
             <!-- Account strip -->
-            <div class="p-3 border-t border-line">
+            <div class="shrink-0 p-3 border-t border-line">
                 <div class="flex items-center gap-2.5 p-1.5 rounded-lg">
                     <router-link to="/settings" @click="app.sidebarOpen = false" class="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg hover:opacity-90 transition">
                         <img
                             v-if="auth.user?.avatar_url"
                             :src="auth.user.avatar_url"
                             :alt="`${auth.user?.name || 'Student'} profile photo`"
+                            width="32"
+                            height="32"
                             class="w-8 h-8 rounded-full object-cover ring-1 ring-line shrink-0 bg-subtle"
                         />
                         <div
@@ -309,14 +359,17 @@ onBeforeUnmount(() => {
         </aside>
 
         <!-- Content column -->
-        <div class="flex-1 min-w-0 flex flex-col">
-            <header class="sticky top-0 z-30 h-14 bg-sidebar/80 backdrop-blur-md border-b border-line px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        <div class="flex-1 min-w-0 flex flex-col" :inert="app.sidebarOpen">
+            <header class="workspace-toolbar sticky top-0 z-30 bg-sidebar/80 backdrop-blur-md border-b border-line">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <button
                         type="button"
-                        class="lg:hidden p-2 rounded-lg border border-line bg-surface text-fg"
+                        ref="openMenu"
+                        class="toolbar-button lg:hidden rounded-lg border border-line bg-surface text-fg"
                         @click="app.sidebarOpen = true"
                         aria-label="Open navigation menu"
+                        aria-controls="workspace-navigation"
+                        :aria-expanded="app.sidebarOpen"
                     >
                         <Menu class="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -325,20 +378,21 @@ onBeforeUnmount(() => {
                     </span>
                 </div>
 
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 shrink-0">
                     <router-link
                         to="/focus"
-                        class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface hover:bg-subtle px-2.5 py-1.5 text-xs font-medium text-fg transition"
+                        class="toolbar-button inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface hover:bg-subtle px-2.5 text-xs font-medium text-fg transition"
+                        aria-label="Focus mode"
                     >
                         <Timer class="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                        Focus
+                        <span class="toolbar-focus-label">Focus</span>
                     </router-link>
 
                     <!-- Theme switcher -->
                     <button
                         type="button"
                         @click="cycleTheme"
-                        class="p-2 rounded-lg border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-subtle transition"
+                        class="toolbar-button rounded-lg border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-subtle transition"
                         :title="themeLabel"
                         :aria-label="themeLabel"
                     >
@@ -350,14 +404,14 @@ onBeforeUnmount(() => {
                         <button
                             type="button"
                             @click="notifOpen = !notifOpen; if (notifOpen) app.fetchNotifications()"
-                            class="relative p-2 rounded-lg border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-subtle transition"
+                            class="toolbar-button relative rounded-lg border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-subtle transition"
                             :aria-expanded="notifOpen"
                             aria-label="Notifications"
                         >
                             <Bell class="w-4 h-4" aria-hidden="true" />
                             <span
                                 v-if="app.unreadCount > 0"
-                                class="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-canvas"
+                                class="absolute -top-1 -right-1 min-w-4.25 h-4.25 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-canvas"
                             >
                                 {{ app.unreadCount > 9 ? '9+' : app.unreadCount }}
                             </span>
@@ -373,10 +427,10 @@ onBeforeUnmount(() => {
                         >
                             <div
                                 v-if="notifOpen"
-                                class="absolute right-0 mt-2 w-85 max-w-[90vw] rounded-[12px] bg-surface border border-line overflow-hidden z-50"
+                                class="notification-panel absolute right-0 mt-2 rounded-xl bg-surface border border-line overflow-hidden z-50"
                                 style="box-shadow: var(--shadow-dialog)"
                             >
-                                <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+                                <div class="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <div class="font-display font-semibold text-sm text-fg">Notifications</div>
                                         <div class="text-[11px] text-fg-muted">{{ app.unreadCount }} unread</div>
@@ -391,7 +445,7 @@ onBeforeUnmount(() => {
                                         Mark all read
                                     </button>
                                 </div>
-                                <div class="max-h-96 overflow-y-auto divide-y divide-line">
+                                <div class="max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain divide-y divide-line">
                                     <div v-if="app.notifications.length === 0" class="px-4 py-10 text-center text-xs text-fg-muted">
                                         No alerts right now.
                                     </div>
@@ -422,9 +476,89 @@ onBeforeUnmount(() => {
                 </div>
             </header>
 
-            <main id="main-content" class="flex-1 w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7" :class="route.name === 'settings' ? '' : 'max-w-320'">
+            <main id="main-content" tabindex="-1" class="workspace-main page-width @container/workspace flex-1 min-w-0">
                 <router-view />
             </main>
         </div>
     </div>
 </template>
+
+<style scoped>
+.workspace-sidebar {
+    display: none;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: min(18rem, 100% - 2rem);
+    block-size: 100dvh;
+}
+
+[data-menu-open="true"] .workspace-sidebar {
+    display: flex;
+}
+
+:global(body:has(.app-shell[data-menu-open="true"])) {
+    overflow: hidden;
+}
+
+.workspace-toolbar {
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-block-size: 3.5rem;
+    padding-block: 0.25rem;
+    padding-inline: max(var(--page-gutter), (100% - var(--workspace-width)) / 2 + var(--page-gutter));
+}
+
+.toolbar-button {
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+}
+
+.toolbar-button:is(button) {
+    display: inline-flex;
+}
+
+.workspace-main {
+    padding-block: clamp(1rem, 2.5vi, 1.75rem);
+    overflow-wrap: anywhere;
+}
+
+.workspace-main :deep(p.leading-relaxed) {
+    max-inline-size: 68ch;
+}
+
+.notification-panel {
+    inline-size: min(22rem, 100vw - 2 * var(--page-gutter));
+    overflow-wrap: anywhere;
+}
+
+/* Keep the shortcut visible as an icon until the toolbar has room for its label. */
+.toolbar-focus-label {
+    display: none;
+}
+
+@container (min-width: 28rem) {
+    .toolbar-focus-label {
+        display: inline;
+    }
+}
+
+/* At this width the content column can spare the space for a pinned navigation rail. */
+@media (min-width: 64rem) {
+    .workspace-sidebar {
+        display: flex;
+        position: sticky;
+        inset-block-start: 0;
+        inline-size: clamp(14rem, 22vi, 16rem);
+    }
+
+    .toolbar-button[aria-controls="workspace-navigation"] {
+        display: none;
+    }
+}
+</style>

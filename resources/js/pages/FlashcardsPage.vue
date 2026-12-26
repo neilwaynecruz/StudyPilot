@@ -400,12 +400,12 @@ onMounted(async () => {
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div class="min-w-0">
-                <h1 class="font-display text-2xl font-bold text-fg">Flashcards</h1>
+                <h1 class="page-title text-fg">Flashcards</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Organize flashcards, review cards when they’re due, and see how well you remember what you studied.</p>
             </div>
-            <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 <button type="button" class="btn-secondary py-2! text-xs! whitespace-nowrap" :disabled="subjects.length === 0" @click="openCreateDeck">
                     <Plus class="w-3.5 h-3.5" aria-hidden="true" /> New deck
                 </button>
@@ -419,7 +419,7 @@ onMounted(async () => {
         </div>
 
         <!-- Tabs -->
-        <div role="tablist" aria-label="Flashcard workspace views" class="flex items-center gap-1 border-b border-line">
+        <div role="tablist" aria-label="Flashcard workspace views" class="flex flex-wrap items-center gap-1 border-b border-line">
             <button
                 v-for="item in [
                     { id: 'decks', label: 'Decks & Queue' },
@@ -443,7 +443,7 @@ onMounted(async () => {
         <!-- TAB 1: DECKS & DAILY QUEUE -->
         <div v-else-if="tab === 'decks'" class="space-y-5">
             <section v-if="queueSummary" class="panel p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-5 flex-1">
+                <div class="fluid-grid [--grid-min:7rem] flex-1 min-w-0">
                     <div>
                         <div class="text-xs text-fg-muted">Due today</div>
                         <div class="font-display text-2xl font-bold text-fg mt-0.5">{{ queueSummary.counts.included_today }}</div>
@@ -477,8 +477,8 @@ onMounted(async () => {
 
             <!-- Filters -->
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="relative">
+                <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                    <div class="relative min-w-0 max-w-full">
                         <Search class="w-3.5 h-3.5 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                         <input v-model="deckSearch" @input="fetchDecks" type="search" placeholder="Search decks..." aria-label="Search decks" class="input-field pl-8! py-2! w-52! text-xs" />
                     </div>
@@ -506,7 +506,7 @@ onMounted(async () => {
                 </template>
             </EmptyState>
 
-            <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-2">
+            <div v-else class="fluid-grid [--grid-min:23rem] pb-2">
                 <article
                     v-for="d in decks"
                     :key="d.id"
@@ -582,8 +582,8 @@ onMounted(async () => {
         <!-- TAB 2: CARDS -->
         <div v-else-if="tab === 'cards'" class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="relative">
+                <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                    <div class="relative min-w-0 max-w-full">
                         <Search class="w-3.5 h-3.5 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                         <input v-model="cardSearch" @input="fetchCards" type="search" placeholder="Search question or topic..." aria-label="Search flashcards" class="input-field pl-8! py-2! w-56! text-xs" />
                     </div>
@@ -663,7 +663,7 @@ onMounted(async () => {
 
         <!-- TAB 3: RETENTION & WEAK RECALL TOPICS -->
         <div v-else-if="analytics" class="space-y-5">
-            <section class="panel p-5 grid grid-cols-2 lg:grid-cols-4 gap-5">
+            <section class="panel p-5 fluid-grid [--grid-min:8rem]">
                 <div>
                     <div class="text-xs text-fg-muted">Self-rated recall (30d)</div>
                     <div class="font-display text-2xl font-bold text-fg mt-0.5">{{ analytics.recall_success_label }}</div>
@@ -687,7 +687,7 @@ onMounted(async () => {
                 </p>
             </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="fluid-grid [--grid-min:20rem]">
                 <section class="panel p-5 space-y-3">
                     <h2 class="font-display text-base font-semibold text-fg">Card states</h2>
                     <div class="grid grid-cols-2 gap-3 text-xs">
@@ -762,10 +762,10 @@ onMounted(async () => {
         <!-- Card Modal -->
         <ModalDialog :open="cardModalOpen" :title="editingCardId ? 'Edit flashcard' : 'New flashcard'" max-width="max-w-xl" @close="cardModalOpen = false">
             <form class="space-y-3.5" @submit.prevent="saveCard">
-                <div class="flex items-center justify-between gap-2">
-                    <p class="text-xs text-fg-secondary">Write concise recall prompts in your own words.</p>
-                    <button type="button" class="btn-secondary py-1! px-2.5! text-xs!" @click="cardPreviewSide = cardPreviewSide === 'edit' ? 'preview' : 'edit'; previewFlipped = false">
-                        <Eye class="w-3.5 h-3.5" aria-hidden="true" /> {{ cardPreviewSide === 'edit' ? 'Preview card' : 'Back to edit' }}
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs text-fg-secondary min-w-0">Write concise recall prompts in your own words.</p>
+                    <button type="button" class="btn-secondary py-1! px-2.5! text-xs! shrink-0 whitespace-nowrap" @click="cardPreviewSide = cardPreviewSide === 'edit' ? 'preview' : 'edit'; previewFlipped = false">
+                        <Eye class="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {{ cardPreviewSide === 'edit' ? 'Preview card' : 'Back to edit' }}
                     </button>
                 </div>
                 <p v-if="cardError" class="rounded-lg tone-danger px-3 py-2 text-xs">{{ cardError }}</p>
@@ -808,7 +808,7 @@ onMounted(async () => {
                 </div>
 
                 <template v-else>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="fluid-grid [--grid-min:11rem]">
                         <div>
                             <label class="label-text" for="card-deck">Deck</label>
                             <select id="card-deck" v-model="cardForm.deck_id" required class="input-field">
@@ -831,7 +831,7 @@ onMounted(async () => {
                         <label class="label-text" for="card-back">Answer (back)</label>
                         <textarea id="card-back" v-model="cardForm.back" required rows="3" maxlength="4000" class="input-field" placeholder="Write the answer you’ll check after you try to remember it." />
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="fluid-grid [--grid-min:11rem]">
                         <div>
                             <label class="label-text" for="card-hint">Hint (optional)</label>
                             <input id="card-hint" v-model="cardForm.hint" maxlength="500" class="input-field" />

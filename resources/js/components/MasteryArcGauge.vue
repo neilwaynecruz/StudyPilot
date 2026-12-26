@@ -30,10 +30,10 @@ const strokeColor = computed(() => {
 
 <template>
     <div class="flex flex-col items-center justify-center">
-        <div class="relative w-full max-w-[230px]">
+        <div class="relative w-full max-w-[14.375rem]">
             <svg
                 viewBox="0 0 192 112"
-                class="w-full h-auto overflow-visible"
+                class="w-full h-auto aspect-[12/7] overflow-visible"
                 role="img"
                 :aria-label="percent === null ? 'Not enough practice yet to calculate topic coverage' : `${percent}% of measured topics are proficient or strong retention (${proficientCount} of ${measuredCount})`"
             >

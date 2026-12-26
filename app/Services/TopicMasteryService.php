@@ -238,9 +238,11 @@ final class TopicMasteryService
     }
 
     /**
-     * Evaluate mastery for all topics (active or all) of a user in batched queries (zero N+1),
+     * Evaluate mastery for all topics (or a scoped subset) of a user in batched queries (zero N+1),
      * including parent rollups and delta vs previous snapshot.
      *
+     * @param  array<int, int>|null  $onlyTopicIds
+     * @param  Collection<int, SubjectTopic>|null  $loadedTopicsOut  Optional reference filled with loaded topics so callers avoid re-querying
      * @return array<int, array<string, mixed>> Keyed by subject_topic_id
      */
     public function evaluateAllForUser(
@@ -249,28 +251,50 @@ final class TopicMasteryService
         bool $includeArchived = false,
         ?CarbonImmutable $now = null,
         bool $includePriorSnapshots = true,
+        ?array $onlyTopicIds = null,
+        ?Collection &$loadedTopicsOut = null,
+        bool $includeReviewers = true,
+        ?Collection $preloadedTopics = null,
     ): array {
         $now ??= CarbonImmutable::now();
 
-        $topicsQuery = SubjectTopic::query()
-            ->where('user_id', $user->id)
-            ->with([
-                'flashcards' => fn ($q) => $q->active()->select('flashcards.id', 'flashcards.deck_id', 'flashcards.state', 'flashcards.interval_days', 'flashcards.due_at', 'flashcards.lapse_count'),
-                'flashcardDecks' => fn ($q) => $q->active()->with([
-                    'cards' => fn ($cq) => $cq->active()->select('id', 'deck_id', 'state', 'interval_days', 'due_at', 'lapse_count'),
-                ]),
-                'reviewers:id,confidence_level',
-            ]);
-
-        if ($subjectId !== null) {
-            $topicsQuery->where('subject_id', $subjectId);
-        }
-        if (! $includeArchived) {
-            $topicsQuery->active()->whereHas('subject', fn ($q) => $q->active());
+        $eager = [
+            'flashcards' => fn ($q) => $q->active()->select('flashcards.id', 'flashcards.deck_id', 'flashcards.state', 'flashcards.interval_days', 'flashcards.due_at', 'flashcards.lapse_count'),
+            'flashcardDecks' => fn ($q) => $q->active()->with([
+                'cards' => fn ($cq) => $cq->active()->select('id', 'deck_id', 'state', 'interval_days', 'due_at', 'lapse_count'),
+            ]),
+        ];
+        if ($includeReviewers) {
+            $eager[] = 'reviewers:id,title,topic,confidence_level';
         }
 
-        /** @var Collection<int, SubjectTopic> $topics */
-        $topics = $topicsQuery->get();
+        if ($preloadedTopics !== null) {
+            $topics = $preloadedTopics->values();
+            if ($topics->isNotEmpty()) {
+                $topics->load($eager);
+            }
+        } else {
+            $topicsQuery = SubjectTopic::query()
+                ->where('user_id', $user->id)
+                ->with($eager)
+                ->orderBy('subject_id')
+                ->orderBy('display_order')
+                ->orderBy('name');
+
+            if ($subjectId !== null) {
+                $topicsQuery->where('subject_id', $subjectId);
+            }
+            if ($onlyTopicIds !== null) {
+                $topicsQuery->whereIn('id', $onlyTopicIds);
+            }
+            if (! $includeArchived) {
+                $topicsQuery->active()->whereHas('subject', fn ($q) => $q->active());
+            }
+
+            /** @var Collection<int, SubjectTopic> $topics */
+            $topics = $topicsQuery->get();
+        }
+        $loadedTopicsOut = $topics;
         if ($topics->isEmpty()) {
             return [];
         }
@@ -306,7 +330,9 @@ final class TopicMasteryService
                 ->unique('id')
                 ->values();
 
-            $selfConfidence = $this->aggregateReviewerConfidence($topic->reviewers);
+            $selfConfidence = $includeReviewers
+                ? $this->aggregateReviewerConfidence($topic->reviewers)
+                : null;
             $eval = $this->calculateFromEvidence(
                 $eventsByTopic->get($topic->id, collect()),
                 $linkedCards,
@@ -434,54 +460,94 @@ final class TopicMasteryService
      *
      * @param  array<int, int>  $topicIds
      */
-    public function captureSnapshotsForTopics(User $user, array $topicIds, ?CarbonImmutable $now = null): void
-    {
+    public function captureSnapshotsForTopics(
+        User $user,
+        array $topicIds,
+        ?CarbonImmutable $now = null,
+        ?int $knownSubjectId = null,
+    ): void {
         $now ??= CarbonImmutable::now();
         $topicIds = array_values(array_unique(array_map('intval', $topicIds)));
         if ($topicIds === []) {
             return;
         }
 
-        $topics = SubjectTopic::query()
-            ->where('user_id', $user->id)
-            ->whereIn('id', $topicIds)
-            ->select('id', 'subject_id', 'parent_id')
-            ->get();
+        if ($knownSubjectId !== null) {
+            $subjectIds = [$knownSubjectId];
+            $topicSet = array_flip($topicIds);
+        } else {
+            $topics = SubjectTopic::query()
+                ->where('user_id', $user->id)
+                ->whereIn('id', $topicIds)
+                ->select('id', 'subject_id', 'parent_id')
+                ->get();
 
-        if ($topics->isEmpty()) {
-            return;
+            if ($topics->isEmpty()) {
+                return;
+            }
+
+            $subjectIds = $topics->pluck('subject_id')->unique()->all();
+            $topicSet = array_flip($topics->pluck('id')->all());
         }
 
-        $subjectIds = $topics->pluck('subject_id')->unique()->all();
         $today = $now->toDateString();
         $timestamp = now();
         $upsertRows = [];
 
         foreach ($subjectIds as $subjectId) {
-            $evaluated = $this->evaluateAllForUser($user, $subjectId, true, $now, false);
-
-            // Only query ancestor chain if any modified topic actually has a parent
-            $modifiedInSubject = $topics->where('subject_id', $subjectId);
-            $hasParents = $modifiedInSubject->contains(fn (SubjectTopic $t) => $t->parent_id !== null);
-            $allSubjectTopics = $hasParents
-                ? SubjectTopic::query()
-                    ->where('user_id', $user->id)
-                    ->where('subject_id', $subjectId)
-                    ->select('id', 'parent_id')
-                    ->get()
-                    ->keyBy('id')
-                : $modifiedInSubject->keyBy('id');
+            // Single query loads the subject's topic hierarchy and reuses those exact models for evaluation
+            $allSubjectTopics = SubjectTopic::query()
+                ->where('user_id', $user->id)
+                ->where('subject_id', $subjectId)
+                ->orderBy('display_order')
+                ->orderBy('name')
+                ->get();
+            $byId = $allSubjectTopics->keyBy('id');
+            $childrenByParent = $allSubjectTopics->groupBy('parent_id');
 
             $targets = [];
-            foreach ($modifiedInSubject as $t) {
+            foreach ($allSubjectTopics as $t) {
+                if (! isset($topicSet[$t->id])) {
+                    continue;
+                }
                 $cur = $t->id;
                 $seen = [];
                 while ($cur && ! isset($seen[$cur])) {
                     $seen[$cur] = true;
                     $targets[$cur] = true;
-                    $cur = $allSubjectTopics->get($cur)?->parent_id;
+                    $cur = $byId->get($cur)?->parent_id;
                 }
             }
+
+            if ($targets === []) {
+                continue;
+            }
+
+            // Collect target nodes plus any descendants needed for parent rollup calculations
+            $scopeIds = $targets;
+            $queue = array_keys($targets);
+            while ($queue !== []) {
+                $pid = array_shift($queue);
+                foreach ($childrenByParent->get($pid, collect()) as $child) {
+                    if (! isset($scopeIds[$child->id])) {
+                        $scopeIds[$child->id] = true;
+                        $queue[] = $child->id;
+                    }
+                }
+            }
+
+            $scopeTopics = $allSubjectTopics->filter(fn (SubjectTopic $t): bool => isset($scopeIds[$t->id]))->values();
+            $evaluated = $this->evaluateAllForUser(
+                $user,
+                $subjectId,
+                true,
+                $now,
+                false,
+                null,
+                $loadedTopicsOut,
+                false,
+                $scopeTopics,
+            );
 
             foreach (array_keys($targets) as $tid) {
                 if (! isset($evaluated[$tid])) {

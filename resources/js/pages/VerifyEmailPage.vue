@@ -46,7 +46,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-transparent text-fg flex flex-col">
+    <div class="min-h-dvh bg-transparent text-fg flex flex-col">
         <header class="h-14 px-5 sm:px-8 flex items-center justify-between">
             <router-link to="/" class="rounded-sm"><BrandLogo /></router-link>
             <button
@@ -60,7 +60,7 @@ onMounted(async () => {
         </header>
 
         <main class="flex-1 flex items-center justify-center p-5">
-            <div class="w-full max-w-[400px] panel p-6 text-center space-y-4">
+            <div class="w-full max-w-100 panel p-6 text-center space-y-4">
                 <Loader2 v-if="status === 'verifying'" class="w-8 h-8 text-accent animate-spin mx-auto" aria-hidden="true" />
                 <CheckCircle2 v-else-if="status === 'verified'" class="w-8 h-8 text-[var(--tone-safe-fg)] mx-auto" aria-hidden="true" />
                 <AlertCircle v-else class="w-8 h-8 text-[var(--tone-warn-fg)] mx-auto" aria-hidden="true" />

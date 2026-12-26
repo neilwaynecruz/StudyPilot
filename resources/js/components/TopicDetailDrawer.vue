@@ -75,7 +75,7 @@ function tickHeight(item) {
 </script>
 
 <template>
-    <aside class="rounded-2xl border border-line bg-surface p-5 space-y-4 self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto" style="box-shadow: var(--shadow-subtle)">
+    <aside class="rounded-2xl border border-line bg-surface p-5 space-y-4 self-start @min-[50rem]/workspace:max-h-[calc(100dvh-6rem)] @min-[50rem]/workspace:overflow-y-auto" style="box-shadow: var(--shadow-subtle)">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <div v-if="topic.ancestors?.length" class="text-[11px] text-fg-muted truncate">

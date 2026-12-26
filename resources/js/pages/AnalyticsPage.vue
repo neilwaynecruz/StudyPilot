@@ -207,14 +207,14 @@ onMounted(load);
 <template>
     <div class="space-y-5">
         <div>
-            <h1 class="font-display text-2xl font-bold text-fg">Analytics</h1>
+            <h1 class="page-title text-fg">Analytics</h1>
             <p class="text-sm text-fg-secondary mt-0.5">Measured study activity alongside rule-based academic health indicators.</p>
         </div>
 
         <LoadingSkeleton v-if="loading" :rows="3" />
 
         <template v-else-if="data">
-            <div class="panel px-5 py-4 grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y lg:divide-y-0 lg:divide-x divide-line">
+            <div class="panel px-5 py-4 fluid-grid [--grid-min:9rem]">
                 <div class="lg:pr-5">
                     <div class="text-xs text-fg-muted">Completion rate</div>
                     <div class="font-display text-2xl font-bold text-fg mt-0.5">{{ data.summary.completion_rate }}%</div>
@@ -239,14 +239,14 @@ onMounted(load);
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-7 panel p-5">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-7 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg">Study hours per week</h2>
                     <p class="text-xs text-fg-muted mt-0.5 mb-4">Six-week logged trend.</p>
                     <div class="h-60"><Line :data="weeklyHoursChart" :options="baseAxisOpts" /></div>
                 </section>
 
-                <section class="lg:col-span-5 panel p-5">
+                <section class="@min-[50rem]/workspace:col-span-5 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg">Hours by subject</h2>
                     <p class="text-xs text-fg-muted mt-0.5 mb-4">All-time distribution.</p>
                     <div class="h-60 flex items-center justify-center">
@@ -255,13 +255,13 @@ onMounted(load);
                     </div>
                 </section>
 
-                <section class="lg:col-span-6 panel p-5">
+                <section class="@min-[50rem]/workspace:col-span-6 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg">Tasks by subject</h2>
                     <p class="text-xs text-fg-muted mt-0.5 mb-4">Completed vs pending.</p>
                     <div class="h-60"><Bar :data="tasksBySubjectChart" :options="stackedOpts" /></div>
                 </section>
 
-                <section class="lg:col-span-6 panel p-5">
+                <section class="@min-[50rem]/workspace:col-span-6 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg">Overdue trend</h2>
                     <p class="text-xs text-fg-muted mt-0.5 mb-4">Tasks missed or finished past due date.</p>
                     <div class="h-60"><Bar :data="overdueTrendChart" :options="baseAxisOpts" /></div>
@@ -273,7 +273,7 @@ onMounted(load);
                     <h2 class="font-display text-sm font-semibold text-fg">Planning execution</h2>
                     <span class="text-[11px] text-fg-muted">Actual study sessions are tracked separately from planned minutes (no double-counting).</span>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div class="fluid-grid [--grid-min:8rem] text-sm">
                     <div>
                         <div class="text-xs text-fg-muted">Planned blocks</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ formatMinutes(data.planning.planned_minutes) }}</div>
@@ -300,7 +300,7 @@ onMounted(load);
                     <h2 class="font-display text-sm font-semibold text-fg">Catch-up results</h2>
                     <router-link to="/recovery" class="text-[11px] font-medium text-accent hover:underline">Open schedule recovery</router-link>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div class="fluid-grid [--grid-min:8rem] text-sm">
                     <div>
                         <div class="text-xs text-fg-muted">Plans used</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ recoveryHistory.outcomes.plans_accepted }}</div>
@@ -329,7 +329,7 @@ onMounted(load);
                     <h2 class="font-display text-sm font-semibold text-fg">Flashcard progress (last 30 days)</h2>
                     <router-link to="/flashcards?tab=retention" class="text-[11px] font-medium text-accent hover:underline">See flashcard progress</router-link>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div class="fluid-grid [--grid-min:8rem] text-sm">
                     <div>
                         <div class="text-xs text-fg-muted">Self-rated recall</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ data.learning.recall_success_label }}</div>
@@ -363,7 +363,7 @@ onMounted(load);
                     </select>
                 </div>
 
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm pt-2 border-t border-line">
+                <div class="fluid-grid [--grid-min:8rem] text-sm pt-2 border-t border-line">
                     <div>
                         <div class="text-xs text-fg-muted">Study consistency</div>
                         <div class="font-mono font-semibold text-fg mt-0.5">{{ behavior.consistency.consistency_percent }}%</div>
@@ -398,7 +398,7 @@ onMounted(load);
                         <span>28-day study activity</span>
                         <span>{{ behavior.consistency.heatmap_28d.filter((d) => d.minutes > 0).length }} active day(s)</span>
                     </div>
-                    <div class="grid grid-cols-14 sm:grid-cols-28 gap-1" role="img" :aria-label="`28-day study activity heatmap showing ${behavior.consistency.heatmap_28d.filter((d) => d.minutes > 0).length} active days`">
+                    <div class="grid grid-cols-7 @min-[18rem]/workspace:grid-cols-14 @min-[36rem]/workspace:grid-cols-28 gap-1" role="img" :aria-label="`28-day study activity heatmap showing ${behavior.consistency.heatmap_28d.filter((d) => d.minutes > 0).length} active days`">
                         <div
                             v-for="cell in behavior.consistency.heatmap_28d"
                             :key="cell.date"
@@ -454,7 +454,7 @@ onMounted(load);
 
             <section class="panel p-5">
                 <h2 class="font-display text-base font-semibold text-fg mb-4">Subject progress</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="fluid-grid">
                     <router-link v-for="s in data.subject_health" :key="s.id" :to="`/subjects/${s.id}`" class="rounded-[10px] border border-line bg-canvas p-4 hover:border-line-strong transition">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-mono text-xs text-fg-muted">{{ s.code }}</span>

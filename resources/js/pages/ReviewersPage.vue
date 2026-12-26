@@ -221,9 +221,9 @@ onMounted(async () => {
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Reviewers</h1>
+                <h1 class="page-title text-fg">Reviewers</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Organize notes by topic and mark how well you understand each one.</p>
             </div>
             <button type="button" class="btn-primary self-start sm:self-auto" :disabled="subjects.length === 0" @click="openCreate">
@@ -255,10 +255,10 @@ onMounted(async () => {
             </div>
         </section>
 
-        <div class="panel p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center">
+        <div class="panel p-3.5 fluid-grid [--grid-min:11.5rem] items-center">
             <div class="relative min-w-0">
                 <Search class="w-4 h-4 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <input v-model="filters.search" type="search" aria-label="Search reviewers" placeholder="Search notes..." class="input-field !pl-9" />
+                <input v-model="filters.search" type="search" aria-label="Search reviewers" placeholder="Search notes..." class="input-field pl-9!" />
             </div>
             <select v-model="filters.subject_id" aria-label="Filter by subject" class="input-field min-w-0 truncate">
                 <option value="">All subjects</option>
@@ -291,7 +291,7 @@ onMounted(async () => {
             </template>
         </EmptyState>
 
-        <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div v-else class="fluid-grid [--grid-min:22rem]">
             <article v-for="r in reviewers" :key="r.id" class="panel-interactive p-5 flex flex-col">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
@@ -315,7 +315,7 @@ onMounted(async () => {
                     </div>
                 </div>
 
-                <p v-if="r.content" class="mt-3 text-xs text-fg-secondary bg-canvas border border-line rounded-lg px-3 py-2.5 whitespace-pre-line max-h-[104px] overflow-y-auto leading-relaxed font-mono">
+                <p v-if="r.content" class="mt-3 text-xs text-fg-secondary bg-canvas border border-line rounded-lg px-3 py-2.5 whitespace-pre-line max-h-26 overflow-y-auto leading-relaxed font-mono">
                     {{ r.content }}
                 </p>
 
@@ -353,7 +353,7 @@ onMounted(async () => {
         <ModalDialog :open="modalOpen" :title="editingId ? 'Edit reviewer' : 'New reviewer'" max-width="max-w-xl" @close="modalOpen = false">
             <div v-if="formError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ formError }}</div>
             <form id="reviewer-form" @submit.prevent="save" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="fluid-grid [--grid-min:11rem]">
                     <div>
                         <label for="rev-subject" class="block text-xs font-medium text-fg-secondary mb-1.5">Subject</label>
                         <select id="rev-subject" v-model="form.subject_id" required class="input-field">
@@ -367,7 +367,7 @@ onMounted(async () => {
                         </select>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="fluid-grid [--grid-min:11rem]">
                     <div>
                         <label for="rev-title" class="block text-xs font-medium text-fg-secondary mb-1.5">Title</label>
                         <input id="rev-title" v-model="form.title" type="text" required placeholder="Midterm summary" class="input-field" />
@@ -381,7 +381,7 @@ onMounted(async () => {
                     <label for="rev-content" class="block text-xs font-medium text-fg-secondary mb-1.5">Notes</label>
                     <textarea id="rev-content" v-model="form.content" rows="5" class="input-field font-mono text-xs" />
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="fluid-grid [--grid-min:11rem]">
                     <div>
                         <label for="rev-tags" class="block text-xs font-medium text-fg-secondary mb-1.5">Tags (comma-separated)</label>
                         <input id="rev-tags" v-model="form.tags_text" type="text" placeholder="subnetting, quiz" class="input-field" />

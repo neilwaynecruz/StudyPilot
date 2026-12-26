@@ -465,7 +465,7 @@ function formatTimer(sec) {
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
+            <div class="fluid-grid [--grid-min:6rem] text-xs pt-1">
                 <div class="rounded-xl border border-line bg-canvas/60 p-3.5">
                     <div class="text-fg-muted">Again</div>
                     <div class="font-display text-xl font-bold text-[var(--tone-danger-fg)] mt-0.5">{{ completedSummary.rating_breakdown?.again ?? 0 }}</div>
@@ -490,14 +490,29 @@ function formatTimer(sec) {
             </div>
         </section>
 
-        <!-- Active Recall 3D Card Stage -->
-        <div v-else-if="!currentCard" class="panel p-5">
-            <p v-if="finishing" role="status">Saving your review…</p>
-            <template v-else-if="errorMessage">
-                <p role="alert">{{ errorMessage }}</p>
-                <button type="button" class="btn-secondary mt-3" @click="session ? finishSession(queue.length === 0) : initSession()">Try again</button>
+        <!-- Completing or retry state after final card (never leaves a blank screen on slow/failed save) -->
+        <section v-else-if="!currentCard" class="panel p-6 sm:p-8 text-center space-y-4">
+            <div v-if="finishing" role="status" class="space-y-2 py-4">
+                <div class="font-display text-lg font-semibold text-fg">Saving session summary…</div>
+                <p class="text-xs text-fg-secondary">Confirming your completed review session with the server.</p>
+            </div>
+            <template v-else>
+                <div v-if="errorMessage" role="alert" class="rounded-xl tone-danger px-4 py-3 text-xs text-left">
+                    {{ errorMessage }}
+                </div>
+                <div class="flex flex-wrap justify-center gap-2.5 pt-1">
+                    <button v-if="session" type="button" class="btn-primary" @click="finishSession(queue.length === 0)">
+                        Retry saving summary
+                    </button>
+                    <button v-else type="button" class="btn-primary" @click="initSession">
+                        Try again
+                    </button>
+                    <button type="button" class="btn-secondary" @click="router.push('/flashcards')">
+                        Back to decks
+                    </button>
+                </div>
             </template>
-        </div>
+        </section>
 
         <template v-else>
             <div v-if="mode !== 'scheduled'" class="rounded-xl tone-info px-4 py-2 text-xs">
@@ -561,7 +576,7 @@ function formatTimer(sec) {
             <!-- Physical Stacked Deck + 3D Flippable Index Card -->
             <div
                 class="fc-deck-stage pb-5"
-                :class="{ 'is-exiting': Boolean(exitingRating) }"
+                :class="{ 'is-exiting': Boolean(exitingRating), 'is-moving': exitingRating || swiping }"
             >
                 <!-- Peeking physical cards beneath active card -->
                 <div v-if="remainingCount >= 3" class="fc-stack-layer fc-stack-2" aria-hidden="true" />
@@ -696,7 +711,7 @@ function formatTimer(sec) {
                     <kbd class="ml-1 rounded bg-white/18 px-1.5 py-0.5 font-mono text-[11px] font-normal">Space</kbd>
                 </button>
 
-                <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div v-else class="fluid-grid [--grid-min:6.5rem]">
                     <button
                         type="button"
                         :disabled="submitting || finishing || (pendingRating !== null && pendingRating !== 'again')"

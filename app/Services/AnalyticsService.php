@@ -41,36 +41,58 @@ final class AnalyticsService
         $pendingCount = $activeTasks->count();
         $completionRate = $totalTasks > 0 ? (int) round(($completedCount / $totalTasks) * 100) : 0;
 
-        // Study hours per week (last 6 weeks)
-        $weeklyTrend = [];
+        // Study hours per week (last 6 weeks) — single O(N) pass over sessions and tasks
+        $weekBuckets = [];
+        $oldestWeekStart = $today->startOfWeek()->subWeeks(5);
         for ($w = 5; $w >= 0; $w--) {
             $start = $today->startOfWeek()->subWeeks($w);
-            $end = $start->endOfWeek();
-            $mins = (int) $allSessions
-                ->filter(fn ($s) => $s->session_date
-                    && $s->session_date->toDateString() >= $start->toDateString()
-                    && $s->session_date->toDateString() <= $end->toDateString())
-                ->sum('duration_minutes');
-
-            $overdueSnapshot = $allTasks->filter(function ($t) use ($start, $end): bool {
-                if (! $t->due_date) {
-                    return false;
-                }
-                $due = $t->due_date->toDateString();
-                $dueInWeek = $due >= $start->toDateString() && $due <= $end->toDateString();
-                if (! $dueInWeek) {
-                    return false;
-                }
-
-                return $t->status !== 'Completed'
-                    || ($t->completed_at && $t->completed_at->toDateString() > $due);
-            })->count();
-
-            $weeklyTrend[] = [
+            $weekBuckets[$start->toDateString()] = [
                 'label' => $w === 0 ? 'This wk' : $start->format('M j'),
-                'hours' => round($mins / 60, 1),
-                'minutes' => $mins,
-                'overdue_count' => $overdueSnapshot,
+                'minutes' => 0,
+                'overdue_count' => 0,
+            ];
+        }
+
+        $oldestStartStr = $oldestWeekStart->toDateString();
+        $latestEndStr = $today->endOfWeek()->toDateString();
+
+        foreach ($allSessions as $s) {
+            if (! $s->session_date) {
+                continue;
+            }
+            $dStr = $s->session_date->toDateString();
+            if ($dStr < $oldestStartStr || $dStr > $latestEndStr) {
+                continue;
+            }
+            $bucketKey = $s->session_date->startOfWeek()->toDateString();
+            if (isset($weekBuckets[$bucketKey])) {
+                $weekBuckets[$bucketKey]['minutes'] += (int) $s->duration_minutes;
+            }
+        }
+
+        foreach ($allTasks as $t) {
+            if (! $t->due_date) {
+                continue;
+            }
+            $due = $t->due_date->toDateString();
+            if ($due < $oldestStartStr || $due > $latestEndStr) {
+                continue;
+            }
+            if ($t->status !== 'Completed' || ($t->completed_at && $t->completed_at->toDateString() > $due)) {
+                $bucketKey = $t->due_date->startOfWeek()->toDateString();
+                if (isset($weekBuckets[$bucketKey])) {
+                    $weekBuckets[$bucketKey]['overdue_count']++;
+                }
+            }
+        }
+
+        $weeklyTrend = [];
+        foreach ($weekBuckets as $bucket) {
+            $weeklyTrend[] = [
+                'label' => $bucket['label'],
+                'hours' => round($bucket['minutes'] / 60, 1),
+                'minutes' => $bucket['minutes'],
+                'overdue_count' => $bucket['overdue_count'],
             ];
         }
 

@@ -100,8 +100,8 @@ onMounted(load);
         <LoadingSkeleton v-if="loading" :rows="2" />
 
         <template v-else-if="task">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div class="lg:col-span-8 space-y-5">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <div class="@min-[50rem]/workspace:col-span-8 space-y-5">
                     <section class="panel p-6">
                         <div class="flex flex-wrap items-center gap-2 mb-2">
                             <router-link
@@ -117,7 +117,7 @@ onMounted(load);
                             <StatusBadge :label="task.status === 'Completed' ? 'Completed' : task.risk_label" />
                         </div>
 
-                        <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">{{ task.title }}</h1>
+                        <h1 class="page-title text-fg">{{ task.title }}</h1>
                         <p v-if="task.description" class="text-sm text-fg-secondary mt-3 leading-relaxed">{{ task.description }}</p>
 
                         <div class="flex flex-wrap items-center gap-2.5 mt-6">
@@ -187,7 +187,7 @@ onMounted(load);
                     </section>
                 </div>
 
-                <div class="lg:col-span-4 space-y-5">
+                <div class="@min-[50rem]/workspace:col-span-4 space-y-5">
                     <section class="panel p-5 space-y-4">
                         <div class="flex items-baseline justify-between">
                             <span class="text-xs text-fg-muted">Progress</span>

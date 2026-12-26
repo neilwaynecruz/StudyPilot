@@ -250,12 +250,12 @@ onMounted(fetchAll);
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div class="min-w-0">
-                <h1 class="font-display text-2xl font-bold text-fg">Study plan</h1>
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
+            <div class="min-w-0 flex-1 basis-64">
+                <h1 class="page-title text-fg">Study plan</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">See how much study time you need and plan around the time you have.</p>
             </div>
-            <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 <select v-model.number="days" @change="fetchAll" aria-label="Days to plan" class="input-field !w-auto !py-2 text-xs font-medium shrink-0">
                     <option :value="7">Next 7 days</option>
                     <option :value="14">Next 14 days</option>
@@ -303,7 +303,7 @@ onMounted(fetchAll);
                     <h2 class="font-display text-sm font-semibold text-fg">Topic review priorities</h2>
                     <router-link to="/learning-intelligence" class="text-xs font-medium text-accent hover:underline">View all topics</router-link>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="fluid-grid [--grid-min:14rem]">
                     <div
                         v-for="tp in topicPriorities"
                         :key="tp.topic_id"
@@ -332,7 +332,7 @@ onMounted(fetchAll);
                     <router-link to="/settings#availability" class="text-xs font-medium text-accent hover:underline">Edit availability & preferences</router-link>
                 </div>
 
-                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 pt-1 border-t border-line">
+                <div class="fluid-grid [--grid-min:8rem] pt-1 border-t border-line">
                     <div>
                         <div class="text-xs text-fg-muted">Time you set aside</div>
                         <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(forecast.gross_available_minutes) }}</div>
@@ -487,8 +487,8 @@ onMounted(fetchAll);
             </section>
 
             <!-- Priority Queue + Rules -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-8 panel overflow-hidden">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-8 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line">
                         <h2 class="font-display text-base font-semibold text-fg">Active priority queue</h2>
                         <p class="text-xs text-fg-muted mt-0.5">Raw Study Load points (max 130) used to order scheduling candidates.</p>
@@ -515,7 +515,7 @@ onMounted(fetchAll);
                     </ul>
                 </section>
 
-                <section class="lg:col-span-4 panel p-5 h-fit">
+                <section class="@min-[50rem]/workspace:col-span-4 panel p-5 h-fit">
                     <h2 class="font-display text-base font-semibold text-fg mb-1">How tasks are ranked</h2>
                     <p class="text-xs text-fg-muted mb-3">Deterministic weights powering priority & scheduling order.</p>
                     <ul class="divide-y divide-line text-xs">
@@ -598,7 +598,7 @@ onMounted(fetchAll);
         <ModalDialog :open="addModalOpen" title="Add manual study block" subtitle="Study times you add yourself stay in place when you adjust your plan." @close="addModalOpen = false">
             <div v-if="blockError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ blockError }}</div>
             <form id="manual-block-form" @submit.prevent="saveManualBlock" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="fluid-grid [--grid-min:11rem]">
                     <div>
                         <label for="mb-sub" class="block text-xs font-medium text-fg-secondary mb-1.5">Subject</label>
                         <select id="mb-sub" v-model="blockForm.subject_id" required class="input-field" @change="blockForm.task_id = ''">
@@ -613,7 +613,7 @@ onMounted(fetchAll);
                         </select>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="fluid-grid [--grid-min:9rem]">
                     <div>
                         <label for="mb-date" class="block text-xs font-medium text-fg-secondary mb-1.5">Date</label>
                         <input id="mb-date" v-model="blockForm.date" type="date" required class="input-field" />

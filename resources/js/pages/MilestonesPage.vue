@@ -50,7 +50,7 @@ onMounted(load);
     <div class="mx-auto max-w-5xl space-y-6">
         <header class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="font-display text-3xl font-bold text-fg sm:text-4xl">Milestones</h1>
+                <h1 class="page-title text-fg">Milestones</h1>
                 <p class="mt-2 text-sm text-fg-secondary">See what you’ve built through everyday study, planning, and practice.</p>
             </div>
             <div v-if="items.length" class="tone-warn rounded-lg border px-4 py-2 text-sm">
@@ -64,7 +64,7 @@ onMounted(load);
             <button class="btn-secondary mt-3" type="button" @click="load">Try again</button>
         </div>
         <template v-else>
-            <div v-if="recent.length || next.length" class="grid gap-4 lg:grid-cols-2">
+            <div v-if="recent.length || next.length" class="fluid-grid [--grid-min:21rem]">
                 <section v-if="recent.length" class="panel p-4 sm:p-5">
                     <h2 class="font-display text-lg font-semibold">Recently unlocked</h2>
                     <ul class="mt-3 space-y-2">

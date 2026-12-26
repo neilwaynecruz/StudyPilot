@@ -216,7 +216,7 @@ onMounted(load);
                             <StatusBadge kind="neutral" :label="subject.difficulty_level" />
                             <StatusBadge :label="subject.health.label" />
                         </div>
-                        <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg mt-1">{{ subject.name }}</h1>
+                        <h1 class="page-title text-fg mt-1">{{ subject.name }}</h1>
                         <p v-if="subject.description" class="text-sm text-fg-secondary mt-1.5 max-w-2xl leading-relaxed">{{ subject.description }}</p>
                         <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-fg-muted mt-3">
                             <span v-if="subject.instructor" class="inline-flex items-center gap-1.5"><User class="w-3.5 h-3.5" aria-hidden="true" /> {{ subject.instructor }}</span>
@@ -300,8 +300,8 @@ onMounted(load);
                     </div>
                 </div>
 
-                <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    <div :class="selectedTopic ? 'lg:col-span-7' : 'lg:col-span-12'">
+                <div class="p-5 grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                    <div :class="selectedTopic ? '@min-[50rem]/workspace:col-span-7' : '@min-[50rem]/workspace:col-span-12'">
                         <div v-if="!hasTopics" class="rounded-xl border border-dashed border-line-strong bg-canvas/35 px-5 py-8 text-center">
                             <p class="text-sm font-medium text-fg">{{ topicSearch ? 'No matching topics found' : 'No topics organized yet' }}</p>
                             <p class="text-xs text-fg-muted mt-1 max-w-md mx-auto">
@@ -330,7 +330,7 @@ onMounted(load);
                         </TopicTree>
                     </div>
 
-                    <div v-if="selectedTopic" class="lg:col-span-5">
+                    <div v-if="selectedTopic" class="@min-[50rem]/workspace:col-span-5">
                         <TopicDetailDrawer
                             :topic="selectedTopic"
                             can-manage-links
@@ -341,8 +341,8 @@ onMounted(load);
                 </div>
             </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-7 panel overflow-hidden">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-7 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line flex items-center justify-between">
                         <h2 class="font-display text-base font-semibold text-fg flex items-center gap-2">
                             <CheckSquare class="w-4 h-4 text-fg-muted" aria-hidden="true" /> Tasks ({{ subject.tasks.length }})
@@ -367,7 +367,7 @@ onMounted(load);
                     </ul>
                 </section>
 
-                <div class="lg:col-span-5 space-y-5">
+                <div class="@min-[50rem]/workspace:col-span-5 space-y-5">
                     <section class="panel overflow-hidden">
                         <div class="px-5 py-4 border-b border-line flex items-center justify-between">
                             <h2 class="font-display text-base font-semibold text-fg flex items-center gap-2">

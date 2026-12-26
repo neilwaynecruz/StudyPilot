@@ -172,9 +172,9 @@ onMounted(fetchAll);
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Exam preparation</h1>
+                <h1 class="page-title text-fg">Exam preparation</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Coverage checklists, linked reviewers and flashcards, and time available before your authoritative Exam task deadlines.</p>
             </div>
             <router-link to="/tasks" class="btn-secondary !py-2 !text-xs self-start sm:self-auto">Manage exam tasks</router-link>
@@ -193,9 +193,9 @@ onMounted(fetchAll);
             </template>
         </EmptyState>
 
-        <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div v-else class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
             <!-- Exam list -->
-            <aside class="lg:col-span-4 space-y-2">
+            <aside class="@min-[50rem]/workspace:col-span-4 space-y-2">
                 <button
                     v-for="ex in exams"
                     :key="ex.task.id"
@@ -222,7 +222,7 @@ onMounted(fetchAll);
             </aside>
 
             <!-- Active exam workspace -->
-            <section v-if="activeExam" class="lg:col-span-8 space-y-4">
+            <section v-if="activeExam" class="@min-[50rem]/workspace:col-span-8 space-y-4">
                 <div class="panel p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div>
@@ -240,7 +240,7 @@ onMounted(fetchAll);
                     </div>
 
                     <!-- Separate transparent indicators (no grade prediction) -->
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 border-t border-line">
+                    <div class="fluid-grid [--grid-min:7rem] pt-3 border-t border-line">
                         <div>
                             <div class="text-xs text-fg-muted">Topics reviewed</div>
                             <div class="font-display text-lg font-bold text-fg mt-0.5">
@@ -320,7 +320,7 @@ onMounted(fetchAll);
                                 <Plus class="w-3.5 h-3.5" aria-hidden="true" /> Add topic
                             </button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="fluid-grid [--grid-min:9rem]">
                             <select v-model="topicForm.subject_topic_id" aria-label="Link structured subject topic" class="input-field !py-2 text-xs">
                                 <option value="">Topic (optional)</option>
                                 <option v-for="st in compatibleSubjectTopics" :key="st.id" :value="st.id">{{ st.name }}</option>

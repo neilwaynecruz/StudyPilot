@@ -106,9 +106,9 @@ onMounted(async () => {
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Calendar</h1>
+                <h1 class="page-title text-fg">Calendar</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Deadlines, quizzes, and exams grouped by urgency or month.</p>
             </div>
             <div class="inline-flex rounded-lg border border-line bg-surface p-0.5 self-start sm:self-auto" role="tablist" aria-label="View mode">
@@ -196,7 +196,7 @@ onMounted(async () => {
             </div>
         </template>
 
-        <section v-else class="panel overflow-hidden">
+        <section v-else class="month-view panel overflow-hidden">
             <div class="px-4 py-3.5 border-b border-line flex items-center justify-between">
                 <button type="button" @click="shiftMonth(-1)" class="p-1.5 rounded-lg text-fg-secondary hover:bg-subtle hover:text-fg" aria-label="Previous month">
                     <ChevronLeft class="w-4 h-4" aria-hidden="true" />
@@ -206,51 +206,128 @@ onMounted(async () => {
                     <ChevronRight class="w-4 h-4" aria-hidden="true" />
                 </button>
             </div>
-            <div class="overflow-x-auto">
-                <div class="min-w-[640px]">
-                    <div class="grid grid-cols-7 bg-canvas border-b border-line text-center text-[11px] font-medium text-fg-muted py-2">
-                        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
-                    </div>
-                    <div class="grid grid-cols-7 divide-x divide-y divide-line">
-                        <div
-                            v-for="(cell, idx) in calendarDays"
-                            :key="idx"
-                            class="min-h-[92px] p-1.5"
-                            :class="cell ? (cell.isToday ? 'bg-accent-soft/40' : 'bg-surface') : 'bg-canvas/50'"
-                        >
-                            <template v-if="cell">
-                                <div class="text-[11px] font-mono font-semibold mb-1 px-1" :class="cell.isToday ? 'text-accent' : 'text-fg-muted'">
-                                    {{ cell.day }}
-                                </div>
-                                <div class="space-y-1">
-                                    <router-link
-                                        v-for="t in cell.tasks"
-                                        :key="`t-${t.id}`"
-                                        :to="`/tasks/${t.id}`"
-                                        class="block rounded px-1.5 py-0.5 text-[10.5px] font-medium text-white truncate hover:opacity-90"
-                                        :style="{ backgroundColor: t.risk_label === 'Overdue' || t.risk_label === 'Critical' ? '#B9382C' : (t.subject?.color || '#176A58') }"
-                                        :title="`Deadline: ${t.title}`"
-                                    >
-                                        {{ t.title }}
-                                    </router-link>
-                                    <router-link
-                                        v-for="b in cell.blocks"
-                                        :key="`b-${b.id}`"
-                                        :to="(b.recovery_plan_id || b.block_type === 'recovery') ? '/recovery' : '/study-plan'"
-                                        class="block rounded px-1.5 py-0.5 text-[10px] font-mono border truncate hover:opacity-90"
-                                        :class="(b.recovery_plan_id || b.block_type === 'recovery')
-                                            ? 'border-solid border-accent/60 tone-safe'
-                                            : 'border-dashed border-accent text-accent bg-accent-soft/60'"
-                                        :title="`${(b.recovery_plan_id || b.block_type === 'recovery') ? 'Recovery block' : 'Study block'}: ${b.task?.title || b.subject?.name} (${b.planned_minutes}m)`"
-                                    >
-                                        {{ formatClockTime(b.scheduled_start) }} {{ b.subject?.code }}
-                                    </router-link>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
+            <div>
+                <p v-if="!calendarDays.some((cell) => cell && (cell.tasks.length || cell.blocks.length))"
+                    class="month-empty-message p-4 text-sm text-fg-secondary">
+                    No deadlines or study blocks this month.
+                </p>
+                <div class="month-weekdays bg-canvas border-b border-line text-center text-[11px] font-medium text-fg-muted py-2" aria-hidden="true">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
                 </div>
+                <ul class="month-days">
+                    <li
+                        v-for="(cell, idx) in calendarDays"
+                        :key="cell?.iso ?? idx"
+                        class="month-day"
+                        :class="[
+                            cell ? (cell.isToday ? 'bg-accent-soft/40' : 'bg-surface') : 'bg-canvas/50',
+                            { 'month-day-empty': !cell || (!cell.tasks.length && !cell.blocks.length) },
+                        ]"
+                        :aria-hidden="!cell || undefined"
+                    >
+                        <template v-if="cell">
+                            <time :datetime="cell.iso" class="block font-mono font-semibold mb-1"
+                                :class="cell.isToday ? 'text-accent' : 'text-fg-muted'">
+                                <span class="month-date-full">{{ formatDate(cell.iso) }}</span>
+                                <span class="month-date-number" aria-hidden="true">{{ cell.day }}</span>
+                            </time>
+                            <div class="space-y-1">
+                                <router-link
+                                    v-for="t in cell.tasks"
+                                    :key="`t-${t.id}`"
+                                    :to="`/tasks/${t.id}`"
+                                    class="month-entry block rounded font-medium text-white hover:opacity-90"
+                                    :style="{ backgroundColor: t.risk_label === 'Overdue' || t.risk_label === 'Critical' ? '#B9382C' : (t.subject?.color || '#176A58') }"
+                                    :title="`Deadline: ${t.title}`"
+                                >
+                                    {{ t.title }}
+                                </router-link>
+                                <router-link
+                                    v-for="b in cell.blocks"
+                                    :key="`b-${b.id}`"
+                                    :to="(b.recovery_plan_id || b.block_type === 'recovery') ? '/recovery' : '/study-plan'"
+                                    class="month-entry block rounded font-mono border hover:opacity-90"
+                                    :class="(b.recovery_plan_id || b.block_type === 'recovery')
+                                        ? 'border-solid border-accent/60 tone-safe'
+                                        : 'border-dashed border-accent text-accent bg-accent-soft/60'"
+                                    :title="`${(b.recovery_plan_id || b.block_type === 'recovery') ? 'Recovery block' : 'Study block'}: ${b.task?.title || b.subject?.name} (${b.planned_minutes}m)`"
+                                >
+                                    {{ formatClockTime(b.scheduled_start) }} {{ b.subject?.code }}
+                                </router-link>
+                            </div>
+                        </template>
+                    </li>
+                </ul>
             </div>
         </section>
     </div>
 </template>
+
+<style scoped>
+.month-view {
+    container: calendar / inline-size;
+}
+
+.month-weekdays, .month-day-empty, .month-date-number {
+    display: none;
+}
+
+.month-day {
+    padding: clamp(0.75rem, 3cqi, 1rem);
+    border-block-start: 1px solid var(--border-line);
+    min-inline-size: 0;
+}
+
+.month-entry {
+    padding: 0.425rem 0.625rem;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+/* A narrow month is a readable agenda. Switch once each weekday has room for entries. */
+@container calendar (min-width: 40rem) {
+    .month-days, .month-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .month-day, .month-day-empty, .month-date-number {
+        display: block;
+    }
+
+    .month-day {
+        min-block-size: clamp(4.5rem, 11cqi, 6rem);
+        padding: 0.375rem;
+        border-inline-end: 1px solid var(--border-line);
+    }
+
+    .month-day:nth-child(7n) {
+        border-inline-end: 0;
+    }
+
+    .month-date-full {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+        white-space: nowrap;
+    }
+
+    .month-date-number {
+        font-size: 0.6875rem;
+    }
+
+    .month-empty-message {
+        display: none;
+    }
+
+    .month-entry {
+        padding: 0.125rem 0.375rem;
+        font-size: 0.6875rem;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+</style>

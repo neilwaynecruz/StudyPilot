@@ -295,4 +295,68 @@ class LearningPhase6BTest extends TestCase
         $this->putJson("/api/flashcards/{$card->id}", ['deck_id' => $deck->id, 'front' => 'Hack', 'back' => 'Hack'])->assertNotFound();
         $this->postJson("/api/exam-preparations/for-task/{$task->id}")->assertNotFound();
     }
+
+    public function test_learning_analytics_and_dashboard_totals_stay_accurate_after_optimizations(): void
+    {
+        $user = User::factory()->create();
+        $activeSub = $this->makeSubject($user, 'CS 201');
+        $archivedSub = $this->makeSubject($user, 'OLD 100');
+        $archivedSub->update(['archived_at' => CarbonImmutable::now()->subDay()]);
+
+        $reviewer = Reviewer::create([
+            'user_id' => $user->id,
+            'subject_id' => $activeSub->id,
+            'title' => 'Graphs Notes',
+            'topic' => 'Graphs',
+            'content' => 'BFS/DFS',
+            'confidence_level' => 'little',
+        ]);
+
+        $activeDeck = FlashcardDeck::create(['user_id' => $user->id, 'subject_id' => $activeSub->id, 'name' => 'Algorithms']);
+        $archivedDeck = FlashcardDeck::create(['user_id' => $user->id, 'subject_id' => $archivedSub->id, 'name' => 'Old Deck']);
+
+        $now = CarbonImmutable::now();
+        $cards = [
+            Flashcard::create(['user_id' => $user->id, 'deck_id' => $activeDeck->id, 'reviewer_id' => $reviewer->id, 'topic' => 'Graphs', 'front' => 'Q1', 'back' => 'A1', 'state' => 'review', 'interval_days' => 3, 'due_at' => $now->subDays(2), 'version' => 1]),
+            Flashcard::create(['user_id' => $user->id, 'deck_id' => $activeDeck->id, 'reviewer_id' => $reviewer->id, 'topic' => 'Graphs', 'front' => 'Q2', 'back' => 'A2', 'state' => 'review', 'interval_days' => 3, 'due_at' => $now->subDays(1), 'version' => 1]),
+            Flashcard::create(['user_id' => $user->id, 'deck_id' => $activeDeck->id, 'reviewer_id' => $reviewer->id, 'topic' => 'Graphs', 'front' => 'Q3', 'back' => 'A3', 'state' => 'relearning', 'interval_days' => 0, 'due_at' => $now->subMinutes(5), 'version' => 1]),
+        ];
+        // Archived-subject card must be excluded from active learning analytics
+        Flashcard::create(['user_id' => $user->id, 'deck_id' => $archivedDeck->id, 'front' => 'Old', 'back' => 'Old', 'state' => 'review', 'due_at' => $now->subDays(5)]);
+
+        Sanctum::actingAs($user);
+
+        // 3 scheduled reviews: 2 struggles (again, hard) + 1 good => 33.3% recall success
+        $sessId = $this->postJson('/api/reviews/sessions', ['mode' => 'scheduled', 'deck_id' => $activeDeck->id])
+            ->assertCreated()->json('session.id');
+
+        $this->postJson("/api/reviews/sessions/{$sessId}/submit", ['flashcard_id' => $cards[0]->id, 'rating' => 'again', 'idempotency_key' => 'opt-1', 'expected_version' => 1])->assertOk();
+        $this->postJson("/api/reviews/sessions/{$sessId}/submit", ['flashcard_id' => $cards[1]->id, 'rating' => 'hard', 'idempotency_key' => 'opt-2', 'expected_version' => 1])->assertOk();
+        $this->postJson("/api/reviews/sessions/{$sessId}/submit", ['flashcard_id' => $cards[2]->id, 'rating' => 'good', 'idempotency_key' => 'opt-3', 'expected_version' => 1])->assertOk();
+
+        // Complete twice — study time must be recorded once (180s => 3 min)
+        $first = $this->postJson("/api/reviews/sessions/{$sessId}/complete", ['duration_seconds' => 180])->assertOk();
+        $studySessionId = $first->json('data.study_session_id');
+        $this->assertNotNull($studySessionId);
+        $this->postJson("/api/reviews/sessions/{$sessId}/complete", ['duration_seconds' => 300])
+            ->assertOk()
+            ->assertJsonPath('data.study_session_id', $studySessionId)
+            ->assertJsonPath('data.duration_seconds', 180);
+
+        $analytics = $this->getJson('/api/analytics')->assertOk()->json();
+        $learning = $analytics['learning'];
+        $this->assertSame(3, $learning['total_active_cards']);
+        $this->assertSame(3, $learning['scheduled_reviews_30d']);
+        $this->assertSame(0, $learning['free_practice_reviews_30d']);
+        $this->assertEquals(33.3, $learning['recall_success_rate']);
+        $this->assertNotEmpty($learning['weak_recall_topics']);
+        $this->assertSame('Graphs', $learning['weak_recall_topics'][0]['topic']);
+        $this->assertSame('both', $learning['weak_recall_topics'][0]['source']);
+
+        // Dashboard and Weekly Review must reflect the exact 3 study minutes once
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('overview.study_minutes_this_week', 3);
+        $this->getJson('/api/weekly-review')->assertOk()
+            ->assertJsonPath('study.total_minutes', 3)
+            ->assertJsonPath('learning.scheduled_reviews_count', 3);
+    }
 }

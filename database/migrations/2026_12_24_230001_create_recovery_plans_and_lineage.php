@@ -50,10 +50,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('study_blocks', function (Blueprint $table): void {
+            $table->dropForeign(['rescheduled_from_block_id']);
+            $table->dropForeign(['recovery_plan_id']);
             $table->dropIndex('study_blocks_rescheduled_from_idx');
             $table->dropIndex('study_blocks_recovery_plan_idx');
-            $table->dropConstrainedForeignId('rescheduled_from_block_id');
-            $table->dropConstrainedForeignId('recovery_plan_id');
+            $table->dropColumn(['rescheduled_from_block_id', 'recovery_plan_id']);
         });
 
         Schema::dropIfExists('recovery_plans');

@@ -145,7 +145,7 @@ onMounted(async () => {
     <div class="space-y-5">
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div class="min-w-0">
-                <h1 class="font-display text-2xl font-bold text-fg">What if?</h1>
+                <h1 class="page-title text-fg">What if?</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">See how a new task, a different deadline, or less study time would affect your plan. Your saved schedule stays the same.</p>
             </div>
             <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
@@ -170,9 +170,9 @@ onMounted(async () => {
 
         <LoadingSkeleton v-if="loading" :rows="3" />
 
-        <div v-else-if="result" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div v-else-if="result" class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
             <!-- Controls -->
-            <section class="lg:col-span-5 space-y-4">
+            <section class="@min-[50rem]/workspace:col-span-5 space-y-4">
                 <!-- Possible new task -->
                 <div class="panel p-5 space-y-3">
                     <h2 class="font-display text-sm font-semibold text-fg flex items-center gap-2">
@@ -276,7 +276,7 @@ onMounted(async () => {
             </section>
 
             <!-- Comparison Output -->
-            <section class="lg:col-span-7 space-y-4">
+            <section class="@min-[50rem]/workspace:col-span-7 space-y-4">
                 <div class="panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
                         <h2 class="font-display text-base font-semibold text-fg">Current schedule vs simulated</h2>

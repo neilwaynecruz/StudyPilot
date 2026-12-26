@@ -141,9 +141,9 @@ onMounted(fetchAll);
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Study sessions</h1>
+                <h1 class="page-title text-fg">Study sessions</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Review logged focus time and spot subjects missing weekly study.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -191,8 +191,8 @@ onMounted(fetchAll);
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-5 panel p-5">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-5 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg mb-4">Weekly balance by subject</h2>
                     <div v-if="!balance.per_subject.length" class="text-xs text-fg-muted py-6 text-center">Add subjects to see balance.</div>
                     <div v-else class="space-y-4">
@@ -213,7 +213,7 @@ onMounted(fetchAll);
                     </div>
                 </section>
 
-                <section class="lg:col-span-7 panel overflow-hidden">
+                <section class="@min-[50rem]/workspace:col-span-7 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line">
                         <h2 class="font-display text-base font-semibold text-fg">History</h2>
                     </div>

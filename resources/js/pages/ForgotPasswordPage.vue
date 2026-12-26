@@ -33,7 +33,7 @@ async function submit() {
 </script>
 
 <template>
-    <div class="min-h-screen bg-transparent text-fg flex flex-col">
+    <div class="min-h-dvh bg-transparent text-fg flex flex-col">
         <header class="h-14 px-5 sm:px-8 flex items-center justify-between">
             <router-link to="/" class="rounded-sm"><BrandLogo /></router-link>
             <button
@@ -47,9 +47,9 @@ async function submit() {
         </header>
 
         <main class="flex-1 flex items-center justify-center p-5">
-            <div class="w-full max-w-[400px] space-y-5">
+            <div class="w-full max-w-100 space-y-5">
                 <div>
-                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">Forgot password</h1>
+                    <h1 class="page-title text-fg">Forgot password</h1>
                     <p class="text-sm text-fg-secondary mt-1">Enter your account email and we’ll send a reset link.</p>
                 </div>
 

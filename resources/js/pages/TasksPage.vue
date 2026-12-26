@@ -219,9 +219,9 @@ onMounted(async () => {
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Tasks</h1>
+                <h1 class="page-title text-fg">Tasks</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">See when your tasks are due, how far along they are, and what needs attention.</p>
             </div>
             <button type="button" class="btn-primary self-start sm:self-auto" :disabled="subjects.length === 0" @click="openCreate">
@@ -237,29 +237,29 @@ onMounted(async () => {
 
         <!-- Toolbar -->
         <div class="panel p-3.5 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-                <div class="sm:col-span-2 lg:col-span-4 relative">
+            <div class="grid grid-cols-1 sm:grid-cols-2 @min-[50rem]/workspace:grid-cols-12 gap-2.5 items-center">
+                <div class="sm:col-span-2 @min-[50rem]/workspace:col-span-4 relative">
                     <Search class="w-4 h-4 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                     <input v-model="filters.search" type="search" aria-label="Search tasks" placeholder="Search tasks..." class="input-field !pl-9 h-10" />
                 </div>
-                <select v-model="filters.subject_id" aria-label="Filter by subject" class="input-field lg:col-span-2 h-10">
+                <select v-model="filters.subject_id" aria-label="Filter by subject" class="input-field @min-[50rem]/workspace:col-span-2 h-10">
                     <option value="">All subjects</option>
                     <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
                 </select>
-                <select v-model="filters.status" aria-label="Filter by status" class="input-field lg:col-span-2 h-10">
+                <select v-model="filters.status" aria-label="Filter by status" class="input-field @min-[50rem]/workspace:col-span-2 h-10">
                     <option value="">All statuses</option>
                     <option>Pending</option>
                     <option>In Progress</option>
                     <option>Overdue</option>
                     <option>Completed</option>
                 </select>
-                <select v-model="filters.priority" aria-label="Filter by priority" class="input-field lg:col-span-2 h-10">
+                <select v-model="filters.priority" aria-label="Filter by priority" class="input-field @min-[50rem]/workspace:col-span-2 h-10">
                     <option value="">All priorities</option>
                     <option>High</option>
                     <option>Medium</option>
                     <option>Low</option>
                 </select>
-                <select v-model="filters.sort" aria-label="Sort tasks" class="input-field lg:col-span-2 h-10">
+                <select v-model="filters.sort" aria-label="Sort tasks" class="input-field @min-[50rem]/workspace:col-span-2 h-10">
                     <option value="load">Sort: Load</option>
                     <option value="risk">Sort: Risk</option>
                     <option value="deadline">Sort: Due date</option>

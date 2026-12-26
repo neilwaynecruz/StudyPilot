@@ -47,29 +47,48 @@ final class KnowledgeGapService
         ?CarbonImmutable $now = null,
         ?array $precomputedMastery = null,
         ?Collection $preloadedUpcomingExams = null,
+        ?Collection $preloadedTopics = null,
+        ?Collection $preloadedSubjects = null,
+        bool $includeRecommendationStates = true,
     ): array {
         $now ??= CarbonImmutable::now();
 
-        $topicsQuery = SubjectTopic::query()
-            ->where('user_id', $user->id)
-            ->active()
-            ->whereHas('subject', fn ($q) => $q->active())
-            ->with([
-                'subject:id,name,code,color',
-                'flashcards' => fn ($q) => $q->active()->select('flashcards.id'),
-                'flashcardDecks' => fn ($q) => $q->active()->withCount(['cards as active_cards_count' => fn ($cq) => $cq->whereNull('archived_at')]),
-                'reviewers:id,title,topic,confidence_level',
-            ])
-            ->orderBy('subject_id')
-            ->orderBy('display_order')
-            ->orderBy('name');
+        if ($preloadedTopics !== null) {
+            /** @var Collection<int, SubjectTopic> $topics */
+            $topics = $preloadedTopics;
+            if ($preloadedSubjects !== null) {
+                $subjectsById = $preloadedSubjects->keyBy('id');
+                $topics->each(function (SubjectTopic $topic) use ($subjectsById): void {
+                    if (! $topic->relationLoaded('subject') && $subjectsById->has($topic->subject_id)) {
+                        $topic->setRelation('subject', $subjectsById->get($topic->subject_id));
+                    }
+                });
+            }
+            if ($topics->contains(fn (SubjectTopic $t) => ! $t->relationLoaded('subject'))) {
+                $topics->load('subject:id,name,code,color');
+            }
+        } else {
+            $topicsQuery = SubjectTopic::query()
+                ->where('user_id', $user->id)
+                ->active()
+                ->whereHas('subject', fn ($q) => $q->active())
+                ->with([
+                    'subject:id,name,code,color',
+                    'flashcards' => fn ($q) => $q->active()->select('flashcards.id'),
+                    'flashcardDecks' => fn ($q) => $q->active()->withCount(['cards as active_cards_count' => fn ($cq) => $cq->whereNull('archived_at')]),
+                    'reviewers:id,title,topic,confidence_level',
+                ])
+                ->orderBy('subject_id')
+                ->orderBy('display_order')
+                ->orderBy('name');
 
-        if ($subjectId !== null) {
-            $topicsQuery->where('subject_id', $subjectId);
+            if ($subjectId !== null) {
+                $topicsQuery->where('subject_id', $subjectId);
+            }
+
+            /** @var Collection<int, SubjectTopic> $topics */
+            $topics = $topicsQuery->get();
         }
-
-        /** @var Collection<int, SubjectTopic> $topics */
-        $topics = $topicsQuery->get();
         if ($topics->isEmpty()) {
             return [
                 'gaps' => [],
@@ -100,21 +119,25 @@ final class KnowledgeGapService
 
         $examBySubject = $upcomingExams->groupBy('subject_id')->map(fn (Collection $g) => $g->first());
 
-        $examLinksByTopic = ExamTopic::query()
-            ->whereIn('subject_topic_id', $topics->pluck('id'))
-            ->whereHas('examPreparation.task', fn ($q) => $q
-                ->where('user_id', $user->id)
-                ->where('status', '!=', 'Completed')
-                ->whereBetween('due_date', [$now->toDateString(), $now->addDays(14)->toDateString()]))
-            ->with('examPreparation.task:id,subject_id,title,due_date')
-            ->get()
-            ->groupBy('subject_topic_id')
-            ->map(fn (Collection $g) => $g->first()?->examPreparation?->task);
+        $examLinksByTopic = $upcomingExams->isEmpty()
+            ? collect()
+            : ExamTopic::query()
+                ->whereIn('subject_topic_id', $topics->pluck('id'))
+                ->whereHas('examPreparation.task', fn ($q) => $q
+                    ->where('user_id', $user->id)
+                    ->where('status', '!=', 'Completed')
+                    ->whereBetween('due_date', [$now->toDateString(), $now->addDays(14)->toDateString()]))
+                ->with('examPreparation.task:id,subject_id,title,due_date')
+                ->get()
+                ->groupBy('subject_topic_id')
+                ->map(fn (Collection $g) => $g->first()?->examPreparation?->task);
 
-        $states = LearningRecommendationState::query()
-            ->where('user_id', $user->id)
-            ->get()
-            ->keyBy('recommendation_key');
+        $states = $includeRecommendationStates
+            ? LearningRecommendationState::query()
+                ->where('user_id', $user->id)
+                ->get()
+                ->keyBy('recommendation_key')
+            : collect();
 
         $counts = [
             'repeated_difficulty' => 0,
@@ -146,7 +169,7 @@ final class KnowledgeGapService
             $counts[$classification]++;
 
             $availableCards = $topic->flashcards->count()
-                + (int) $topic->flashcardDecks->sum('active_cards_count');
+                + (int) $topic->flashcardDecks->sum(fn ($d) => isset($d->active_cards_count) ? (int) $d->active_cards_count : ($d->relationLoaded('cards') ? $d->cards->count() : 0));
             $availableReviewers = $topic->reviewers->count();
 
             $action = $this->chooseGroundedAction($topic, $availableCards, $availableReviewers, $exam);

@@ -94,10 +94,9 @@ class ReviewController extends Controller
 
     public function submit(
         Request $request,
-        FlashcardReviewSession $session,
+        int $session,
         SpacedRepetitionService $srs
     ): JsonResponse {
-        abort_if($session->user_id !== $request->user()->id, 404);
         $validated = $request->validate([
             'flashcard_id' => ['required', 'integer'],
             'rating' => ['required', Rule::in(Flashcard::RATINGS)],
@@ -142,42 +141,36 @@ class ReviewController extends Controller
         ]);
     }
 
-    public function complete(Request $request, FlashcardReviewSession $session): JsonResponse
+    public function complete(Request $request, int $session): JsonResponse
     {
-        abort_if($session->user_id !== $request->user()->id, 404);
-
+        $user = $request->user();
         $validated = $request->validate([
             'duration_seconds' => ['nullable', 'integer', 'min:0', 'max:28800'],
-            'study_block_id' => ['nullable', Rule::exists('study_blocks', 'id')->where('user_id', $request->user()->id)],
+            'study_block_id' => ['nullable', Rule::exists('study_blocks', 'id')->where('user_id', $user->id)],
             'skip_study_session' => ['nullable', 'boolean'],
         ]);
 
-        if ($session->status === 'completed') {
-            return response()->json([
-                'message' => 'Session already completed.',
-                'data' => $this->formatSession($session, $this->ratingCounts($session)),
-            ]);
-        }
+        $wasAlreadyCompleted = false;
+        $completed = DB::transaction(function () use ($user, $session, $validated, &$wasAlreadyCompleted): FlashcardReviewSession {
+            $sessionModel = $user->flashcardReviewSessions()->lockForUpdate()->findOrFail($session);
+            if ($sessionModel->status === 'completed') {
+                $wasAlreadyCompleted = true;
 
-        $user = $request->user();
-        $completed = DB::transaction(function () use ($user, $session, $validated): FlashcardReviewSession {
-            $session = $user->flashcardReviewSessions()->lockForUpdate()->findOrFail($session->id);
-            if ($session->status === 'completed') {
-                return $session;
+                return $sessionModel;
             }
-            abort_unless($session->status === 'active', 422, 'This review session is no longer active.');
+            abort_unless($sessionModel->status === 'active', 422, 'This review session is no longer active.');
 
             $now = CarbonImmutable::now();
             $elapsed = isset($validated['duration_seconds'])
                 ? (int) $validated['duration_seconds']
-                : max(0, (int) $session->started_at->diffInSeconds($now));
+                : max(0, (int) $sessionModel->started_at->diffInSeconds($now));
 
-            $blockId = $validated['study_block_id'] ?? $session->study_block_id;
-            $studySessionId = $session->study_session_id;
+            $blockId = $validated['study_block_id'] ?? $sessionModel->study_block_id;
+            $studySessionId = $sessionModel->study_session_id;
 
             $durationMinutes = intdiv($elapsed, 60);
-            if ($session->cards_reviewed > 0 && ! ($validated['skip_study_session'] ?? false) && $studySessionId === null && $durationMinutes >= 1) {
-                $subjectId = $session->deck()->value('subject_id')
+            if ($sessionModel->cards_reviewed > 0 && ! ($validated['skip_study_session'] ?? false) && $studySessionId === null && $durationMinutes >= 1) {
+                $subjectId = $sessionModel->deck()->value('subject_id')
                     ?? ($blockId ? $user->studyBlocks()->whereKey($blockId)->value('subject_id') : null)
                     ?? $user->subjects()->active()->value('id');
 
@@ -187,14 +180,14 @@ class ReviewController extends Controller
                         'study_block_id' => $blockId,
                         'duration_minutes' => min(480, $durationMinutes),
                         'session_date' => $now->toDateString(),
-                        'notes' => "Flashcard {$session->mode} session ({$session->cards_reviewed} card reviews).",
+                        'notes' => "Flashcard {$sessionModel->mode} session ({$sessionModel->cards_reviewed} card reviews).",
                         'focus_rating' => null,
                     ]);
                     $studySessionId = $studySession->id;
                 }
             }
 
-            if ($blockId && $session->cards_reviewed > 0) {
+            if ($blockId && $sessionModel->cards_reviewed > 0) {
                 StudyBlock::query()
                     ->where('user_id', $user->id)
                     ->whereKey($blockId)
@@ -202,7 +195,7 @@ class ReviewController extends Controller
                     ->update(['status' => 'completed', 'completed_at' => $now]);
             }
 
-            $session->update([
+            $sessionModel->update([
                 'status' => 'completed',
                 'completed_at' => $now,
                 'duration_seconds' => $elapsed,
@@ -210,11 +203,11 @@ class ReviewController extends Controller
                 'study_session_id' => $studySessionId,
             ]);
 
-            return $session;
+            return $sessionModel;
         }, attempts: 3);
 
         return response()->json([
-            'message' => 'Review session completed.',
+            'message' => $wasAlreadyCompleted ? 'Session already completed.' : 'Review session completed.',
             'data' => $this->formatSession($completed, $this->ratingCounts($completed)),
         ]);
     }

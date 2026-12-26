@@ -181,8 +181,13 @@ function switchPhase(next) {
     persistTimer();
 }
 
-function updateDuration(key, raw) {
-    const clean = Math.min(180, Math.max(1, Math.trunc(Number(raw) || 1)));
+/**
+ * @param {'focus' | 'break' | 'long_break'} key
+ * @param {Event} event
+ */
+function updateDuration(key, event) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return;
+    const clean = Math.min(180, Math.max(1, Math.trunc(Number(event.currentTarget.value) || 1)));
     durations.value[key] = clean;
     if (phase.value === key && !running.value) {
         accumulatedPhaseSeconds = 0;
@@ -377,7 +382,7 @@ onBeforeUnmount(() => {
     <div class="max-w-4xl mx-auto space-y-6">
         <div class="flex items-baseline justify-between gap-4">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Focus mode</h1>
+                <h1 class="page-title text-fg">Focus mode</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">
                     Time a study session and link it to a task or study note.
                     <span v-if="linkedStudyBlockId && isRecoveryBlock" class="ml-1 font-medium text-accent">Recovery block — saving this session updates your recovery plan progress.</span>
@@ -452,7 +457,7 @@ onBeforeUnmount(() => {
                 <span
                     class="w-2 h-2 rounded-full shrink-0 transition-colors"
                     :class="running
-                        ? (isBreak ? 'bg-[var(--accent-apricot)] animate-pulse' : 'bg-accent animate-pulse')
+                        ? (isBreak ? 'bg-(--accent-apricot) animate-pulse' : 'bg-accent animate-pulse')
                         : 'bg-fg-muted/45'"
                     aria-hidden="true"
                 />
@@ -480,7 +485,7 @@ onBeforeUnmount(() => {
                 >
                     <div
                         class="h-full rounded-full transition-all duration-700 ease-linear"
-                        :class="isBreak ? 'bg-[var(--accent-apricot)]' : 'bg-accent'"
+                        :class="isBreak ? 'bg-(--accent-apricot)' : 'bg-accent'"
                         :style="{ width: `${Math.round(phaseProgress * 100)}%` }"
                     />
                 </div>
@@ -516,7 +521,7 @@ onBeforeUnmount(() => {
                         min="1"
                         max="180"
                         :value="durations.focus"
-                        @change="updateDuration('focus', $event.target.value)"
+                        @change="updateDuration('focus', $event)"
                         class="w-13 text-center font-mono text-xs font-semibold rounded-lg border border-line-strong bg-canvas/90 py-1 text-fg"
                     />
                     <span class="text-[11px] text-fg-muted">m</span>
@@ -529,7 +534,7 @@ onBeforeUnmount(() => {
                         min="1"
                         max="60"
                         :value="durations.break"
-                        @change="updateDuration('break', $event.target.value)"
+                        @change="updateDuration('break', $event)"
                         class="w-13 text-center font-mono text-xs font-semibold rounded-lg border border-line-strong bg-canvas/90 py-1 text-fg"
                     />
                     <span class="text-[11px] text-fg-muted">m</span>
@@ -542,7 +547,7 @@ onBeforeUnmount(() => {
                         min="1"
                         max="90"
                         :value="durations.long_break"
-                        @change="updateDuration('long_break', $event.target.value)"
+                        @change="updateDuration('long_break', $event)"
                         class="w-13 text-center font-mono text-xs font-semibold rounded-lg border border-line-strong bg-canvas/90 py-1 text-fg"
                     />
                     <span class="text-[11px] text-fg-muted">m</span>
@@ -557,7 +562,7 @@ onBeforeUnmount(() => {
         </section>
 
         <!-- Context & Session Save -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="fluid-grid [--grid-min:20rem]">
             <section class="panel p-5 space-y-4">
                 <div class="flex rounded-lg bg-subtle p-1 text-xs font-medium">
                     <button

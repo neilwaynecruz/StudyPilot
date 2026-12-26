@@ -245,15 +245,15 @@ onMounted(load);
 
         <template v-else-if="data">
             <!-- Asymmetric Botanical Academic Hero + Weekly Velocity Cockpit -->
-            <div class="dashboard-intro grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-                <section class="xl:col-span-8 botanical-hero p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <div class="dashboard-intro grid grid-cols-1 @min-[58rem]/workspace:grid-cols-12 gap-[var(--section-gap)] items-stretch">
+                <section class="@min-[58rem]/workspace:col-span-8 @container/intro botanical-hero p-[clamp(0.875rem,3vi,1.75rem)] flex flex-col justify-between gap-6">
                     <BotanicalHorizon variant="hero" />
-                    <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-5 items-end">
-                        <div class="md:col-span-7 space-y-2.5">
+                    <div class="relative z-10 grid grid-cols-1 @min-[37rem]/intro:grid-cols-12 gap-5 items-end">
+                        <div class="@min-[37rem]/intro:col-span-7 space-y-2.5">
                             <span class="inline-flex items-center gap-1.5 rounded-full bg-surface/80 backdrop-blur-xs border border-line/80 px-3 py-1 text-xs font-medium text-fg-secondary">
                                 {{ dateLabel }}
                             </span>
-                            <h1 class="font-display text-3xl sm:text-[38px] font-bold leading-[1.08] text-fg">
+                            <h1 class="font-display text-[clamp(1.65rem,1.2rem_+_1.8vi,2.375rem)] font-bold leading-[1.08] text-fg">
                                 {{ greeting }}, <span class="dashboard-greeting-name">{{ firstName }}</span>.
                             </h1>
                             <p class="text-sm leading-relaxed text-fg-secondary max-w-md">{{ supportingMessage }}</p>
@@ -268,7 +268,7 @@ onMounted(load);
                         </div>
 
                         <!-- Floating translucent warm-ivory Up Next card -->
-                        <div class="md:col-span-5 panel-glass p-4 space-y-2.5">
+                        <div class="@min-[37rem]/intro:col-span-5 panel-glass p-4 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-display text-xs font-semibold text-fg">Up next</span>
                                 <span class="font-mono text-[11px] text-fg-muted">{{ data.overview.pending_tasks }} open</span>
@@ -307,7 +307,7 @@ onMounted(load);
                 </section>
 
                 <!-- Weekly Goal Ring + 7-Day Velocity Cockpit -->
-                <section class="xl:col-span-4 panel p-5 flex flex-col justify-between gap-4" aria-labelledby="weekly-goal-title">
+                <section class="@min-[58rem]/workspace:col-span-4 panel p-5 flex flex-col justify-between gap-4" aria-labelledby="weekly-goal-title">
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3.5 min-w-0">
                             <div class="relative size-14 shrink-0 flex items-center justify-center">
@@ -351,7 +351,7 @@ onMounted(load);
             </div>
 
             <!-- Refined Botanical Glance Strip (ivory surfaces + muted semantic accents) -->
-            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+            <div class="fluid-grid [--grid-min:14rem]">
                 <router-link to="/flashcards/practice" class="panel-interactive px-4 py-3.5 flex items-center gap-3.5">
                     <span class="size-10 rounded-xl tone-review flex items-center justify-center shrink-0">
                         <BookOpen class="size-4" aria-hidden="true" />
@@ -397,8 +397,8 @@ onMounted(load);
                 <button type="button" class="btn-ghost mb-3 !px-2" :disabled="updatingSetup" @click="hideSetup">Hide checklist</button>
             </details>
             <!-- Priority Task Queue (tududi-inspired flat list) + Subject Health -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-7 panel overflow-hidden flex flex-col">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-7 panel overflow-hidden flex flex-col">
                     <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
                         <div>
                             <h2 class="font-display text-base font-semibold text-fg">Today’s next steps</h2>
@@ -457,7 +457,7 @@ onMounted(load);
                 </section>
 
                 <!-- Subject Health -->
-                <section class="lg:col-span-5 panel p-5 flex flex-col">
+                <section class="@min-[50rem]/workspace:col-span-5 panel p-5 flex flex-col">
                     <div class="flex items-center justify-between gap-3 mb-4">
                         <div>
                             <h2 class="font-display text-base font-semibold text-fg">Subject progress</h2>
@@ -579,8 +579,8 @@ onMounted(load);
                 </div>
             </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-4 panel p-5">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-4 panel p-5">
                     <h2 class="font-display text-base font-semibold text-fg">Task status</h2>
                     <p class="text-xs text-fg-muted mt-0.5 mb-3">See how many tasks are open, overdue, or complete.</p>
                     <div class="h-52 flex items-center justify-center">
@@ -589,7 +589,7 @@ onMounted(load);
                     </div>
                 </section>
 
-                <section class="lg:col-span-4 panel overflow-hidden">
+                <section class="@min-[50rem]/workspace:col-span-4 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line flex items-center justify-between">
                         <h2 class="font-display text-base font-semibold text-fg inline-flex items-center gap-2">
                             <CalendarClock class="w-4 h-4 text-fg-muted" aria-hidden="true" /> Deadlines
@@ -612,7 +612,7 @@ onMounted(load);
                     </ul>
                 </section>
 
-                <section class="lg:col-span-4 panel overflow-hidden">
+                <section class="@min-[50rem]/workspace:col-span-4 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line flex items-center justify-between">
                         <h2 class="font-display text-base font-semibold text-fg inline-flex items-center gap-2">
                             <Bell class="w-4 h-4 text-fg-muted" aria-hidden="true" /> Alerts

@@ -198,14 +198,14 @@ onMounted(() => fetchAll(false));
 <template>
     <div class="space-y-6">
         <!-- Editorial Header -->
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div class="min-w-0">
-                <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">Schedule recovery</h1>
+                <h1 class="page-title text-fg">Schedule recovery</h1>
                 <p class="text-sm text-fg-secondary mt-1 max-w-2xl">
                     Missed a study time or fell behind? Compare ways to catch up — nothing changes until you approve.
                 </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 <select
                     v-model.number="days"
                     aria-label="Days to plan"
@@ -223,7 +223,7 @@ onMounted(() => fetchAll(false));
         </div>
 
         <!-- Tabs -->
-        <div role="tablist" aria-label="Recovery Assistant sections" class="flex items-center gap-1 border-b border-line">
+        <div role="tablist" aria-label="Recovery Assistant sections" class="flex flex-wrap items-center gap-1 border-b border-line">
             <button
                 type="button"
                 role="tab"
@@ -274,8 +274,8 @@ onMounted(() => fetchAll(false));
             </div>
 
             <!-- Calm Asymmetric Status Hero -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-8 panel p-6 flex flex-col justify-between gap-4">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-8 panel p-6 flex flex-col justify-between gap-4">
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-semibold" :class="statusTone">
@@ -326,7 +326,7 @@ onMounted(() => fetchAll(false));
                     </div>
                 </section>
 
-                <section class="lg:col-span-4 panel p-5 flex flex-col justify-between gap-4">
+                <section class="@min-[50rem]/workspace:col-span-4 panel p-5 flex flex-col justify-between gap-4">
                     <div class="space-y-3">
                         <div class="flex items-baseline justify-between">
                             <span class="text-xs font-medium text-fg-muted">Work vs. free time</span>
@@ -455,7 +455,7 @@ onMounted(() => fetchAll(false));
                     <p class="text-xs text-fg-muted mt-0.5">Every option fits your study hours, daily limit, breaks, and locked times.</p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                <div class="fluid-grid [--grid-min:13rem]">
                     <button
                         v-for="key in strategyOrder"
                         :key="key"
@@ -532,7 +532,7 @@ onMounted(() => fetchAll(false));
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-line text-xs">
+                    <div class="fluid-grid [--grid-min:12rem] pt-3 border-t border-line text-xs">
                         <div class="rounded-xl bg-canvas/60 border border-line p-3 space-y-1">
                             <div class="font-semibold text-fg">What changes</div>
                             <p class="text-fg-secondary leading-relaxed">{{ currentPlan.explanations.moved_summary }}</p>

@@ -74,9 +74,9 @@ onMounted(() => loadWeek());
 
 <template>
     <div class="max-w-4xl mx-auto space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div>
-                <h1 class="font-display text-2xl font-bold text-fg">Weekly review</h1>
+                <h1 class="page-title text-fg">Weekly review</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">See what you got done from Monday to Sunday and reflect privately if you’d like.</p>
             </div>
             <div v-if="review" class="flex items-center gap-1.5 self-start sm:self-auto shrink-0">

@@ -59,10 +59,17 @@ final class WeeklyReviewService
             ? max(0, $user->weekly_study_goal_hours * 60)
             : (int) DB::table('weekly_study_goals')->where('user_id', $user->id)
                 ->where('week_start', $weekStart->toDateString())->value('goal_minutes');
-        $milestones = collect($this->achievementService->catalogForUser($user))->filter(
-            fn (array $milestone): bool => $milestone['unlocked'] && $milestone['achieved_at'] !== null
-                && CarbonImmutable::parse($milestone['achieved_at'])->betweenIncluded($weekStart->startOfDay(), $weekEnd->endOfDay())
-        )->count();
+        $weekAchievements = $user->achievements()
+            ->whereBetween('achieved_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()])
+            ->pluck('slug');
+        if ($weekAchievements->isEmpty()) {
+            $milestones = 0;
+        } else {
+            $milestones = collect($this->achievementService->catalogForUser($user))->filter(
+                fn (array $milestone): bool => $milestone['unlocked'] && $milestone['achieved_at'] !== null
+                    && CarbonImmutable::parse($milestone['achieved_at'])->betweenIncluded($weekStart->startOfDay(), $weekEnd->endOfDay())
+            )->count();
+        }
 
         $bySubject = $sessions->groupBy('subject_id')->map(function ($rows) {
             $sub = $rows->first()?->subject;

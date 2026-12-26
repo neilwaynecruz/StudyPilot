@@ -2,7 +2,7 @@
 <html lang="en" data-study-timezone="{{ config('app.timezone') }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <meta name="theme-color" content="#EAF2EC">
     <meta name="application-name" content="StudyPilot">
     <meta name="description" content="Plan study time, track academic priorities, and organize your learning in one workspace.">

@@ -47,7 +47,7 @@ async function submit() {
 </script>
 
 <template>
-    <div class="min-h-screen bg-transparent text-fg flex flex-col">
+    <div class="min-h-dvh bg-transparent text-fg flex flex-col">
         <header class="h-14 px-5 sm:px-8 flex items-center justify-between">
             <router-link to="/" class="rounded-sm"><BrandLogo /></router-link>
             <button
@@ -61,9 +61,9 @@ async function submit() {
         </header>
 
         <main class="flex-1 flex items-center justify-center p-5">
-            <div class="w-full max-w-[440px] space-y-5">
+            <div class="w-full max-w-110 space-y-5">
                 <div>
-                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">Create account</h1>
+                    <h1 class="page-title text-fg">Create account</h1>
                     <p class="text-sm text-fg-secondary mt-1">Set up your personal academic workspace.</p>
                 </div>
 
@@ -81,7 +81,7 @@ async function submit() {
                             <label for="reg-email" class="block text-xs font-medium text-fg-secondary mb-1.5">Email address</label>
                             <input id="reg-email" v-model="form.email" type="email" required autocomplete="email" placeholder="alex@university.edu" class="input-field" />
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="fluid-grid [--grid-min:10rem]">
                             <div>
                                 <label for="reg-program" class="block text-xs font-medium text-fg-secondary mb-1.5">Program (optional)</label>
                                 <input id="reg-program" v-model="form.program" type="text" placeholder="BS Computer Science" class="input-field" />
@@ -91,7 +91,7 @@ async function submit() {
                                 <input id="reg-semester" v-model="form.semester" type="text" required class="input-field" />
                             </div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="fluid-grid [--grid-min:10rem]">
                             <div>
                                 <label for="reg-password" class="block text-xs font-medium text-fg-secondary mb-1.5">Password</label>
                                 <div class="relative">

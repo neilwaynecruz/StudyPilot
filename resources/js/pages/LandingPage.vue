@@ -49,15 +49,15 @@ const capabilities = [
 </script>
 
 <template>
-    <div class="min-h-screen bg-transparent text-fg flex flex-col">
-        <header class="sticky top-0 z-30 h-14 bg-sidebar/85 backdrop-blur-md border-b border-line">
-            <div class="max-w-6xl mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-4">
-                <BrandLogo class="max-[380px]:[&_.brand-wordmark]:hidden" />
-                <nav aria-label="Landing navigation" class="hidden md:flex items-center gap-6 text-sm text-fg-secondary">
+    <div class="min-h-dvh bg-transparent text-fg flex flex-col">
+        <header class="sticky top-0 z-30 bg-sidebar/85 backdrop-blur-md border-b border-line @container/landing-header">
+            <div class="page-width min-h-14 py-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <BrandLogo class="landing-brand shrink-0" />
+                <nav aria-label="Landing navigation" class="hidden @min-[44rem]/landing-header:flex items-center gap-6 text-sm text-fg-secondary">
                     <a href="#preview" class="hover:text-fg transition">Preview</a>
                     <a href="#how-it-works" class="hover:text-fg transition">How it works</a>
                 </nav>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                     <button
                         type="button"
                         @click="cycleTheme"
@@ -81,16 +81,16 @@ const capabilities = [
             </div>
         </header>
 
-        <main class="flex-1">
+        <main class="flex-1 @container/landing">
             <!-- Botanical Academic Hero -->
             <section class="relative overflow-hidden border-b border-line">
                 <BotanicalHorizon variant="hero" class="opacity-55" />
-                <div class="relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                    <div class="lg:col-span-6 space-y-5">
-                        <h1 class="font-display text-3xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-fg max-w-xl">
+                <div class="relative z-10 page-width py-[clamp(2rem,6vi,5rem)] grid grid-cols-1 @min-[56rem]/landing:grid-cols-2 gap-[clamp(1.5rem,4vi,3rem)] items-center">
+                    <div class="min-w-0 space-y-5">
+                        <h1 class="font-display text-[clamp(1.875rem,1.25rem_+_2vi,3rem)] font-bold leading-[1.08] tracking-tight text-fg max-w-xl text-balance">
                             Plan smarter, study calmly, stay ahead of deadlines.
                         </h1>
-                        <p class="text-[15px] sm:text-base text-fg-secondary leading-relaxed max-w-lg">
+                        <p class="text-[clamp(0.9375rem,0.89rem_+_0.22vi,1rem)] text-fg-secondary leading-relaxed reading-width">
                             StudyPilot brings subjects, adaptive scheduling, active recall flashcards, exam preparation, and weekly reflection into one calm academic workspace.
                         </p>
                         <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -108,14 +108,14 @@ const capabilities = [
                     </div>
 
                     <!-- Authentic layered workspace preview -->
-                    <div id="preview" class="lg:col-span-6">
+                    <div id="preview" class="min-w-0">
                         <div class="panel-glass overflow-hidden">
-                            <div class="px-5 py-4 border-b border-line flex items-end justify-between gap-4">
+                            <div class="px-4 py-4 border-b border-line flex flex-wrap items-end justify-between gap-3">
                                 <div>
                                     <div class="text-xs text-fg-muted">Sample workspace view</div>
                                     <div class="font-display text-xl font-bold text-fg mt-0.5">8 tasks left this week</div>
                                 </div>
-                                <div class="flex items-end gap-1.5 h-12" aria-hidden="true">
+                                <div class="flex items-end gap-1.5 min-h-12" aria-hidden="true">
                                     <div v-for="(b, idx) in previewBars" :key="idx" class="flex flex-col items-center gap-1">
                                         <div
                                             class="w-3 rounded-t-[3px]"
@@ -129,13 +129,13 @@ const capabilities = [
                                 <li
                                     v-for="task in previewTasks"
                                     :key="task.title"
-                                    class="px-5 py-3 flex items-center justify-between gap-3"
+                                    class="px-4 py-3 flex items-center justify-between gap-2"
                                 >
                                     <div class="flex items-center gap-3 min-w-0">
                                         <span class="w-4 h-4 rounded-full border-[1.75px] shrink-0" :style="{ borderColor: task.color }" aria-hidden="true" />
                                         <div class="min-w-0">
                                             <div class="text-[13px] font-medium text-fg truncate">{{ task.title }}</div>
-                                            <div class="text-[11px] text-fg-muted flex items-center gap-2 mt-0.5">
+                                            <div class="text-[11px] text-fg-muted flex flex-wrap items-center gap-x-2 mt-0.5">
                                                 <span class="font-mono">{{ task.subject }}</span>
                                                 <span>{{ task.due }}</span>
                                             </div>
@@ -156,9 +156,9 @@ const capabilities = [
             </section>
 
             <!-- Capabilities (clean 3-column typographic layout, no boxy icons/cards) -->
-            <section id="how-it-works" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <section id="how-it-works" class="page-width py-[clamp(2.5rem,6vi,5rem)]">
                 <div class="max-w-xl mb-10">
-                    <h2 class="font-display text-2xl sm:text-3xl font-bold text-fg">
+                    <h2 class="page-title text-fg">
                         Built to answer one question at a time.
                     </h2>
                     <p class="text-sm sm:text-[15px] text-fg-secondary mt-2 leading-relaxed">
@@ -166,22 +166,22 @@ const capabilities = [
                     </p>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6 border-t border-line">
+                <div class="fluid-grid [--grid-min:15rem] pt-6 border-t border-line">
                     <div v-for="cap in capabilities" :key="cap.title">
                         <h3 class="font-display font-semibold text-base text-fg">{{ cap.title }}</h3>
-                        <p class="text-sm text-fg-secondary mt-2 leading-relaxed">{{ cap.detail }}</p>
+                        <p class="text-sm text-fg-secondary mt-2 leading-relaxed reading-width">{{ cap.detail }}</p>
                     </div>
                 </div>
 
                 <!-- Scoring transparency table -->
-                <div class="mt-14 pt-10 border-t border-line grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                    <div class="lg:col-span-5">
+                <div class="mt-[clamp(2rem,5vi,3.5rem)] pt-8 border-t border-line grid grid-cols-1 @min-[54rem]/landing:grid-cols-12 gap-[var(--section-gap)] items-start">
+                    <div class="@min-[54rem]/landing:col-span-5">
                         <h2 class="font-display text-xl sm:text-2xl font-bold text-fg">How StudyPilot suggests what to do first</h2>
                         <p class="text-sm text-fg-secondary mt-2 leading-relaxed">
                             Each task suggestion shows why it is ranked where it is. Scores run up to 130 points. Higher scores mean a task may need attention sooner.
                         </p>
                     </div>
-                    <div class="lg:col-span-7 panel overflow-hidden">
+                    <div class="@min-[54rem]/landing:col-span-7 panel min-w-0">
                         <table class="w-full text-sm">
                             <tbody class="divide-y divide-line">
                                 <tr class="px-4">
@@ -212,10 +212,19 @@ const capabilities = [
         </main>
 
         <footer class="border-t border-line py-7">
-            <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-fg-muted">
+            <div class="page-width flex flex-wrap items-center justify-between gap-4 text-xs text-fg-muted">
                 <BrandLogo :size="26" />
                 <div>StudyPilot · Laravel 13, Vue 3, Tailwind CSS v4, Chart.js & MySQL</div>
             </div>
         </footer>
     </div>
 </template>
+
+<style scoped>
+/* The mark leaves room for the two sign-in actions when the header gets narrow. */
+@container landing-header (max-width: 23rem) {
+    .landing-brand :deep(.brand-wordmark) {
+        display: none;
+    }
+}
+</style>

@@ -11,28 +11,28 @@ defineProps({
 <template>
     <div class="space-y-5">
         <!-- Non-judgmental Recovery Outcome Indicators -->
-        <section v-if="outcomes" class="panel px-5 py-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
-            <div class="sm:pr-3">
+        <section v-if="outcomes" class="panel p-4 sm:p-5 fluid-grid [--grid-min:7.5rem]">
+            <div>
                 <div class="text-xs text-fg-muted">Plans used</div>
                 <div class="font-display text-xl font-bold text-fg mt-0.5">{{ outcomes.plans_accepted }}</div>
             </div>
-            <div class="pt-3 sm:pt-0 sm:px-3">
+            <div>
                 <div class="text-xs text-fg-muted">Done</div>
                 <div class="font-display text-xl font-bold text-accent mt-0.5">{{ outcomes.recovery_blocks_completed }}</div>
             </div>
-            <div class="pt-3 sm:pt-0 sm:px-3">
+            <div>
                 <div class="text-xs text-fg-muted">Upcoming</div>
                 <div class="font-display text-xl font-bold text-fg mt-0.5">{{ outcomes.recovery_blocks_pending }}</div>
             </div>
-            <div class="pt-3 sm:pt-0 sm:px-3">
+            <div>
                 <div class="text-xs text-fg-muted">Time moved</div>
                 <div class="font-display text-xl font-bold text-fg mt-0.5">{{ formatMinutes(outcomes.workload_rescheduled_minutes) }}</div>
             </div>
-            <div class="pt-3 sm:pt-0 sm:px-3">
+            <div>
                 <div class="text-xs text-fg-muted">Deadlines met</div>
                 <div class="font-display text-xl font-bold text-[var(--tone-safe-fg)] mt-0.5">{{ outcomes.deadlines_recovered }}</div>
             </div>
-            <div class="pt-3 sm:pt-0 sm:pl-3">
+            <div>
                 <div class="text-xs text-fg-muted">Missed again</div>
                 <div class="font-display text-xl font-bold mt-0.5" :class="outcomes.repeated_missed_blocks > 0 ? 'text-[var(--tone-warn-fg)]' : 'text-fg'">
                     {{ outcomes.repeated_missed_blocks }}

@@ -66,8 +66,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('exam_topics', function (Blueprint $table): void {
+            $table->dropForeign(['subject_topic_id']);
             $table->dropIndex('exam_topics_subject_topic_idx');
-            $table->dropConstrainedForeignId('subject_topic_id');
+            $table->dropColumn('subject_topic_id');
         });
 
         Schema::dropIfExists('reviewer_subject_topic');

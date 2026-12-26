@@ -190,14 +190,14 @@ onMounted(fetchData);
 <template>
     <div class="space-y-6">
         <!-- Editorial Header -->
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
             <div class="min-w-0">
-                <h1 class="font-display text-2xl sm:text-3xl font-bold text-fg">Learning Intelligence</h1>
+                <h1 class="page-title text-fg">Learning Intelligence</h1>
                 <p class="text-sm text-fg-secondary mt-1 max-w-2xl">
                     See which topics you truly retain, where recent practice shows difficulty, and what to review next.
                 </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 <select
                     v-if="data?.subjects_filter?.length"
                     v-model="subjectFilter"
@@ -210,7 +210,7 @@ onMounted(fetchData);
                         {{ s.code }} — {{ s.name }}
                     </option>
                 </select>
-                <router-link to="/flashcards/practice?mode=scheduled" class="btn-primary !py-2 !text-xs whitespace-nowrap">
+                <router-link to="/flashcards/practice?mode=scheduled" class="btn-primary !py-2 !text-xs">
                     <Play class="w-3.5 h-3.5" aria-hidden="true" /> Practice due cards
                 </router-link>
             </div>
@@ -241,8 +241,8 @@ onMounted(fetchData);
 
         <template v-else-if="data">
             <!-- Asymmetric Hero: Priority Insight (8 cols) + Mastery Coverage Arc (4 cols) -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-8 panel p-6 flex flex-col justify-between gap-5 relative overflow-hidden">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-8 panel p-6 flex flex-col justify-between gap-5 relative overflow-hidden">
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span
@@ -345,7 +345,7 @@ onMounted(fetchData);
                     </div>
                 </section>
 
-                <section class="lg:col-span-4 panel p-5 flex flex-col justify-between gap-4">
+                <section class="@min-[50rem]/workspace:col-span-4 panel p-5 flex flex-col justify-between gap-4">
                     <div class="flex items-center justify-between">
                         <h2 class="font-display text-sm font-semibold text-fg">Retention coverage</h2>
                         <span class="font-mono text-[11px] text-fg-muted">{{ data.algorithm_version }}</span>
@@ -376,7 +376,7 @@ onMounted(fetchData);
             </div>
 
             <!-- Quiet 4-Stat Strip -->
-            <div class="panel px-5 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
+            <div class="panel px-5 py-4 fluid-grid [--grid-min:9rem]">
                 <div class="sm:pr-4">
                     <div class="text-xs text-fg-muted">Measured topics</div>
                     <div class="font-display text-xl font-bold text-fg mt-0.5">
@@ -405,8 +405,8 @@ onMounted(fetchData);
             </div>
 
             <!-- Main Exploration Grid: Topic Mastery Map (7 cols) + Gaps or Selected Topic Detail (5 cols) -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <section class="lg:col-span-7 panel overflow-hidden">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5 items-start">
+                <section class="@min-[50rem]/workspace:col-span-7 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="font-display text-base font-semibold text-fg">Subject &amp; topic mastery</h2>
@@ -489,7 +489,7 @@ onMounted(fetchData);
                 </section>
 
                 <!-- Right Column: Contextual Topic Drawer OR Prioritized Knowledge Gaps -->
-                <div class="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
+                <div class="@min-[50rem]/workspace:col-span-5 space-y-5 lg:sticky lg:top-20">
                     <LoadingSkeleton v-if="loadingTopic" :rows="2" />
 
                     <TopicDetailDrawer
@@ -581,8 +581,8 @@ onMounted(fetchData);
             </div>
 
             <!-- Historical Mastery Trend + Recent Learning Evidence -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <section class="lg:col-span-7 panel p-5 space-y-3">
+            <div class="grid grid-cols-1 @min-[50rem]/workspace:grid-cols-12 gap-5">
+                <section class="@min-[50rem]/workspace:col-span-7 panel p-5 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <h2 class="font-display text-base font-semibold text-fg">Mastery trend (last 30 days)</h2>
@@ -599,7 +599,7 @@ onMounted(fetchData);
                         </div>
                         <details class="text-xs text-fg-muted">
                             <summary class="cursor-pointer hover:text-fg">View accessible data table</summary>
-                            <div class="mt-2 overflow-x-auto">
+                            <div class="mt-2 overflow-x-auto" tabindex="0" role="region" aria-label="Review confidence by topic">
                                 <table class="w-full text-left border-collapse text-xs">
                                     <thead>
                                         <tr class="border-b border-line text-fg-muted">
@@ -621,7 +621,7 @@ onMounted(fetchData);
                     </template>
                 </section>
 
-                <section class="lg:col-span-5 panel overflow-hidden">
+                <section class="@min-[50rem]/workspace:col-span-5 panel overflow-hidden">
                     <div class="px-5 py-4 border-b border-line">
                         <h2 class="font-display text-base font-semibold text-fg">Recent learning evidence</h2>
                         <p class="text-xs text-fg-muted mt-0.5">Latest recorded recall ratings feeding topic mastery.</p>
