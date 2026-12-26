@@ -152,7 +152,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () =>
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
+        <div class="flex flex-wrap items-end justify-between gap-(--section-gap)">
             <div>
                 <h1 class="page-title text-fg">Subjects</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Organize your classes and see which subjects need attention.</p>
@@ -239,7 +239,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () =>
                     <span><strong class="text-fg">{{ subject.health.metrics.pending_tasks }}</strong> pending</span>
                     <span><strong class="text-fg">{{ subject.health.metrics.study_hours_total }}h</strong> studied</span>
                     <span>
-                        <strong :class="(subject.topics_summary?.needs_practice || 0) > 0 ? 'text-[var(--tone-orange-fg)]' : 'text-fg'">
+                        <strong :class="(subject.topics_summary?.needs_practice || 0) > 0 ? 'text-(--tone-orange-fg)' : 'text-fg'">
                             {{ subject.topics_summary?.total ?? 0 }}
                         </strong>
                         topics<template v-if="subject.topics_summary?.needs_practice"> ({{ subject.topics_summary.needs_practice }} need practice)</template>

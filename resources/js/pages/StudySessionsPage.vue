@@ -159,7 +159,7 @@ useSyncRefresh(['sessions', 'subjects', 'tasks'], () => fetchAll(true));
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
+        <div class="flex flex-wrap items-end justify-between gap-(--section-gap)">
             <div>
                 <h1 class="page-title text-fg">Study sessions</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">Review logged focus time and spot subjects missing weekly study.</p>
@@ -220,7 +220,7 @@ useSyncRefresh(['sessions', 'subjects', 'tasks'], () => fetchAll(true));
                                     <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: s.color }" aria-hidden="true" />
                                     <span class="truncate">{{ s.code }} — {{ s.name }}</span>
                                 </span>
-                                <span class="font-mono font-semibold shrink-0 ml-2" :class="s.minutes_this_week === 0 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
+                                <span class="font-mono font-semibold shrink-0 ml-2" :class="s.minutes_this_week === 0 ? 'text-(--tone-danger-fg)' : 'text-fg'">
                                     {{ s.minutes_this_week === 0 ? '0m' : formatMinutes(s.minutes_this_week) }}
                                 </span>
                             </div>
@@ -245,7 +245,7 @@ useSyncRefresh(['sessions', 'subjects', 'tasks'], () => fetchAll(true));
                                     <div class="text-[11px] text-fg-muted flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                                         <span class="font-mono text-fg-secondary">{{ s.subject?.code }}</span>
                                         <span>{{ formatDate(s.session_date) }}</span>
-                                        <span v-if="s.focus_rating" class="inline-flex items-center gap-0.5 text-[var(--tone-warn-fg)] font-medium">
+                                        <span v-if="s.focus_rating" class="inline-flex items-center gap-0.5 text-(--tone-warn-fg) font-medium">
                                             <Star class="w-3 h-3 fill-current" aria-hidden="true" /> {{ s.focus_rating }}/5
                                         </span>
                                     </div>

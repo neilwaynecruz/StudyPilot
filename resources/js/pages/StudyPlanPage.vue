@@ -252,7 +252,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
 
 <template>
     <div class="space-y-5">
-        <div class="flex flex-wrap items-end justify-between gap-[var(--section-gap)]">
+        <div class="flex flex-wrap items-end justify-between gap-(--section-gap)">
             <div class="min-w-0 flex-1 basis-64">
                 <h1 class="page-title text-fg">Study plan</h1>
                 <p class="text-sm text-fg-secondary mt-0.5">See how much study time you need and plan around the time you have.</p>
@@ -355,7 +355,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                     </div>
                     <div>
                         <div class="text-xs text-fg-muted">Share of available time needed</div>
-                        <div class="font-display text-xl font-bold mt-0.5" :class="forecast.utilization_percent > 100 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
+                        <div class="font-display text-xl font-bold mt-0.5" :class="forecast.utilization_percent > 100 ? 'text-(--tone-danger-fg)' : 'text-fg'">
                             {{ forecast.utilization_percent === null ? '—' : `${forecast.utilization_percent}%` }}
                         </div>
                     </div>
@@ -467,7 +467,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                                         v-if="b.status === 'scheduled'"
                                         type="button"
                                         @click="setBlockStatus(b, 'missed')"
-                                        class="p-1.5 rounded-lg text-fg-muted hover:text-[var(--tone-danger-fg)] hover:bg-subtle"
+                                        class="p-1.5 rounded-lg text-fg-muted hover:text-(--tone-danger-fg) hover:bg-subtle"
                                         aria-label="Mark block missed"
                                     >
                                         <XCircle class="w-3.5 h-3.5" aria-hidden="true" />
@@ -546,7 +546,7 @@ useSyncRefresh(['planner', 'tasks', 'subjects', 'learning', 'sessions'], () => f
                     </div>
                     <div class="rounded-lg bg-canvas border border-line p-3">
                         <div class="text-[11px] text-fg-muted">Unallocated</div>
-                        <div class="font-display text-lg font-bold" :class="preview.unallocated_workload_minutes > 0 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
+                        <div class="font-display text-lg font-bold" :class="preview.unallocated_workload_minutes > 0 ? 'text-(--tone-danger-fg)' : 'text-fg'">
                             {{ formatMinutes(preview.unallocated_workload_minutes) }}
                         </div>
                     </div>

@@ -254,7 +254,7 @@ useSyncRefresh(['subjects', 'tasks', 'reviewers', 'sessions', 'learning'], () =>
                 </div>
                 <div class="pt-3 sm:pt-0 sm:px-4">
                     <div class="text-xs text-fg-muted">Overdue</div>
-                    <div class="font-display text-xl font-bold mt-0.5" :class="subject.health.metrics.overdue_tasks > 0 ? 'text-[var(--tone-danger-fg)]' : 'text-fg'">
+                    <div class="font-display text-xl font-bold mt-0.5" :class="subject.health.metrics.overdue_tasks > 0 ? 'text-(--tone-danger-fg)' : 'text-fg'">
                         {{ subject.health.metrics.overdue_tasks }}
                     </div>
                 </div>
