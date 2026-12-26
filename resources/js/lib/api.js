@@ -63,7 +63,13 @@ api.interceptors.response.use(
 export function extractErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
     const status = error?.response?.status;
     if (!status || status >= 500) return fallback;
-    if (status === 429) return 'Too many attempts. Try again in a minute.';
+    if (status === 429) {
+        const retryAfter = Number(error?.response?.headers?.['retry-after']);
+        if (Number.isFinite(retryAfter) && retryAfter > 0) {
+            return `Too many requests. Please wait ${Math.ceil(retryAfter)}s and try again.`;
+        }
+        return 'Too many requests. Please wait a moment and try again.';
+    }
     const data = error?.response?.data;
     if (data?.errors && typeof data.errors === 'object') {
         const firstKey = Object.keys(data.errors)[0];

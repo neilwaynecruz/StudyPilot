@@ -22,34 +22,34 @@ use App\Http\Controllers\Api\TaskSubtaskController;
 use App\Http\Controllers\Api\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
-// Public authentication routes
-Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-Route::post('/two-factor/challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:10,1,two-factor-challenge');
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
-Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+// Public authentication routes (each backed by an isolated named RateLimiter)
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+Route::post('/two-factor/challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:auth-2fa-challenge');
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-forgot-password');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-reset-password');
 Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:auth-email-verify')
     ->name('api.verification.verify');
-Route::post('/demo/start', [AuthController::class, 'startDemo'])->middleware('throttle:5,1');
+Route::post('/demo/start', [AuthController::class, 'startDemo'])->middleware('throttle:demo-start');
 
 // Authenticated student API routes
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
-    Route::get('/sync/state', [SyncController::class, 'state'])->middleware('throttle:120,1');
+    Route::get('/sync/state', [SyncController::class, 'state'])->middleware('throttle:sync-state');
     Route::put('/profile', [AuthController::class, 'updateProfile']);
-    Route::put('/profile/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:15,1,profile-avatar');
-    Route::delete('/profile/avatar', [AuthController::class, 'removeAvatar'])->middleware('throttle:15,1,profile-avatar');
+    Route::put('/profile/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:profile-avatar');
+    Route::delete('/profile/avatar', [AuthController::class, 'removeAvatar'])->middleware('throttle:profile-avatar');
     Route::patch('/profile/engagement', [AuthController::class, 'updateEngagement']);
     Route::put('/password', [AuthController::class, 'updatePassword']);
-    Route::post('/two-factor/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:10,1,two-factor-setup');
-    Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1,two-factor-confirm');
-    Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:5,1,two-factor-recovery');
-    Route::delete('/two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:5,1,two-factor-disable');
-    Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1');
-    Route::get('/account/export', [AuthController::class, 'exportData'])->middleware('throttle:10,1');
-    Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:5,1');
+    Route::post('/two-factor/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:two-factor-setup');
+    Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor-confirm');
+    Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:two-factor-recovery');
+    Route::delete('/two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:two-factor-disable');
+    Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:email-verify-resend');
+    Route::get('/account/export', [AuthController::class, 'exportData'])->middleware('throttle:account-export');
+    Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:account-delete');
 
     // Command center & smart analysis
     Route::get('/dashboard', [DashboardController::class, 'index']);
@@ -59,7 +59,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/analytics', [DashboardController::class, 'analytics']);
     Route::get('/timeline', [DashboardController::class, 'timeline']);
     Route::get('/achievements', [DashboardController::class, 'achievements']);
-    Route::post('/achievements/check', [DashboardController::class, 'achievements'])->middleware('throttle:20,1');
+    Route::post('/achievements/check', [DashboardController::class, 'achievements'])->middleware('throttle:achievements-check');
 
     // Availability & study preferences
     Route::get('/availability', [AvailabilityController::class, 'index']);
@@ -71,10 +71,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     // Intelligent planner, forecasting, rescheduling, and study blocks
     Route::get('/planner/forecast', [PlannerController::class, 'forecast']);
-    Route::post('/planner/preview', [PlannerController::class, 'preview'])->middleware('throttle:20,1');
-    Route::post('/planner/accept', [PlannerController::class, 'accept'])->middleware('throttle:10,1');
-    Route::post('/planner/reschedule/preview', [PlannerController::class, 'reschedulePreview'])->middleware('throttle:20,1');
-    Route::post('/planner/reschedule/accept', [PlannerController::class, 'rescheduleAccept'])->middleware('throttle:10,1');
+    Route::post('/planner/preview', [PlannerController::class, 'preview'])->middleware('throttle:planner-preview');
+    Route::post('/planner/accept', [PlannerController::class, 'accept'])->middleware('throttle:planner-write');
+    Route::post('/planner/reschedule/preview', [PlannerController::class, 'reschedulePreview'])->middleware('throttle:planner-preview');
+    Route::post('/planner/reschedule/accept', [PlannerController::class, 'rescheduleAccept'])->middleware('throttle:planner-write');
     Route::get('/study-blocks', [PlannerController::class, 'blocks']);
     Route::post('/study-blocks', [PlannerController::class, 'storeBlock']);
     Route::patch('/study-blocks/{block}', [PlannerController::class, 'updateBlock']);
@@ -85,9 +85,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     // Smart Recovery & Adaptive Rescheduling (Phase 12)
     Route::get('/recovery/assessment', [RecoveryController::class, 'assessment']);
     Route::post('/recovery/blocks/{block}/resolve', [RecoveryController::class, 'resolveBlock']);
-    Route::post('/recovery/preview', [RecoveryController::class, 'preview'])->middleware('throttle:20,1');
-    Route::post('/recovery/accept', [RecoveryController::class, 'accept'])->middleware('throttle:10,1');
-    Route::post('/recovery/reject', [RecoveryController::class, 'reject'])->middleware('throttle:10,1');
+    Route::post('/recovery/preview', [RecoveryController::class, 'preview'])->middleware('throttle:planner-preview');
+    Route::post('/recovery/accept', [RecoveryController::class, 'accept'])->middleware('throttle:planner-write');
+    Route::post('/recovery/reject', [RecoveryController::class, 'reject'])->middleware('throttle:planner-write');
     Route::get('/recovery/history', [RecoveryController::class, 'history']);
 
     // Subjects (including safe archive/restore)
@@ -140,9 +140,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/reviews/queue', [ReviewController::class, 'queue']);
     Route::get('/reviews/analytics', [ReviewController::class, 'analytics']);
     Route::get('/reviews/sessions/active', [ReviewController::class, 'activeSession']);
-    Route::post('/reviews/sessions', [ReviewController::class, 'startSession'])->middleware('throttle:30,1');
+    Route::post('/reviews/sessions', [ReviewController::class, 'startSession'])->middleware('throttle:review-session');
     Route::get('/reviews/sessions/{session}', [ReviewController::class, 'showSession']);
-    Route::post('/reviews/sessions/{session}/submit', [ReviewController::class, 'submit'])->middleware('throttle:120,1');
+    Route::post('/reviews/sessions/{session}/submit', [ReviewController::class, 'submit'])->middleware('throttle:review-submit');
     Route::post('/reviews/sessions/{session}/complete', [ReviewController::class, 'complete']);
 
     // Exam preparation workspace (Phase 6B)
@@ -154,7 +154,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::delete('/exam-preparations/{prep}/topics/{topic}', [ExamPrepController::class, 'destroyTopic']);
 
     // Academic decision support, what-if simulator, behavioral analytics & weekly review (Phase 6C)
-    Route::post('/scenarios/simulate', [ScenarioController::class, 'simulate'])->middleware('throttle:30,1');
+    Route::post('/scenarios/simulate', [ScenarioController::class, 'simulate'])->middleware('throttle:planner-preview');
     Route::get('/analytics/behavior', [InsightsController::class, 'behavior']);
     Route::get('/weekly-review', [InsightsController::class, 'weeklyReview']);
     Route::put('/weekly-review/reflection', [InsightsController::class, 'saveReflection']);

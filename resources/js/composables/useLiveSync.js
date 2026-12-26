@@ -87,6 +87,7 @@ export function useLiveSync() {
 
         inFlight = true;
         lastCheckedAt = Date.now();
+        let nextDelayOverride;
 
         try {
             const headers = lastEtag ? { 'If-None-Match': lastEtag } : {};
@@ -127,11 +128,17 @@ export function useLiveSync() {
             if (toDispatch.length === 0) return;
 
             dispatchDomainUpdates(toDispatch);
-        } catch {
+        } catch (error) {
             consecutiveErrors = Math.min(consecutiveErrors + 1, 4);
+            if (error?.response?.status === 429) {
+                const retryAfter = Number(error.response.headers?.['retry-after']);
+                if (Number.isFinite(retryAfter) && retryAfter > 0) {
+                    nextDelayOverride = Math.min(60_000, Math.ceil(retryAfter) * 1_000);
+                }
+            }
         } finally {
             inFlight = false;
-            scheduleNext();
+            scheduleNext(nextDelayOverride);
         }
     }
 

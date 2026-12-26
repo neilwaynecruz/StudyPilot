@@ -100,4 +100,29 @@ class SecurityHardeningPhase7Test extends TestCase
         $this->assertDatabaseMissing('weekly_reflections', ['user_id' => $user->id]);
         $this->assertDatabaseHas('users', ['id' => $other->id]);
     }
+
+    public function test_rate_limit_buckets_are_isolated_per_endpoint(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => null]);
+        Sanctum::actingAs($user);
+
+        // Background sync traffic must never consume lower-limit buckets on other endpoints
+        for ($i = 0; $i < 12; $i++) {
+            $this->getJson('/api/sync/state')->assertOk();
+        }
+
+        $this->postJson('/api/achievements/check')->assertOk();
+        $this->postJson('/api/planner/preview', ['days' => 7])->assertOk();
+
+        // Email resend enforces its own 3/min bucket independently without affecting sync
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson('/api/email/verification-notification')->assertOk();
+        }
+        $this->postJson('/api/email/verification-notification')
+            ->assertStatus(429)
+            ->assertHeader('Retry-After');
+
+        // Sync state remains completely unaffected even while email-verify-resend is throttled
+        $this->getJson('/api/sync/state')->assertOk();
+    }
 }

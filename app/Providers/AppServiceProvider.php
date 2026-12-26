@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -28,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        $this->configureRateLimiters();
+
         Event::listen(CommandStarting::class, function (CommandStarting $event): void {
             if (! in_array($event->command, ['migrate:fresh', 'db:wipe'], true)) {
                 return;
@@ -41,5 +46,58 @@ class AppServiceProvider extends ServiceProvider
                 throw new RuntimeException('Table resets are restricted to local development databases. Run migrate:status to check the configured database, or use a disposable local database for a reset.');
             }
         });
+    }
+
+    /**
+     * Register isolated named rate-limit buckets so high-frequency endpoints (live sync,
+     * flashcard reviews) never share counters with lower-limit auth or write routes.
+     */
+    private function configureRateLimiters(): void
+    {
+        RateLimiter::for('auth-login', function (Request $request): array {
+            $ip = (string) $request->ip();
+            $email = strtolower(trim((string) $request->input('email', '')));
+
+            return array_values(array_filter([
+                Limit::perMinute(10)->by($ip),
+                $email !== '' ? Limit::perMinute(10)->by("email:{$email}|{$ip}") : null,
+            ]));
+        });
+
+        $publicIpLimits = [
+            'auth-register' => 10,
+            'auth-2fa-challenge' => 10,
+            'auth-forgot-password' => 5,
+            'auth-reset-password' => 5,
+            'auth-email-verify' => 15,
+            'demo-start' => 8,
+        ];
+
+        foreach ($publicIpLimits as $name => $perMinute) {
+            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute($perMinute)->by((string) $request->ip()));
+        }
+
+        $userLimits = [
+            'sync-state' => 180,
+            'review-submit' => 180,
+            'review-session' => 60,
+            'achievements-check' => 40,
+            'planner-preview' => 60,
+            'planner-write' => 30,
+            'profile-avatar' => 20,
+            'email-verify-resend' => 3,
+            'two-factor-setup' => 10,
+            'two-factor-confirm' => 10,
+            'two-factor-recovery' => 5,
+            'two-factor-disable' => 5,
+            'account-export' => 10,
+            'account-delete' => 5,
+        ];
+
+        foreach ($userLimits as $name => $perMinute) {
+            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute($perMinute)->by(
+                $request->user() ? 'u:'.$request->user()->getAuthIdentifier() : 'ip:'.$request->ip()
+            ));
+        }
     }
 }
