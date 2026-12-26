@@ -2,33 +2,68 @@ import { shallowRef } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 
-const LandingPage = () => import('@/pages/LandingPage.vue');
-const LoginPage = () => import('@/pages/LoginPage.vue');
-const RegisterPage = () => import('@/pages/RegisterPage.vue');
-const ForgotPasswordPage = () => import('@/pages/ForgotPasswordPage.vue');
-const ResetPasswordPage = () => import('@/pages/ResetPasswordPage.vue');
-const VerifyEmailPage = () => import('@/pages/VerifyEmailPage.vue');
-const AppLayout = () => import('@/components/AppLayout.vue');
-const DashboardPage = () => import('@/pages/DashboardPage.vue');
-const SubjectsPage = () => import('@/pages/SubjectsPage.vue');
-const SubjectDetailPage = () => import('@/pages/SubjectDetailPage.vue');
-const TasksPage = () => import('@/pages/TasksPage.vue');
-const TaskDetailPage = () => import('@/pages/TaskDetailPage.vue');
-const ReviewersPage = () => import('@/pages/ReviewersPage.vue');
-const FlashcardsPage = () => import('@/pages/FlashcardsPage.vue');
-const FlashcardPracticePage = () => import('@/pages/FlashcardPracticePage.vue');
-const ExamPrepPage = () => import('@/pages/ExamPrepPage.vue');
-const StudySessionsPage = () => import('@/pages/StudySessionsPage.vue');
-const StudyPlanPage = () => import('@/pages/StudyPlanPage.vue');
-const RecoveryAssistantPage = () => import('@/pages/RecoveryAssistantPage.vue');
-const ScenarioSimulatorPage = () => import('@/pages/ScenarioSimulatorPage.vue');
-const TimelinePage = () => import('@/pages/TimelinePage.vue');
-const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
-const LearningIntelligencePage = () => import('@/pages/LearningIntelligencePage.vue');
-const MilestonesPage = () => import('@/pages/MilestonesPage.vue');
-const WeeklyReviewPage = () => import('@/pages/WeeklyReviewPage.vue');
-const FocusModePage = () => import('@/pages/FocusModePage.vue');
-const SettingsPage = () => import('@/pages/SettingsPage.vue');
+const chunkLoadError = /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|unable to preload css/i;
+const chunkRetryDelays = [500, 1500];
+const onlineWaitTimeout = 10000;
+
+function waitForRetry(delay) {
+    return new Promise((resolve) => {
+        if (navigator.onLine) {
+            setTimeout(resolve, delay);
+            return;
+        }
+        const done = () => {
+            clearTimeout(timer);
+            window.removeEventListener('online', done);
+            resolve();
+        };
+        const timer = setTimeout(done, onlineWaitTimeout);
+        window.addEventListener('online', done);
+    });
+}
+
+function lazyRoute(loader) {
+    return async () => {
+        for (let attempt = 0; ; attempt++) {
+            try {
+                return await loader();
+            } catch (err) {
+                if (attempt >= chunkRetryDelays.length || !chunkLoadError.test(err?.message ?? '')) {
+                    throw err;
+                }
+                await waitForRetry(chunkRetryDelays[attempt]);
+            }
+        }
+    };
+}
+
+const LandingPage = lazyRoute(() => import('@/pages/LandingPage.vue'));
+const LoginPage = lazyRoute(() => import('@/pages/LoginPage.vue'));
+const RegisterPage = lazyRoute(() => import('@/pages/RegisterPage.vue'));
+const ForgotPasswordPage = lazyRoute(() => import('@/pages/ForgotPasswordPage.vue'));
+const ResetPasswordPage = lazyRoute(() => import('@/pages/ResetPasswordPage.vue'));
+const VerifyEmailPage = lazyRoute(() => import('@/pages/VerifyEmailPage.vue'));
+const AppLayout = lazyRoute(() => import('@/components/AppLayout.vue'));
+const DashboardPage = lazyRoute(() => import('@/pages/DashboardPage.vue'));
+const SubjectsPage = lazyRoute(() => import('@/pages/SubjectsPage.vue'));
+const SubjectDetailPage = lazyRoute(() => import('@/pages/SubjectDetailPage.vue'));
+const TasksPage = lazyRoute(() => import('@/pages/TasksPage.vue'));
+const TaskDetailPage = lazyRoute(() => import('@/pages/TaskDetailPage.vue'));
+const ReviewersPage = lazyRoute(() => import('@/pages/ReviewersPage.vue'));
+const FlashcardsPage = lazyRoute(() => import('@/pages/FlashcardsPage.vue'));
+const FlashcardPracticePage = lazyRoute(() => import('@/pages/FlashcardPracticePage.vue'));
+const ExamPrepPage = lazyRoute(() => import('@/pages/ExamPrepPage.vue'));
+const StudySessionsPage = lazyRoute(() => import('@/pages/StudySessionsPage.vue'));
+const StudyPlanPage = lazyRoute(() => import('@/pages/StudyPlanPage.vue'));
+const RecoveryAssistantPage = lazyRoute(() => import('@/pages/RecoveryAssistantPage.vue'));
+const ScenarioSimulatorPage = lazyRoute(() => import('@/pages/ScenarioSimulatorPage.vue'));
+const TimelinePage = lazyRoute(() => import('@/pages/TimelinePage.vue'));
+const AnalyticsPage = lazyRoute(() => import('@/pages/AnalyticsPage.vue'));
+const LearningIntelligencePage = lazyRoute(() => import('@/pages/LearningIntelligencePage.vue'));
+const MilestonesPage = lazyRoute(() => import('@/pages/MilestonesPage.vue'));
+const WeeklyReviewPage = lazyRoute(() => import('@/pages/WeeklyReviewPage.vue'));
+const FocusModePage = lazyRoute(() => import('@/pages/FocusModePage.vue'));
+const SettingsPage = lazyRoute(() => import('@/pages/SettingsPage.vue'));
 
 const routes = [
     { path: '/', name: 'landing', component: LandingPage, meta: { public: true } },
@@ -80,7 +115,6 @@ const router = createRouter({
 export const navigationLoading = shallowRef(false);
 export const navigationError = shallowRef('');
 const chunkReloadKey = 'sp_chunk_reload';
-const chunkLoadError = /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|unable to preload css/i;
 let pendingRoute;
 let showProgress;
 
@@ -129,6 +163,13 @@ router.onError((err, to) => {
         } catch {
             // A reload is only safe when the attempt can be remembered.
         }
+    }
+    if (!navigator.onLine && chunkLoadError.test(err?.message ?? '')) {
+        window.addEventListener('online', () => {
+            if (navigationError.value === to.fullPath) {
+                router.push(to.fullPath);
+            }
+        }, { once: true });
     }
     navigationError.value = to.fullPath;
 });
