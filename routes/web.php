@@ -15,7 +15,7 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, 
     return redirect('/verify-email?'.http_build_query($params));
 });
 
-// Serve the Vue 3 SPA for all non-API web routes
+// Serve the Vue SPA while letting missing build files return a 404.
 Route::get('/{any?}', function () {
     return view('app');
-})->where('any', '^(?!api(?:/|$)|up(?:/|$)).*$');
+})->where('any', '^(?!api(?:/|$)|up(?:/|$)|build(?:/|$)).*$');

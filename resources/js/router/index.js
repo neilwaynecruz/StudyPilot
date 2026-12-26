@@ -79,6 +79,8 @@ const router = createRouter({
 
 export const navigationLoading = shallowRef(false);
 export const navigationError = shallowRef('');
+const chunkReloadKey = 'sp_chunk_reload';
+const chunkLoadError = /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|unable to preload css/i;
 let pendingRoute;
 let showProgress;
 
@@ -117,18 +119,29 @@ router.beforeEach(async (to) => {
 router.onError((err, to) => {
     if (to !== pendingRoute) return;
     finishNavigation(to);
-    navigationError.value = to.fullPath;
-    const msg = String(err?.message || '');
-    const isStaleChunk = msg.includes('Failed to fetch dynamically imported module') || msg.includes('Importing a module script failed');
-    if (isStaleChunk && !sessionStorage.getItem('sp_chunk_reload')) {
-        sessionStorage.setItem('sp_chunk_reload', '1');
-        window.location.assign(to.fullPath);
+    if (navigator.onLine && chunkLoadError.test(err?.message ?? '')) {
+        try {
+            if (!sessionStorage.getItem(chunkReloadKey)) {
+                sessionStorage.setItem(chunkReloadKey, '1');
+                window.location.assign(to.fullPath);
+                return;
+            }
+        } catch {
+            // A reload is only safe when the attempt can be remembered.
+        }
     }
+    navigationError.value = to.fullPath;
 });
 
 router.afterEach((to, from, failure) => {
     finishNavigation(to);
-    if (!failure) sessionStorage.removeItem('sp_chunk_reload');
+    if (!failure) {
+        try {
+            sessionStorage.removeItem(chunkReloadKey);
+        } catch {
+            // Navigation also works with browser storage disabled.
+        }
+    }
 });
 
 export default router;

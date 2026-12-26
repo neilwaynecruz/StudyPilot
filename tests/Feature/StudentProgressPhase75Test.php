@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\SubjectHealthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -91,6 +92,33 @@ class StudentProgressPhase75Test extends TestCase
             ->assertJsonPath('study.weekly_goal_minutes', 60);
         $this->getJson('/api/weekly-review?week_start=2026-12-14')->assertOk()
             ->assertJsonPath('study.goal_attainment_percent', null);
+    }
+
+    public function test_achievement_check_preserves_a_weekly_goal_recorded_during_the_save(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 24)->setTime(12, 0));
+        $user = User::factory()->create(['weekly_study_goal_hours' => 14]);
+        Sanctum::actingAs($user);
+
+        $recordedGoal = [
+            'user_id' => $user->id,
+            'week_start' => '2026-12-21',
+            'goal_minutes' => 60,
+            'reached_at' => '2026-12-24 11:30:00',
+        ];
+        $inserted = false;
+        DB::connection()->beforeExecuting(function (string $sql) use ($recordedGoal, &$inserted): void {
+            if (! $inserted && preg_match('/^insert into [`"]weekly_study_goals[`"]/i', $sql)) {
+                $inserted = true;
+                DB::table('weekly_study_goals')->insert($recordedGoal);
+            }
+        });
+
+        $achievements = $this->getJson('/api/achievements')->assertOk()->json('achievements');
+
+        $this->assertDatabaseCount('weekly_study_goals', 1);
+        $this->assertDatabaseHas('weekly_study_goals', $recordedGoal);
+        $this->assertTrue(collect($achievements)->firstWhere('slug', 'first_week_goal')['unlocked']);
     }
 
     public function test_private_reflections_and_preferences_are_account_scoped(): void

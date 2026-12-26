@@ -29,6 +29,12 @@ class SecurityHardeningPhase7Test extends TestCase
         $this->assertStringContainsString("object-src 'none'", $csp);
     }
 
+    public function test_missing_build_assets_return_not_found_while_spa_routes_load(): void
+    {
+        $this->get('/build/assets/LoginPage-outdated.js')->assertNotFound();
+        $this->get('/login')->assertOk()->assertSee('id="app"', false);
+    }
+
     public function test_ephemeral_demo_accounts_are_isolated_and_prunable(): void
     {
         $demoA = $this->postJson('/api/demo/start')->assertCreated()->json();

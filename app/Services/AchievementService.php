@@ -243,10 +243,16 @@ final class AchievementService
 
         $goal = $user->weekly_study_goal_hours * 60;
         if ($goal > 0 && ($snapshot === null || (int) $snapshot->goal_minutes !== $goal || $minutes >= $goal)) {
-            DB::table('weekly_study_goals')->updateOrInsert($key, [
-                'goal_minutes' => $goal,
-                'reached_at' => $minutes >= $goal ? $now : null,
-            ]);
+            $incoming = DB::connection()->getDriverName() === 'sqlite' ? 'excluded.%s' : 'VALUES(%s)';
+
+            DB::table('weekly_study_goals')->upsert(
+                $key + ['goal_minutes' => $goal, 'reached_at' => $minutes >= $goal ? $now : null],
+                array_keys($key),
+                [
+                    'goal_minutes' => DB::raw(sprintf("CASE WHEN reached_at IS NULL THEN {$incoming} ELSE goal_minutes END", 'goal_minutes')),
+                    'reached_at' => DB::raw(sprintf("COALESCE(reached_at, {$incoming})", 'reached_at')),
+                ],
+            );
         }
     }
 }
