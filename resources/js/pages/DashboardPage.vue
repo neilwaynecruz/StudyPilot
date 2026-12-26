@@ -60,12 +60,13 @@ const goalMinutes = computed(() => Math.max(1, data.value?.overview.weekly_study
 const remainingMinutes = computed(() => Math.max(0, goalMinutes.value - (data.value?.overview.study_minutes_this_week ?? 0)));
 const earnedCount = computed(() => app.milestones?.achievements.filter(item => item.unlocked).length ?? 0);
 const supportingMessage = computed(() => {
-    const upcoming = data.value.overview.tasks_due_tomorrow;
+    const upcoming = data.value?.overview?.tasks_due_tomorrow ?? 0;
     if (upcoming) return upcoming === 1 ? 'A task is due tomorrow. See your next steps below.' : upcoming + ' tasks are due tomorrow. See where to start below.';
     if (!remainingMinutes.value) return 'You’ve reached your study goal for this week.';
-    if (data.value.learning.due_today) return 'You have flashcards ready. Start with a short review whenever you’re ready.';
-    if (data.value.today_blocks.some(block => block.status === 'scheduled')) return 'You have study time planned today. See what’s on your schedule.';
-    return data.value.overview.pending_tasks ? 'Pick one task below to give today a clear starting point.' : 'Add a task or plan some study time whenever you’re ready.';
+    if (data.value?.learning?.due_today) return 'You have flashcards ready. Start with a short review whenever you’re ready.';
+    const todayBlocks = Array.isArray(data.value?.today_blocks) ? data.value.today_blocks : [];
+    if (todayBlocks.some(block => block.status === 'scheduled')) return 'You have study time planned today. See what’s on your schedule.';
+    return data.value?.overview?.pending_tasks ? 'Pick one task below to give today a clear starting point.' : 'Add a task or plan some study time whenever you’re ready.';
 });
 
 const setupSteps = [
@@ -103,7 +104,7 @@ const goalProgress = computed(() => {
 
 const ringCircumference = 2 * Math.PI * 22;
 const ringOffset = computed(() => ringCircumference * (1 - goalProgress.value / 100));
-const upNextItems = computed(() => (data.value?.today_priorities || []).slice(0, 2));
+const upNextItems = computed(() => (Array.isArray(data.value?.today_priorities) ? data.value.today_priorities : []).slice(0, 2));
 
 const palette = computed(() => chartThemeColors(isDark.value));
 

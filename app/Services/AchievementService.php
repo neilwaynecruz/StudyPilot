@@ -60,7 +60,11 @@ final class AchievementService
             unset($item);
 
             if ($writes !== []) {
-                Achievement::insert($writes);
+                // Atomic idempotent insert prevents 1062 duplicate key crashes under concurrent TiDB/MySQL checks
+                $inserted = Achievement::insertOrIgnore($writes);
+                if ($inserted === 0) {
+                    $newlyEarned = [];
+                }
             }
 
             if ($user->milestones_started_at === null) {

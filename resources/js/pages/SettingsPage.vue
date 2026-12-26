@@ -447,7 +447,7 @@ useSyncRefresh(['planner'], fetchAvailability);
             <!-- Study preferences -->
             <form @submit.prevent="savePreferences" class="space-y-4 pt-4 border-t border-line">
                 <h3 class="text-xs font-semibold text-fg">Study session and review preferences</h3>
-                <div class="fluid-grid [--grid-min:9rem]">
+                <div class="grid grid-cols-1 gap-4 items-end sm:grid-cols-2 lg:grid-cols-3">
                     <div>
                         <label for="pref-min" class="block text-[11px] text-fg-muted mb-1">Shortest session (minutes)</label>
                         <input id="pref-min" required v-model.number="prefs.min_block_minutes" type="number" min="10" max="120" class="input-field" />
@@ -535,7 +535,7 @@ useSyncRefresh(['planner'], fetchAvailability);
 
             <div v-if="profileError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ profileError }}</div>
             <form @submit.prevent="saveProfile" class="space-y-4">
-                <div class="fluid-grid [--grid-min:11rem]">
+                <div class="fluid-grid items-end [--grid-min:11rem]">
                     <div>
                         <label for="set-name" class="block text-xs font-medium text-fg-secondary mb-1.5">Full name</label>
                         <input id="set-name" v-model="profile.name" type="text" required class="input-field" />
@@ -545,7 +545,7 @@ useSyncRefresh(['planner'], fetchAvailability);
                         <input id="set-email" v-model="profile.email" type="email" required class="input-field" />
                     </div>
                 </div>
-                <div class="fluid-grid [--grid-min:10rem]">
+                <div class="fluid-grid items-end [--grid-min:10rem]">
                     <div>
                         <label for="set-prog" class="block text-xs font-medium text-fg-secondary mb-1.5">Program</label>
                         <input id="set-prog" v-model="profile.program" type="text" placeholder="BS Information Technology" class="input-field" />

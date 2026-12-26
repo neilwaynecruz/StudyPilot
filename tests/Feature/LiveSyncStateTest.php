@@ -178,4 +178,74 @@ class LiveSyncStateTest extends TestCase
             ->assertJsonPath('meta.has_more', true)
             ->assertJsonPath('balance.weekly_minutes', 360);
     }
+
+    public function test_sync_state_returns_304_not_modified_when_etag_matches_and_200_after_write(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $first = $this->getJson('/api/sync/state')->assertOk();
+        $etag = (string) $first->headers->get('ETag');
+        $this->assertNotSame('', $etag);
+
+        // Matching If-None-Match short-circuits to 304 with empty body
+        $unchanged = $this->withHeader('If-None-Match', $etag)->getJson('/api/sync/state');
+        $unchanged->assertStatus(304);
+        $this->assertSame('', $unchanged->getContent());
+
+        // Writing a subject rotates the ETag and returns 200 with updated versions
+        Subject::create([
+            'user_id' => $user->id,
+            'name' => 'Operating Systems',
+            'code' => 'CS 305',
+            'difficulty_level' => 'Hard',
+            'color' => '#176A58',
+            'semester' => '1st Semester 2026-2027',
+        ]);
+
+        $changed = $this->withHeader('If-None-Match', $etag)->getJson('/api/sync/state')->assertOk();
+        $this->assertNotSame($etag, (string) $changed->headers->get('ETag'));
+    }
+
+    public function test_dashboard_file_cache_hit_preserves_json_arrays_under_laravel_13_unserialize(): void
+    {
+        $previousStore = config('cache.default');
+        config(['cache.default' => 'file']);
+
+        try {
+            $user = User::factory()->create();
+            Sanctum::actingAs($user);
+
+            // First call populates file cache; second call deserializes from disk (allowed_classes => false)
+            $this->getJson('/api/dashboard')->assertOk();
+            $cached = $this->getJson('/api/dashboard')->assertOk()->json();
+
+            foreach (['today_priorities', 'today_blocks', 'upcoming_deadlines', 'subject_health', 'recent_notifications'] as $key) {
+                $this->assertIsArray($cached[$key], "{$key} must remain a JSON array after file-cache round-trip.");
+                $this->assertTrue(array_is_list($cached[$key]), "{$key} must serialize as a JSON list, not an object.");
+            }
+        } finally {
+            config(['cache.default' => $previousStore]);
+        }
+    }
+
+    public function test_achievement_check_handles_already_inserted_milestones_idempotently(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Alex Rivera',
+            'program' => 'BS IT',
+            'semester' => '1st Semester 2026-2027',
+            'milestones_started_at' => now()->subDay(),
+        ]);
+        Sanctum::actingAs($user);
+
+        // Two back-to-back achievement checks must stay idempotent with zero 1062 duplicate key errors
+        $this->postJson('/api/achievements/check')->assertOk();
+        $this->postJson('/api/achievements/check')->assertOk();
+
+        $this->assertSame(
+            1,
+            $user->achievements()->where('slug', 'new_beginning')->count()
+        );
+    }
 }

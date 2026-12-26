@@ -186,9 +186,9 @@ final class DashboardService
                 'subject_at_risk' => $atRiskSubject,
             ],
             'academic_risk' => $academicRisk,
-            'today_priorities' => $rankedPriorities,
-            'upcoming_deadlines' => $upcomingDeadlines,
-            'subject_health' => $subjectHealth,
+            'today_priorities' => $rankedPriorities->all(),
+            'upcoming_deadlines' => $upcomingDeadlines->all(),
+            'subject_health' => $subjectHealth->all(),
             'charts' => [
                 'weekly_study' => $weeklyStudy,
                 'task_status' => [
@@ -202,7 +202,7 @@ final class DashboardService
                 'total_minutes' => $studyPlan['total_minutes'],
                 'blocks' => array_slice($studyPlan['blocks'], 0, 4),
             ],
-            'today_blocks' => $todayBlocks,
+            'today_blocks' => $todayBlocks->all(),
             'learning' => [
                 'due_today' => $reviewQueue['counts']['included_today'],
                 'overdue_reviews' => $reviewQueue['counts']['overdue'],
@@ -231,7 +231,7 @@ final class DashboardService
                 'has_availability_configured' => $forecast['has_availability_configured'],
                 'explanation' => $forecast['explanation'],
             ],
-            'recent_notifications' => $recentNotifications,
+            'recent_notifications' => $recentNotifications->all(),
             'unread_notifications_count' => $user->appNotifications()->where('is_read', false)->count(),
         ];
     }

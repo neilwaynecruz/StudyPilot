@@ -4,16 +4,18 @@ import { getLastLocalMutationAt, subscribeLocalMutation, subscribeSyncChannel } 
 import { useAuthStore } from '@/stores/auth';
 import { useAppStore } from '@/stores/app';
 
-const ACTIVE_POLL_MS = 12_000;
-const IDLE_POLL_MS = 30_000;
+const ACTIVE_POLL_MS = 5_000;
+const IDLE_POLL_MS = 20_000;
+const MAX_BACKOFF_MS = 30_000;
 const IDLE_AFTER_MS = 180_000;
-const FOCUS_MIN_GAP_MS = 2_000;
-const SELF_MUTATION_WINDOW_MS = 2_000;
-const BASELINE_ABSORB_MS = 900;
+const FOCUS_MIN_GAP_MS = 1_000;
+const SELF_MUTATION_WINDOW_MS = 1_800;
+const BASELINE_ABSORB_MS = 650;
 
 /**
  * Mount once inside AppLayout.vue to keep account state, notifications, caches,
- * and active views synchronized across tabs and devices only when data actually changes.
+ * and active views synchronized across tabs (<10ms via BroadcastChannel) and
+ * across devices (5s active polling with 0-byte HTTP 304 ETag short-circuits).
  */
 export function useLiveSync() {
     const auth = useAuthStore();
@@ -24,7 +26,10 @@ export function useLiveSync() {
     let inFlight = false;
     let lastCheckedAt = 0;
     let lastActivityAt = Date.now();
+    let lastEtag = '';
+    let consecutiveErrors = 0;
     let destroyed = false;
+    const absorbedDomains = new Set();
 
     function markActivity() {
         lastActivityAt = Date.now();
@@ -50,10 +55,26 @@ export function useLiveSync() {
             return;
         }
         const idle = Date.now() - lastActivityAt > IDLE_AFTER_MS;
-        const ms = delayMs ?? (idle ? IDLE_POLL_MS : ACTIVE_POLL_MS);
+        const baseMs = idle ? IDLE_POLL_MS : ACTIVE_POLL_MS;
+        const backoffMs = consecutiveErrors > 0
+            ? Math.min(MAX_BACKOFF_MS, baseMs * (2 ** Math.min(consecutiveErrors, 3)))
+            : baseMs;
+        const ms = delayMs ?? backoffMs;
+
         timer = setTimeout(() => {
             checkNow(false);
         }, ms);
+    }
+
+    function dispatchDomainUpdates(domains) {
+        if (!domains.length) return;
+        if (domains.includes('account')) {
+            void auth.fetchUser().catch(() => {});
+        }
+        if (domains.includes('notifications') && app.notificationsLoaded) {
+            void app.fetchNotifications().catch(() => {});
+        }
+        app.bumpSyncRevisions(domains);
     }
 
     async function checkNow(fromRemoteTrigger = false, absorbBaselineOnly = false) {
@@ -68,41 +89,54 @@ export function useLiveSync() {
         lastCheckedAt = Date.now();
 
         try {
-            const { data } = await api.get('/sync/state');
-            if (destroyed || !data?.versions) return;
+            const headers = lastEtag ? { 'If-None-Match': lastEtag } : {};
+            const res = await api.get('/sync/state', {
+                headers,
+                validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
+            });
+            consecutiveErrors = 0;
 
-            const isOwnRecentMutation = absorbBaselineOnly
-                || (!fromRemoteTrigger && (Date.now() - getLastLocalMutationAt() < SELF_MUTATION_WINDOW_MS));
+            const responseEtag = res.headers?.etag || '';
+            if (destroyed || res.status === 304 || (lastEtag && responseEtag && responseEtag === lastEtag) || !res.data?.versions) {
+                absorbedDomains.clear();
+                return;
+            }
+
+            if (responseEtag) {
+                lastEtag = responseEtag;
+            }
+
             const changed = app.applySyncVersions(
-                data.versions,
-                data.unread_notifications_count ?? app.unreadCount,
+                res.data.versions,
+                res.data.unread_notifications_count ?? app.unreadCount,
                 true,
             );
 
-            if (changed.length === 0) return;
-
-            if (changed.includes('account') && !isOwnRecentMutation) {
-                await auth.fetchUser().catch(() => {});
+            if (changed.length === 0) {
+                absorbedDomains.clear();
+                return;
             }
 
-            if (changed.includes('notifications') && !isOwnRecentMutation && app.notificationsLoaded) {
-                app.fetchNotifications().catch(() => {});
-            }
+            const withinSelfWindow = !fromRemoteTrigger && (Date.now() - getLastLocalMutationAt() < SELF_MUTATION_WINDOW_MS);
+            const suppressAll = (absorbBaselineOnly && absorbedDomains.size === 0) || (withinSelfWindow && absorbedDomains.size === 0);
+            const toDispatch = suppressAll
+                ? []
+                : changed.filter((domain) => !absorbedDomains.has(domain));
+            absorbedDomains.clear();
 
-            if (!isOwnRecentMutation) {
-                app.bumpSyncRevisions(changed);
-            }
+            if (toDispatch.length === 0) return;
+
+            dispatchDomainUpdates(toDispatch);
         } catch {
-            // Silently ignore transient network blips; next scheduled tick or reconnect will retry
+            consecutiveErrors = Math.min(consecutiveErrors + 1, 4);
         } finally {
             inFlight = false;
             scheduleNext();
         }
     }
 
-    function onLocalMutation() {
-        if (destroyed || !auth.isAuthenticated) return;
-        // Quietly absorb this tab's new version stamps so the next scheduled poll does not self-refetch
+    function scheduleBaselineAbsorb(domains = []) {
+        for (const domain of domains) absorbedDomains.add(domain);
         clearAbsorbTimer();
         absorbTimer = setTimeout(() => {
             absorbTimer = null;
@@ -110,6 +144,17 @@ export function useLiveSync() {
                 checkNow(false, true);
             }
         }, BASELINE_ABSORB_MS);
+    }
+
+    function onLocalMutation(payload) {
+        if (destroyed || !auth.isAuthenticated) return;
+        const domains = payload?.domains || [];
+        // Immediately drop only affected client page caches so route navigation is always fresh
+        if (domains.length) {
+            app.invalidateForDomains(domains);
+        }
+        // Quietly absorb this tab's new version stamps & ETag without swallowing other remote domains
+        scheduleBaselineAbsorb(domains);
     }
 
     function onVisibilityChange() {
@@ -133,16 +178,28 @@ export function useLiveSync() {
     }
 
     function onOnline() {
+        consecutiveErrors = 0;
         markActivity();
         checkNow(true);
     }
 
     function onBroadcast(event) {
         if (event?.data?.type !== 'sync') return;
+        const domains = Array.isArray(event.data.domains) ? event.data.domains : [];
+
+        if (domains.length > 0) {
+            app.invalidateForDomains(domains);
+            if (!document.hidden) {
+                // Instant (<10ms) cross-tab update without waiting for a /sync/state round-trip first
+                dispatchDomainUpdates(domains);
+                scheduleBaselineAbsorb(domains);
+            }
+            return;
+        }
+
         if (!document.hidden) {
             checkNow(true);
         } else {
-            // Mark cache stale immediately so switching back to this tab picks up fresh data
             app.invalidateCache();
             app.invalidateSubjects();
         }
@@ -161,7 +218,7 @@ export function useLiveSync() {
         window.addEventListener('keydown', markActivity, { passive: true });
 
         // Delay initial baseline slightly so first-route render gets full network priority
-        scheduleNext(1_500);
+        scheduleNext(1_200);
     });
 
     onBeforeUnmount(() => {
@@ -180,7 +237,8 @@ export function useLiveSync() {
 
 /**
  * Subscribe a page to silent background refreshes whenever any listed domain changes
- * on another tab or another device. Never interrupts open modal dialogs; defers until close.
+ * on another tab or another device. Deduplicates in-flight refreshes, coalesces rapid
+ * bursts into one trailing pass, and defers while a modal <dialog> is open.
  *
  * @param {string[]} domains
  * @param {() => void | Promise<void>} refreshFn
@@ -191,6 +249,9 @@ export function useSyncRefresh(domains, refreshFn, options = {}) {
     let debounceTimer = null;
     let deferredDialog = null;
     let deferredHandler = null;
+    let running = false;
+    let queued = false;
+    let unmounted = false;
 
     function clearDeferred() {
         if (deferredDialog && deferredHandler) {
@@ -200,8 +261,29 @@ export function useSyncRefresh(domains, refreshFn, options = {}) {
         deferredHandler = null;
     }
 
+    async function executeRefresh() {
+        if (unmounted || options.skipWhen?.()) return;
+        if (running) {
+            queued = true;
+            return;
+        }
+
+        running = true;
+        try {
+            await refreshFn();
+        } catch {
+            // Individual page loaders handle their own error state
+        } finally {
+            running = false;
+            if (queued && !unmounted) {
+                queued = false;
+                runIfReady();
+            }
+        }
+    }
+
     function runIfReady() {
-        if (options.skipWhen?.()) return;
+        if (unmounted || options.skipWhen?.()) return;
         const openDialog = !options.allowWithDialog && typeof document !== 'undefined'
             ? document.querySelector('dialog[open]')
             : null;
@@ -211,13 +293,13 @@ export function useSyncRefresh(domains, refreshFn, options = {}) {
             deferredHandler = () => {
                 clearDeferred();
                 setTimeout(() => {
-                    if (!options.skipWhen?.()) refreshFn();
-                }, 120);
+                    if (!unmounted && !options.skipWhen?.()) void executeRefresh();
+                }, 100);
             };
             openDialog.addEventListener('close', deferredHandler, { once: true });
             return;
         }
-        refreshFn();
+        void executeRefresh();
     }
 
     const stop = watch(
@@ -227,11 +309,13 @@ export function useSyncRefresh(domains, refreshFn, options = {}) {
             debounceTimer = setTimeout(() => {
                 debounceTimer = null;
                 runIfReady();
-            }, 180);
+            }, 80);
         },
     );
 
     onBeforeUnmount(() => {
+        unmounted = true;
+        queued = false;
         stop();
         clearDeferred();
         if (debounceTimer !== null) {

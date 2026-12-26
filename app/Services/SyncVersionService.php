@@ -15,57 +15,47 @@ final class SyncVersionService
 {
     /**
      * Compute compact per-domain change stamps for a user in a single SQL round-trip.
+     * Each table uses a single-pass aggregate (count + max updated_at) to halve DB scans.
      *
-     * @return array{versions: array<string, string>, unread_notifications_count: int}
+     * @return array{versions: array<string, string>, unread_notifications_count: int, etag: string}
      */
     public function stateForUser(User $user): array
     {
         $uid = (int) $user->id;
+        $isSqlite = DB::connection()->getDriverName() === 'sqlite';
+        $pair = static fn (string $countExpr = 'COUNT(*)', string $maxExpr = 'MAX(updated_at)'): string => $isSqlite
+            ? "({$countExpr} || ':' || COALESCE({$maxExpr}, ''))"
+            : "CONCAT({$countExpr}, ':', COALESCE({$maxExpr}, ''))";
+
+        $p = $pair();
+        $notifExpr = $isSqlite
+            ? "(COUNT(*) || ':' || COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END), 0) || ':' || COALESCE(MAX(updated_at), ''))"
+            : "CONCAT(COUNT(*), ':', COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END), 0), ':', COALESCE(MAX(updated_at), ''))";
 
         $row = DB::selectOne(
-            'SELECT
-                (SELECT COUNT(*) FROM subjects WHERE user_id = ?) AS subjects_cnt,
-                (SELECT MAX(updated_at) FROM subjects WHERE user_id = ?) AS subjects_max,
-                (SELECT COUNT(*) FROM tasks WHERE user_id = ?) AS tasks_cnt,
-                (SELECT MAX(updated_at) FROM tasks WHERE user_id = ?) AS tasks_max,
-                (SELECT COUNT(*) FROM task_subtasks WHERE task_id IN (SELECT id FROM tasks WHERE user_id = ?)) AS subtasks_cnt,
-                (SELECT MAX(updated_at) FROM task_subtasks WHERE task_id IN (SELECT id FROM tasks WHERE user_id = ?)) AS subtasks_max,
-                (SELECT COUNT(*) FROM reviewers WHERE user_id = ?) AS reviewers_cnt,
-                (SELECT MAX(updated_at) FROM reviewers WHERE user_id = ?) AS reviewers_max,
-                (SELECT COUNT(*) FROM study_sessions WHERE user_id = ?) AS sessions_cnt,
-                (SELECT MAX(updated_at) FROM study_sessions WHERE user_id = ?) AS sessions_max,
-                (SELECT COUNT(*) FROM study_blocks WHERE user_id = ?) AS blocks_cnt,
-                (SELECT MAX(updated_at) FROM study_blocks WHERE user_id = ?) AS blocks_max,
-                (SELECT COUNT(*) FROM study_availabilities WHERE user_id = ?) AS avail_cnt,
-                (SELECT MAX(updated_at) FROM study_availabilities WHERE user_id = ?) AS avail_max,
-                (SELECT COUNT(*) FROM availability_exceptions WHERE user_id = ?) AS exc_cnt,
-                (SELECT MAX(updated_at) FROM availability_exceptions WHERE user_id = ?) AS exc_max,
-                (SELECT MAX(updated_at) FROM study_preferences WHERE user_id = ?) AS prefs_max,
-                (SELECT COUNT(*) FROM recovery_plans WHERE user_id = ?) AS recovery_cnt,
-                (SELECT MAX(updated_at) FROM recovery_plans WHERE user_id = ?) AS recovery_max,
-                (SELECT COUNT(*) FROM flashcards WHERE user_id = ?) AS cards_cnt,
-                (SELECT MAX(updated_at) FROM flashcards WHERE user_id = ?) AS cards_max,
-                (SELECT COUNT(*) FROM flashcard_decks WHERE user_id = ?) AS decks_cnt,
-                (SELECT MAX(updated_at) FROM flashcard_decks WHERE user_id = ?) AS decks_max,
-                (SELECT COUNT(*) FROM flashcard_review_sessions WHERE user_id = ?) AS revsess_cnt,
-                (SELECT MAX(updated_at) FROM flashcard_review_sessions WHERE user_id = ?) AS revsess_max,
+            "SELECT
+                (SELECT {$p} FROM subjects WHERE user_id = ?) AS subjects_v,
+                (SELECT {$p} FROM tasks WHERE user_id = ?) AS tasks_v,
+                (SELECT {$p} FROM task_subtasks WHERE task_id IN (SELECT id FROM tasks WHERE user_id = ?)) AS subtasks_v,
+                (SELECT {$p} FROM reviewers WHERE user_id = ?) AS reviewers_v,
+                (SELECT {$p} FROM study_sessions WHERE user_id = ?) AS sessions_v,
+                (SELECT {$p} FROM study_blocks WHERE user_id = ?) AS blocks_v,
+                (SELECT {$p} FROM study_availabilities WHERE user_id = ?) AS avail_v,
+                (SELECT {$p} FROM availability_exceptions WHERE user_id = ?) AS exc_v,
+                (SELECT COALESCE(MAX(updated_at), '') FROM study_preferences WHERE user_id = ?) AS prefs_v,
+                (SELECT {$p} FROM recovery_plans WHERE user_id = ?) AS recovery_v,
+                (SELECT {$p} FROM flashcards WHERE user_id = ?) AS cards_v,
+                (SELECT {$p} FROM flashcard_decks WHERE user_id = ?) AS decks_v,
+                (SELECT {$p} FROM flashcard_review_sessions WHERE user_id = ?) AS revsess_v,
                 (SELECT COUNT(*) FROM flashcard_reviews WHERE user_id = ?) AS reviews_cnt,
-                (SELECT COUNT(*) FROM subject_topics WHERE user_id = ?) AS topics_cnt,
-                (SELECT MAX(updated_at) FROM subject_topics WHERE user_id = ?) AS topics_max,
-                (SELECT COUNT(*) FROM exam_preparations WHERE user_id = ?) AS exams_cnt,
-                (SELECT MAX(updated_at) FROM exam_preparations WHERE user_id = ?) AS exams_max,
-                (SELECT COUNT(*) FROM exam_topics WHERE exam_preparation_id IN (SELECT id FROM exam_preparations WHERE user_id = ?)) AS exam_topics_cnt,
-                (SELECT MAX(updated_at) FROM exam_topics WHERE exam_preparation_id IN (SELECT id FROM exam_preparations WHERE user_id = ?)) AS exam_topics_max,
-                (SELECT COUNT(*) FROM learning_recommendation_states WHERE user_id = ?) AS rec_states_cnt,
-                (SELECT MAX(updated_at) FROM learning_recommendation_states WHERE user_id = ?) AS rec_states_max,
-                (SELECT COUNT(*) FROM notifications WHERE user_id = ?) AS notif_cnt,
-                (SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0) AS notif_unread,
-                (SELECT MAX(updated_at) FROM notifications WHERE user_id = ?) AS notif_max,
-                (SELECT COUNT(*) FROM weekly_reflections WHERE user_id = ?) AS refl_cnt,
-                (SELECT MAX(updated_at) FROM weekly_reflections WHERE user_id = ?) AS refl_max,
-                (SELECT COUNT(*) FROM achievements WHERE user_id = ?) AS ach_cnt,
-                (SELECT MAX(updated_at) FROM achievements WHERE user_id = ?) AS ach_max',
-            array_fill(0, 41, $uid),
+                (SELECT {$p} FROM subject_topics WHERE user_id = ?) AS topics_v,
+                (SELECT {$p} FROM exam_preparations WHERE user_id = ?) AS exams_v,
+                (SELECT {$p} FROM exam_topics WHERE exam_preparation_id IN (SELECT id FROM exam_preparations WHERE user_id = ?)) AS exam_topics_v,
+                (SELECT {$p} FROM learning_recommendation_states WHERE user_id = ?) AS rec_states_v,
+                (SELECT {$notifExpr} FROM notifications WHERE user_id = ?) AS notif_v,
+                (SELECT {$p} FROM weekly_reflections WHERE user_id = ?) AS refl_v,
+                (SELECT {$p} FROM achievements WHERE user_id = ?) AS ach_v",
+            array_fill(0, 21, $uid),
         );
 
         $avatarHash = $user->avatar_data ? (string) crc32((string) $user->avatar_data) : '0';
@@ -76,25 +66,34 @@ final class SyncVersionService
             $avatarHash,
         ]);
 
+        $notifParts = explode(':', (string) ($row->notif_v ?? '0:0:'), 3);
+        $unreadCount = (int) ($notifParts[1] ?? 0);
+
+        $versions = [
+            'account' => $accountStamp,
+            'subjects' => (string) ($row->subjects_v ?? '0:'),
+            'tasks' => "{$row->tasks_v}:{$row->subtasks_v}",
+            'reviewers' => (string) ($row->reviewers_v ?? '0:'),
+            'sessions' => (string) ($row->sessions_v ?? '0:'),
+            'planner' => "{$row->blocks_v}:{$row->avail_v}:{$row->exc_v}:{$row->prefs_v}:{$row->recovery_v}",
+            'learning' => "{$row->cards_v}:{$row->decks_v}:{$row->revsess_v}:{$row->reviews_cnt}:{$row->topics_v}:{$row->exams_v}:{$row->exam_topics_v}:{$row->rec_states_v}",
+            'notifications' => (string) ($row->notif_v ?? '0:0:'),
+            'reflections' => "{$row->refl_v}:{$row->ach_v}",
+        ];
+
+        $etag = 'W/"'.substr(hash('sha256', implode('|', $versions).'|'.$unreadCount), 0, 16).'"';
+
         return [
-            'versions' => [
-                'account' => $accountStamp,
-                'subjects' => "{$row->subjects_cnt}:{$row->subjects_max}",
-                'tasks' => "{$row->tasks_cnt}:{$row->tasks_max}:{$row->subtasks_cnt}:{$row->subtasks_max}",
-                'reviewers' => "{$row->reviewers_cnt}:{$row->reviewers_max}",
-                'sessions' => "{$row->sessions_cnt}:{$row->sessions_max}",
-                'planner' => "{$row->blocks_cnt}:{$row->blocks_max}:{$row->avail_cnt}:{$row->avail_max}:{$row->exc_cnt}:{$row->exc_max}:{$row->prefs_max}:{$row->recovery_cnt}:{$row->recovery_max}",
-                'learning' => "{$row->cards_cnt}:{$row->cards_max}:{$row->decks_cnt}:{$row->decks_max}:{$row->revsess_cnt}:{$row->revsess_max}:{$row->reviews_cnt}:{$row->topics_cnt}:{$row->topics_max}:{$row->exams_cnt}:{$row->exams_max}:{$row->exam_topics_cnt}:{$row->exam_topics_max}:{$row->rec_states_cnt}:{$row->rec_states_max}",
-                'notifications' => "{$row->notif_cnt}:{$row->notif_unread}:{$row->notif_max}",
-                'reflections' => "{$row->refl_cnt}:{$row->refl_max}:{$row->ach_cnt}:{$row->ach_max}",
-            ],
-            'unread_notifications_count' => (int) ($row->notif_unread ?? 0),
+            'versions' => $versions,
+            'unread_notifications_count' => $unreadCount,
+            'etag' => $etag,
         ];
     }
 
     /**
      * Cache a computed payload keyed by the exact version stamps of its dependent domains.
-     * Any write to those domains changes the stamp immediately, preventing stale responses.
+     * Payloads are JSON-normalized to pure arrays/scalars so Laravel 13's `allowed_classes => false`
+     * cache deserialization can never corrupt Collection/Carbon instances into incomplete objects.
      *
      * @param  array<int, string>  $domains
      * @param  callable(): array<string, mixed>  $compute
@@ -115,7 +114,8 @@ final class SyncVersionService
             return $hit;
         }
 
-        $value = $compute();
+        /** @var array<string, mixed> $value */
+        $value = json_decode(json_encode($compute(), JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
         Cache::put($cacheKey, $value, $ttlSeconds);
 
         if ($storeUnderPostComputeStamp) {
@@ -150,6 +150,6 @@ final class SyncVersionService
 
         $fingerprint = substr(hash('sha256', implode('|', $parts)), 0, 24);
 
-        return "sp:resp:v1:{$user->id}:{$bucket}:{$fingerprint}";
+        return "sp:resp:v2:{$user->id}:{$bucket}:{$fingerprint}";
     }
 }

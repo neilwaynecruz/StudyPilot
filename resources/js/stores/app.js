@@ -99,6 +99,35 @@ export const useAppStore = defineStore('app', {
             }
         },
 
+        invalidateForDomains(domains = []) {
+            if (!Array.isArray(domains) || domains.length === 0) {
+                return;
+            }
+            const prefixMap = {
+                subjects: ['tasks_', 'reviewers_', 'study_sessions_', 'study_plan_', 'recovery_', 'timeline_', 'analytics_', 'learning_intel_', 'exam_prep', 'flashcards', 'weekly_review_'],
+                tasks: ['tasks_', 'timeline_', 'study_plan_', 'recovery_', 'analytics_', 'learning_intel_', 'exam_prep', 'weekly_review_'],
+                reviewers: ['reviewers_', 'flashcards_aux', 'exam_prep', 'learning_intel_', 'analytics_'],
+                sessions: ['study_sessions_', 'timeline_', 'study_plan_', 'recovery_', 'analytics_', 'weekly_review_'],
+                planner: ['study_plan_', 'recovery_', 'timeline_', 'analytics_', 'weekly_review_'],
+                learning: ['flashcards', 'exam_prep', 'learning_intel_', 'study_plan_', 'recovery_', 'analytics_', 'weekly_review_'],
+                reflections: ['weekly_review_', 'analytics_'],
+            };
+
+            if (domains.includes('subjects')) {
+                this.invalidateSubjects();
+            }
+
+            const prefixes = new Set();
+            for (const domain of domains) {
+                for (const prefix of prefixMap[domain] || []) {
+                    prefixes.add(prefix);
+                }
+            }
+            for (const prefix of prefixes) {
+                this.invalidateCache(prefix);
+            }
+        },
+
         applySyncVersions(nextVersions, unreadCount, suppressRevision = false) {
             if (typeof unreadCount === 'number') {
                 this.unreadCount = unreadCount;
@@ -119,13 +148,8 @@ export const useAppStore = defineStore('app', {
             this.syncVersions = { ...nextVersions };
             if (changed.length === 0) return [];
 
-            // Invalidate only affected client caches so future navigations never show stale data
-            if (changed.includes('subjects')) {
-                this.invalidateSubjects();
-            }
-            if (changed.some((k) => k !== 'notifications')) {
-                this.invalidateCache();
-            }
+            // Invalidate only affected client caches so unrelated views stay warm
+            this.invalidateForDomains(changed);
 
             if (!suppressRevision) {
                 this.bumpSyncRevisions(changed);

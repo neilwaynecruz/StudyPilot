@@ -48,7 +48,7 @@ onMounted(async () => {
         if (auth.isAuthenticated && data.user && auth.user?.id === data.user.id) {
             auth.setUser({ ...auth.user, ...data.user });
         }
-        notifySyncChange('email-verified');
+        notifySyncChange('email-verified', ['account']);
     } catch (e) {
         status.value = 'error';
         message.value = extractErrorMessage(e, 'This verification link is invalid or has expired. Request a new one from Settings.');
