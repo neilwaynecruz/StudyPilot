@@ -45,12 +45,14 @@ class TwoFactorAndAvatarTest extends TestCase
 
         // Valid code enables 2FA and returns 8 one-time recovery codes
         $validCode = $totp->generateCode($secret);
+        $previous = $user->createToken('previous')->accessToken;
         $confirm = $this->postJson('/api/two-factor/confirm', ['code' => $validCode])
             ->assertOk()
             ->assertJsonPath('user.two_factor_enabled', true)
             ->assertJsonPath('user.two_factor_recovery_codes_remaining', 8);
 
         $recoveryCodes = $confirm->json('recovery_codes');
+        $this->assertModelMissing($previous);
         $this->assertCount(8, $recoveryCodes);
 
         // Once active, setup/confirm cannot silently overwrite 2FA or regenerate codes without password
@@ -80,6 +82,7 @@ class TwoFactorAndAvatarTest extends TestCase
             ->assertJsonMissingPath('token');
 
         $challengeToken = (string) $login->json('challenge_token');
+        $pending = $totp->createChallengeToken($user->fresh());
 
         // Replaying the already-used confirm code within the same 30s window is blocked
         $this->postJson('/api/two-factor/challenge', [
@@ -95,6 +98,8 @@ class TwoFactorAndAvatarTest extends TestCase
             ->assertJsonPath('used_recovery_code', true)
             ->assertJsonPath('user.two_factor_recovery_codes_remaining', 7)
             ->assertJsonStructure(['token', 'user']);
+
+        $this->assertNull($totp->parseChallengeToken($pending));
 
         // Reusing the same challenge token fails
         $this->postJson('/api/two-factor/challenge', [
@@ -185,20 +190,27 @@ class TwoFactorAndAvatarTest extends TestCase
         $this->putJson('/api/profile/avatar', ['avatar_data' => $fakePng])
             ->assertStatus(422);
 
-        // Accept valid raster data URI and persist
-        $this->putJson('/api/profile/avatar', ['avatar_data' => $validDataUri])
-            ->assertOk()
-            ->assertJsonPath('user.avatar_url', $validDataUri);
+        // Check the actual image, not just its claimed type or header.
+        $this->putJson('/api/profile/avatar', ['avatar_data' => str_replace('image/png', 'image/jpeg', $validDataUri)])
+            ->assertUnprocessable();
+        $this->putJson('/api/profile/avatar', ['avatar_data' => 'data:image/png;base64,'.base64_encode(substr($pngBytes, 0, 32))])
+            ->assertUnprocessable();
+        $stored = $this->putJson('/api/profile/avatar', ['avatar_data' => 'data:image/png;base64,'.base64_encode($pngBytes.'discarded')])
+            ->assertOk()->json('user.avatar_url');
+        $this->assertStringStartsWith('data:image/png;base64,', $stored);
+        $clean = base64_decode(explode(',', $stored)[1], true);
+        $this->assertStringNotContainsString('discarded', $clean);
+        $this->assertSame($green, imagecolorat(imagecreatefromstring($clean), 0, 0));
 
         $this->getJson('/api/me')
             ->assertOk()
-            ->assertJsonPath('user.avatar_url', $validDataUri);
+            ->assertJsonPath('user.avatar_url', $stored);
 
         // Also accept multipart file upload
         $uploaded = UploadedFile::fake()->createWithContent('avatar.png', $pngBytes);
         $this->put('/api/profile/avatar', ['avatar' => $uploaded], ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('user.avatar_url', $validDataUri);
+            ->assertJsonPath('user.avatar_url', $stored);
 
         // Remove avatar cleanly
         $this->deleteJson('/api/profile/avatar')

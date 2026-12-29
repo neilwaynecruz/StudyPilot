@@ -70,7 +70,7 @@ class TwoFactorAuthService
 
             if ($preventReplay) {
                 $replayKey = "2fa_used:{$user->id}:{$slice}";
-                if (! Cache::add($replayKey, 1, self::PERIOD * 3)) {
+                if (! Cache::store(config('cache.limiter'))->add($replayKey, 1, self::PERIOD * 3)) {
                     return false;
                 }
             }
@@ -138,6 +138,7 @@ class TwoFactorAuthService
         return Crypt::encryptString(json_encode([
             'uid' => $user->id,
             'nonce' => Str::random(24),
+            'credentials' => $this->credentialVersion($user),
             'exp' => now()->addMinutes(5)->timestamp,
         ], JSON_THROW_ON_ERROR));
     }
@@ -162,12 +163,12 @@ class TwoFactorAuthService
         }
 
         $nonce = (string) $payload['nonce'];
-        if (Cache::has("2fa_challenge_used:{$nonce}")) {
+        if (Cache::store(config('cache.limiter'))->has("2fa_challenge_used:{$nonce}")) {
             return null;
         }
 
         $user = User::find((int) $payload['uid']);
-        if (! $user || ! $user->hasTwoFactorEnabled()) {
+        if (! $user || ! $user->hasTwoFactorEnabled() || ($payload['credentials'] ?? null) !== $this->credentialVersion($user)) {
             return null;
         }
 
@@ -176,7 +177,16 @@ class TwoFactorAuthService
 
     public function markChallengeConsumed(string $nonce): bool
     {
-        return Cache::add("2fa_challenge_used:{$nonce}", 1, 360);
+        return Cache::store(config('cache.limiter'))->add("2fa_challenge_used:{$nonce}", 1, 360);
+    }
+
+    private function credentialVersion(User $user): string
+    {
+        return hash('sha256', implode('|', [
+            $user->email, $user->getAuthPassword(),
+            $user->getRawOriginal('two_factor_secret'),
+            $user->getRawOriginal('two_factor_recovery_codes'),
+        ]));
     }
 
     private function normalizeRecoveryCode(string $code): string

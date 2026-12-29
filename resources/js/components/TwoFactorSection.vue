@@ -1,4 +1,5 @@
 <script setup>
+const emit = defineEmits(['security-changed']);
 import { ref, computed } from 'vue';
 import { ShieldCheck, ShieldOff, Copy, Download, RefreshCw, QrCode, Check } from 'lucide-vue-next';
 import api, { extractErrorMessage } from '@/lib/api';
@@ -64,6 +65,7 @@ async function confirmSetup() {
     try {
         const { data } = await api.post('/two-factor/confirm', { code: verifyCode.value });
         auth.setUser(data.user);
+        emit('security-changed');
         recoveryCodes.value = data.recovery_codes || [];
         verifyCode.value = '';
         secret.value = '';
@@ -83,6 +85,7 @@ async function regenerateCodes() {
     try {
         const { data } = await api.post('/two-factor/recovery-codes', { current_password: password.value });
         auth.setUser(data.user);
+        emit('security-changed');
         recoveryCodes.value = data.recovery_codes || [];
         password.value = '';
         step.value = 'recovery-codes';
@@ -100,6 +103,7 @@ async function disableTwoFactor() {
     try {
         const { data } = await api.delete('/two-factor', { data: { current_password: password.value } });
         auth.setUser(data.user);
+        emit('security-changed');
         recoveryCodes.value = [];
         resetFlow();
         app.toast(data.message || 'Two-factor authentication turned off.');

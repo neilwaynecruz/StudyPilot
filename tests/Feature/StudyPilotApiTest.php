@@ -9,6 +9,7 @@ use App\Models\TaskSubtask;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class StudyPilotApiTest extends TestCase
@@ -131,6 +132,16 @@ class StudyPilotApiTest extends TestCase
             'topic' => 'Secret Topic',
             'confidence_level' => 'little',
         ]);
+
+        Storage::fake('local')->put('reviewers/alice.txt', 'Private notes');
+        $aliceReviewer->forceFill(['attachment_path' => 'reviewers/alice.txt', 'attachment_name' => 'alice.txt'])->save();
+        $attachment = "/api/reviewers/{$aliceReviewer->id}/attachment";
+        $this->actingAs($alice, 'sanctum')->getJson($attachment)->assertDownload('alice.txt');
+        $this->actingAs($bob, 'sanctum')->getJson($attachment)->assertNotFound();
+        $bobTask = $aliceTask->replicate();
+        $bobTask->forceFill(['user_id' => $bob->id, 'subject_id' => $bobSubject->id])->save();
+        $this->deleteJson("/api/tasks/{$bobTask->id}/subtasks/{$aliceSubtask->id}")->assertNotFound();
+        $this->assertModelExists($aliceSubtask);
 
         // Direct IDOR checks
         $this->actingAs($bob, 'sanctum')->getJson("/api/subjects/{$aliceSubject->id}")->assertNotFound();

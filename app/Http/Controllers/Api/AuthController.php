@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -21,7 +22,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'string', 'email', 'max:190', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:190', 'not_regex:/@studypilot\.local$/i', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
             'program' => ['nullable', 'string', 'max:120'],
             'semester' => ['nullable', 'string', 'max:64'],
@@ -55,12 +56,16 @@ class AuthController extends Controller
     public function login(Request $request, TwoFactorAuthService $twoFactor): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'email', 'max:190'],
             'password' => ['required', 'string'],
         ]);
 
         $user = User::where('email', strtolower($validated['email']))->first();
 
+        // Do comparable password work for unknown accounts as well.
+        if (! $user) {
+            Hash::make($validated['password']);
+        }
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Invalid email or password. Please check your credentials and try again.'],
@@ -87,6 +92,40 @@ class AuthController extends Controller
         $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['message' => 'Logged out successfully.']);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $current = $request->user()->currentAccessToken()?->id;
+        $lifetime = config('sanctum.expiration');
+        $now = now();
+        $sessions = $request->user()->tokens()
+            ->where('created_at', '>', $now->copy()->subMinutes($lifetime))
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $now))
+            ->latest('id')->get(['id', 'created_at', 'last_used_at', 'expires_at'])
+            ->map(function (PersonalAccessToken $token) use ($current, $lifetime): array {
+                $expires = $token->created_at->copy()->addMinutes($lifetime);
+
+                return [
+                    'id' => $token->id,
+                    'current' => $token->id === $current,
+                    'created_at' => $token->created_at,
+                    'last_used_at' => $token->last_used_at,
+                    'expires_at' => $token->expires_at ? $expires->min($token->expires_at) : $expires,
+                ];
+            });
+
+        return response()->json(['sessions' => $sessions]);
+    }
+
+    public function revokeSession(Request $request, string $session): JsonResponse
+    {
+        $user = $request->user();
+        $token = $user->tokens()->findOrFail($session);
+        abort_if($token->id === $user->currentAccessToken()?->id, 422, 'Use Sign out to end this session.');
+        $token->delete();
+
+        return response()->json(['message' => 'Session signed out.']);
     }
 
     public function me(Request $request): JsonResponse
@@ -119,18 +158,20 @@ class AuthController extends Controller
             'weekly_study_goal_hours' => $validated['weekly_study_goal_hours'],
         ];
 
-        if ($emailChanged && ! $user->isEphemeralDemo()) {
+        if ($emailChanged) {
+            if ($user->isEphemeralDemo() || str_ends_with($newEmail, '@studypilot.local')) {
+                throw ValidationException::withMessages(['email' => ['Demo email addresses cannot be changed or used for personal accounts.']]);
+            }
+            $request->validate(['current_password' => ['required', 'string', 'current_password:sanctum']]);
             $updateData['email_verified_at'] = null;
-        }
-
-        $user->update($updateData);
-
-        if ($emailChanged && ! $user->isEphemeralDemo()) {
+            $user->saveSecurityChanges($updateData);
             try {
                 $user->sendEmailVerificationNotification();
             } catch (\Throwable $e) {
                 report($e);
             }
+        } else {
+            $user->update($updateData);
         }
 
         return response()->json([
@@ -177,6 +218,7 @@ class AuthController extends Controller
         if (
             ! is_array($info)
             || ! in_array($info['mime'] ?? '', $allowedMimes, true)
+            || (isset($matches[1]) && 'image/'.$matches[1] !== $info['mime'])
             || ($info[0] ?? 0) < 32
             || ($info[1] ?? 0) < 32
             || ($info[0] ?? 0) > 512
@@ -187,7 +229,26 @@ class AuthController extends Controller
             ]);
         }
 
-        // Stored as validated compact raster data URI so avatars persist across Render Free ephemeral restarts.
+        $image = @imagecreatefromstring($rawBytes);
+        if (! $image) {
+            throw ValidationException::withMessages(['avatar_data' => ['Choose a readable image file.']]);
+        }
+
+        imagesavealpha($image, true);
+        ob_start();
+        try {
+            $encoded = match ($info['mime']) {
+                'image/jpeg' => imagejpeg($image, null, 88),
+                'image/webp' => imagewebp($image, null, 85),
+                'image/png' => imagepng($image),
+            };
+        } finally {
+            $rawBytes = ob_get_clean();
+        }
+        if (! $encoded || ! $rawBytes || strlen($rawBytes) > 220000) {
+            throw ValidationException::withMessages(['avatar_data' => ['Choose a smaller photo or crop it again.']]);
+        }
+
         $user->forceFill([
             'avatar_data' => sprintf('data:%s;base64,%s', $info['mime'], base64_encode($rawBytes)),
         ])->save();
@@ -236,15 +297,9 @@ class AuthController extends Controller
             ]);
         }
 
-        $user->update([
+        $user->saveSecurityChanges([
             'password' => Hash::make($validated['password']),
         ]);
-
-        // Revoke other active tokens after password change while keeping the current session alive
-        $currentTokenId = $request->user()->currentAccessToken()?->id;
-        $user->tokens()
-            ->when($currentTokenId, fn ($q) => $q->where('id', '!=', $currentTokenId))
-            ->delete();
 
         return response()->json(['message' => 'Password updated successfully.']);
     }
@@ -287,13 +342,10 @@ class AuthController extends Controller
                 'password_confirmation' => $request->input('password_confirmation'),
             ],
             function (User $user, string $password): void {
-                $user->forceFill([
+                $user->saveSecurityChanges([
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
-                ])->save();
-
-                // Revoke all existing API tokens after password reset
-                $user->tokens()->delete();
+                ], keepCurrent: false);
             }
         );
 
@@ -370,7 +422,7 @@ class AuthController extends Controller
     public function startDemo(DemoWorkspaceService $demoService): JsonResponse
     {
         $user = $demoService->createEphemeralDemoUser();
-        $token = $user->createToken('studypilot-demo')->plainTextToken;
+        $token = $user->createToken('studypilot-demo', ['*'], now()->addDay())->plainTextToken;
 
         return response()->json([
             'user' => $this->formatUser($user),
@@ -416,7 +468,7 @@ class AuthController extends Controller
     public function destroyAccount(Request $request): JsonResponse
     {
         $user = $request->user();
-        $isDemo = str_starts_with($user->email, 'demo-') && str_ends_with($user->email, '@studypilot.local');
+        $isDemo = $user->isEphemeralDemo();
 
         if (! $isDemo) {
             $validated = $request->validate([

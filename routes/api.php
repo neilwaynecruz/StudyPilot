@@ -38,11 +38,13 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/sync/state', [SyncController::class, 'state'])->middleware('throttle:sync-state');
-    Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::get('/account/sessions', [AuthController::class, 'sessions'])->middleware('throttle:account-sessions');
+    Route::delete('/account/sessions/{session}', [AuthController::class, 'revokeSession'])->whereNumber('session')->middleware('throttle:account-sessions');
+    Route::put('/profile', [AuthController::class, 'updateProfile'])->middleware('throttle:profile-security');
     Route::put('/profile/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:profile-avatar');
     Route::delete('/profile/avatar', [AuthController::class, 'removeAvatar'])->middleware('throttle:profile-avatar');
     Route::patch('/profile/engagement', [AuthController::class, 'updateEngagement']);
-    Route::put('/password', [AuthController::class, 'updatePassword']);
+    Route::put('/password', [AuthController::class, 'updatePassword'])->middleware('throttle:profile-security');
     Route::post('/two-factor/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:two-factor-setup');
     Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor-confirm');
     Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:two-factor-recovery');

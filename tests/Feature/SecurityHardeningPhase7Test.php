@@ -7,7 +7,10 @@ use App\Models\User;
 use App\Models\WeeklyReflection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Sentry\Event;
+use Sentry\ExceptionDataBag;
 use Tests\TestCase;
 
 class SecurityHardeningPhase7Test extends TestCase
@@ -27,6 +30,63 @@ class SecurityHardeningPhase7Test extends TestCase
         $this->assertStringContainsString("worker-src 'self' blob:", $csp);
         $this->assertStringContainsString('https://*.ingest.us.sentry.io', $csp);
         $this->assertStringContainsString("object-src 'none'", $csp);
+        $this->assertSame(1, preg_match("/script-src 'self' 'nonce-([^']+)';/", $csp, $matches));
+        $res->assertSee('nonce="'.$matches[1].'"', false);
+        $this->assertNotSame($csp, $this->get('/login')->headers->get('Content-Security-Policy'));
+    }
+
+    public function test_monitoring_removes_request_and_exception_content(): void
+    {
+        $event = Event::createEvent();
+        $event->setExceptions([new ExceptionDataBag(new \RuntimeException('private'))]);
+        $event->setRequest(['data' => 'private'])->setExtra(['email' => 'private'])
+            ->setContext('custom', ['notes' => 'private'])->setMessage('private');
+        $event = config('sentry.before_send')($event);
+        $this->assertSame([], $event->getRequest());
+        $this->assertSame([], $event->getExtra());
+        $this->assertStringNotContainsString('private', json_encode($event->getContexts(), JSON_THROW_ON_ERROR));
+        $this->assertSame('[redacted]', $event->getMessage());
+        $this->assertSame('[redacted]', $event->getExceptions()[0]->getValue());
+    }
+
+    public function test_sessions_are_private_expire_and_can_be_revoked_individually(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create()->createToken('other')->accessToken;
+        $old = $user->createToken('old');
+        $old->accessToken->forceFill(['created_at' => now()->subDays(8)])->save();
+        $this->withToken($old->plainTextToken)->getJson('/api/me')->assertUnauthorized();
+        $user->createToken('expired', ['*'], now()->subMinute());
+        $second = $user->createToken('second')->accessToken;
+        $current = $user->createToken('current');
+        $this->withToken($current->plainTextToken)->getJson('/api/account/sessions')
+            ->assertOk()->assertJsonCount(2, 'sessions')
+            ->assertJsonPath('sessions.0.current', true)
+            ->assertJsonPath('sessions.1.id', $second->id)
+            ->assertJsonMissingPath('sessions.0.token');
+        $this->deleteJson("/api/account/sessions/{$other->id}")->assertNotFound();
+        $this->deleteJson('/api/account/sessions/'.$current->accessToken->id)->assertUnprocessable();
+        $this->deleteJson("/api/account/sessions/{$second->id}")->assertOk();
+        $this->assertModelMissing($second);
+        $this->assertModelExists($other);
+        $this->assertModelExists($current->accessToken);
+    }
+
+    public function test_changing_email_requires_password_and_signs_out_other_sessions(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['password' => Hash::make('original-password')]);
+        $other = $user->createToken('other')->accessToken;
+        $current = $user->createToken('current');
+        $this->withToken($current->plainTextToken);
+        $profile = ['name' => 'Student', 'semester' => 'First', 'weekly_study_goal_hours' => 8, 'email' => 'new@example.org'];
+        $this->putJson('/api/profile', $profile)->assertJsonValidationErrors('current_password');
+        $this->assertModelExists($other);
+        $this->putJson('/api/profile', $profile + ['current_password' => 'original-password'])->assertOk();
+        $this->assertNull($user->fresh()->email_verified_at);
+        $this->assertModelMissing($other);
+        $this->assertModelExists($current->accessToken);
+        $this->postJson('/api/register', ['email' => 'demo-private@studypilot.local'])->assertJsonValidationErrors('email');
     }
 
     public function test_missing_build_assets_return_not_found_while_spa_routes_load(): void
@@ -83,7 +143,9 @@ class SecurityHardeningPhase7Test extends TestCase
 
         Sanctum::actingAs($user);
 
-        $export = $this->getJson('/api/account/export')->assertOk();
+        $export = $this->getJson('/api/account/export?user_id='.$other->id)->assertOk();
+        $this->getJson('/api/weekly-review?week_start=2026-12-21&user_id='.$other->id)
+            ->assertOk()->assertSee('My private note')->assertDontSee('Other private note');
         $raw = $export->getContent();
         $this->assertStringNotContainsString('secret1234', $raw);
         $this->assertStringNotContainsString('"password"', $raw);
@@ -99,6 +161,18 @@ class SecurityHardeningPhase7Test extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertDatabaseMissing('weekly_reflections', ['user_id' => $user->id]);
         $this->assertDatabaseHas('users', ['id' => $other->id]);
+    }
+
+    public function test_reset_throttling_follows_the_email_across_addresses(): void
+    {
+        Notification::fake();
+        for ($i = 1; $i <= 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "192.0.2.{$i}"])
+                ->postJson('/api/forgot-password', ['email' => 'Student@example.org'])->assertOk();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.6'])
+            ->postJson('/api/forgot-password', ['email' => 'student@example.org'])->assertTooManyRequests();
+        $this->postJson('/api/forgot-password', ['email' => 'another@example.org'])->assertOk();
     }
 
     public function test_rate_limit_buckets_are_isolated_per_endpoint(): void

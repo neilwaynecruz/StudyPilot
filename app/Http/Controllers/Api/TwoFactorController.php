@@ -84,10 +84,10 @@ class TwoFactorController extends Controller
 
         $codes = $this->twoFactor->generateRecoveryCodes();
 
-        $user->forceFill([
+        $user->saveSecurityChanges([
             'two_factor_confirmed_at' => now(),
             'two_factor_recovery_codes' => $codes['hashed'],
-        ])->save();
+        ]);
 
         return response()->json([
             'message' => 'Two-factor authentication is now enabled.',
@@ -118,9 +118,9 @@ class TwoFactorController extends Controller
 
         $codes = $this->twoFactor->generateRecoveryCodes();
 
-        $user->forceFill([
+        $user->saveSecurityChanges([
             'two_factor_recovery_codes' => $codes['hashed'],
-        ])->save();
+        ]);
 
         return response()->json([
             'message' => 'New recovery codes generated. Previous codes no longer work.',
@@ -143,11 +143,11 @@ class TwoFactorController extends Controller
             ]);
         }
 
-        $user->forceFill([
+        $user->saveSecurityChanges([
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
-        ])->save();
+        ]);
 
         return response()->json([
             'message' => 'Two-factor authentication has been turned off.',

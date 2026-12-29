@@ -17,6 +17,11 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Replicas must share authentication limits and one-time code usage.
+    'limiter' => env('APP_ENV', 'production') === 'production'
+        ? (env('CACHE_STORE') === 'redis' ? 'redis' : 'database')
+        : env('CACHE_STORE', 'database'),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores

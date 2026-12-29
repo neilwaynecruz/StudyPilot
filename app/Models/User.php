@@ -37,6 +37,15 @@ class User extends Authenticatable
         ];
     }
 
+    public function saveSecurityChanges(array $attributes, bool $keepCurrent = true): void
+    {
+        $this->getConnection()->transaction(function () use ($attributes, $keepCurrent): void {
+            $this->forceFill($attributes)->save();
+            $current = $keepCurrent ? $this->currentAccessToken()?->id : null;
+            $this->tokens()->when($current, fn ($query) => $query->whereKeyNot($current))->delete();
+        });
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null

@@ -47,7 +47,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo_mysql, bcmath, curl, xml, zip
+          extensions: mbstring, pdo_mysql, bcmath, curl, xml, zip, gd
           coverage: none
 
       - uses: actions/setup-node@v4
@@ -67,6 +67,11 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Audit production dependencies
+        run: |
+          composer audit --locked --no-dev
+          npm audit --omit=dev --audit-level=high
 
       - name: Run database migrations
         run: php artisan migrate --force --no-interaction

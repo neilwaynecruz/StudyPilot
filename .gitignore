@@ -5,6 +5,10 @@
 .env.backup
 .env.production
 .env.sentry-build-plugin
+.env.*
+!.env.example
+.sentryclirc
+*.sql.gz
 .phpactor.json
 .phpunit.result.cache
 /.codex

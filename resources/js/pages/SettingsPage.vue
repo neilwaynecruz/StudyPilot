@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { Save, KeyRound, Sun, Moon, Monitor, Plus, Trash2, Download, MailCheck, Mail, Camera } from 'lucide-vue-next';
 import AvatarEditorModal from '@/components/AvatarEditorModal.vue';
@@ -81,6 +81,45 @@ const profile = ref({
     weekly_study_goal_hours: 15,
 });
 const profileSaving = ref(false);
+const emailPassword = ref('');
+const changingEmail = computed(() => profile.value.email?.trim().toLowerCase() !== auth.user?.email?.toLowerCase());
+const sessions = ref([]);
+const sessionBusy = ref(false);
+const sessionError = ref('');
+const sessionTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', hour12: true });
+
+function keepCurrentSession() {
+    sessions.value = sessions.value.filter(session => session.current);
+}
+
+async function loadSessions() {
+    if (sessionBusy.value) return;
+    sessionBusy.value = true;
+    sessionError.value = '';
+    try {
+        const { data } = await api.get('/account/sessions');
+        sessions.value = data.sessions;
+    } catch (error) {
+        sessionError.value = extractErrorMessage(error, 'Could not load your sessions.');
+    } finally {
+        sessionBusy.value = false;
+    }
+}
+
+async function signOutSession(id) {
+    if (sessionBusy.value) return;
+    sessionBusy.value = true;
+    sessionError.value = '';
+    try {
+        await api.delete(`/account/sessions/${id}`);
+        sessions.value = sessions.value.filter(session => session.id !== id);
+        app.toast('Session signed out.');
+    } catch (error) {
+        sessionError.value = extractErrorMessage(error, 'Could not confirm sign-out. Refresh the list to check.');
+    } finally {
+        sessionBusy.value = false;
+    }
+}
 const profileError = ref('');
 const resendingVerify = ref(false);
 const avatarModalOpen = ref(false);
@@ -229,7 +268,12 @@ async function saveProfile() {
     profileSaving.value = true;
     profileError.value = '';
     try {
-        const res = await auth.updateProfile(profile.value);
+        const emailChanged = changingEmail.value;
+        const res = await auth.updateProfile(emailChanged
+            ? { ...profile.value, current_password: emailPassword.value }
+            : profile.value);
+        emailPassword.value = '';
+        if (emailChanged) keepCurrentSession();
         syncProfileForm(true);
         app.invalidateCache();
         app.toast(res?.message || 'Profile saved.');
@@ -246,6 +290,7 @@ async function savePassword() {
     try {
         await api.put('/password', pwd.value);
         pwd.value = { current_password: '', password: '', password_confirmation: '' };
+        keepCurrentSession();
         app.toast('Password updated.');
     } catch (e) {
         pwdError.value = extractErrorMessage(e, 'Could not update password.');
@@ -542,7 +587,11 @@ useSyncRefresh(['planner'], fetchAvailability);
                     </div>
                     <div>
                         <label for="set-email" class="block text-xs font-medium text-fg-secondary mb-1.5">Email address</label>
-                        <input id="set-email" v-model="profile.email" type="email" required class="input-field" />
+                        <input id="set-email" v-model="profile.email" type="email" :readonly="auth.user?.email?.endsWith('@studypilot.local')" required class="input-field" />
+                    </div>
+                    <div v-if="changingEmail">
+                        <label for="email-password" class="block text-xs font-medium text-fg-secondary mb-1.5">Current password to change email</label>
+                        <input id="email-password" v-model="emailPassword" type="password" autocomplete="current-password" required class="input-field" />
                     </div>
                 </div>
                 <div class="fluid-grid items-end [--grid-min:10rem]">
@@ -592,7 +641,7 @@ useSyncRefresh(['planner'], fetchAvailability);
         <!-- Security -->
         <section class="panel min-w-0 p-4 sm:p-6 @min-[55rem]/workspace:col-span-5">
             <h2 class="font-display text-base font-semibold text-fg mb-4">Account security</h2>
-            <p class="text-xs text-fg-muted -mt-2 mb-4">Changing your password signs out your other active devices.</p>
+            <p class="text-xs text-fg-muted -mt-2 mb-4">Changing your email, password, or two-factor settings signs you out of other sessions.</p>
             <div v-if="pwdError" role="alert" class="mb-4 rounded-lg tone-danger px-3.5 py-2.5 text-xs font-medium">{{ pwdError }}</div>
             <form @submit.prevent="savePassword" class="space-y-4">
                 <div>
@@ -613,7 +662,29 @@ useSyncRefresh(['planner'], fetchAvailability);
                 </button>
             </form>
 
-            <TwoFactorSection />
+            <TwoFactorSection @security-changed="keepCurrentSession" />
+
+            <details class="mt-5" @toggle="$event.target.open && loadSessions()">
+                <summary class="cursor-pointer font-medium text-sm text-fg">Active sessions</summary>
+                <div class="mt-3 space-y-3 text-xs text-fg-secondary" :aria-busy="sessionBusy">
+                    <p v-if="sessionError" role="alert">{{ sessionError }}</p>
+                    <p v-if="sessionBusy" role="status">Updating sessions…</p>
+                    <ul v-else class="space-y-3">
+                        <li v-for="session in sessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <strong class="text-fg">{{ session.current ? 'This session' : 'Other session' }}</strong>
+                                <p>Signed in {{ sessionTime.format(new Date(session.created_at)) }}</p>
+                                <p v-if="session.last_used_at">Last used {{ sessionTime.format(new Date(session.last_used_at)) }}</p>
+                                <p>Expires {{ sessionTime.format(new Date(session.expires_at)) }}</p>
+                            </div>
+                            <button v-if="!session.current" type="button" class="btn-secondary"
+                                :aria-label="'Sign out session started ' + sessionTime.format(new Date(session.created_at))"
+                                @click="signOutSession(session.id)">Sign out</button>
+                        </li>
+                    </ul>
+                    <button type="button" class="btn-ghost" :disabled="sessionBusy" @click="loadSessions">Refresh sessions</button>
+                </div>
+            </details>
         </section>
 
         <AvatarEditorModal

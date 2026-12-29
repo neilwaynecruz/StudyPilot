@@ -16,7 +16,7 @@
     <link rel="icon" type="image/svg+xml" href="{{ asset('brand/favicon.svg') }}" sizes="any">
     <link rel="apple-touch-icon" href="{{ asset('brand/apple-touch-icon.png') }}" sizes="180x180">
     <title>StudyPilot — Smart Student Productivity System</title>
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             try {
                 var pref = localStorage.getItem('studypilot_theme') || 'system';

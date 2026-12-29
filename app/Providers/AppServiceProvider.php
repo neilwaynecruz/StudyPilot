@@ -56,11 +56,13 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('auth-login', function (Request $request): array {
             $ip = (string) $request->ip();
-            $email = strtolower(trim((string) $request->input('email', '')));
+            $email = $request->input('email');
+            $account = is_string($email) ? hash('sha256', strtolower(trim($email))) : null;
 
             return array_values(array_filter([
                 Limit::perMinute(10)->by($ip),
-                $email !== '' ? Limit::perMinute(10)->by("email:{$email}|{$ip}") : null,
+                $account ? Limit::perMinute(10)->by("email:{$account}|{$ip}") : null,
+                $account ? Limit::perMinute(10)->by("account:{$account}") : null,
             ]));
         });
 
@@ -74,7 +76,20 @@ class AppServiceProvider extends ServiceProvider
         ];
 
         foreach ($publicIpLimits as $name => $perMinute) {
-            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute($perMinute)->by((string) $request->ip()));
+            RateLimiter::for($name, function (Request $request) use ($name, $perMinute): array {
+                $limits = [Limit::perMinute($perMinute)->by((string) $request->ip())];
+                $identifier = match ($name) {
+                    'auth-2fa-challenge' => $request->input('challenge_token'),
+                    'auth-forgot-password', 'auth-reset-password' => $request->input('email'),
+                    default => null,
+                };
+                if (is_string($identifier) && $identifier !== '') {
+                    $key = $name === 'auth-2fa-challenge' ? $identifier : strtolower(trim($identifier));
+                    $limits[] = Limit::perMinute($perMinute)->by('target:'.hash('sha256', $key));
+                }
+
+                return $limits;
+            });
         }
 
         $userLimits = [
@@ -85,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
             'planner-preview' => 60,
             'planner-write' => 30,
             'profile-avatar' => 20,
+            'profile-security' => 10,
+            'account-sessions' => 30,
             'email-verify-resend' => 3,
             'two-factor-setup' => 10,
             'two-factor-confirm' => 10,

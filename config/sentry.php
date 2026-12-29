@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\TelemetryPrivacy;
+
 /**
  * Sentry Laravel SDK configuration file.
  *
@@ -25,22 +27,23 @@ return [
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#sample_rate
     'sample_rate' => env('SENTRY_SAMPLE_RATE') === null ? 1.0 : (float) env('SENTRY_SAMPLE_RATE'),
 
-    // Sample 100% locally for verification and 10% in production unless explicitly overridden
-    'traces_sample_rate' => env('SENTRY_TRACES_SAMPLE_RATE') === null
-        ? (env('APP_ENV', 'production') === 'production' ? 0.1 : 1.0)
-        : (float) env('SENTRY_TRACES_SAMPLE_RATE'),
+    // Error stacks only. SQL, URLs and notification spans can contain student data.
+    'traces_sample_rate' => null,
+    'before_send' => [TelemetryPrivacy::class, 'scrub'],
+    'max_request_body_size' => 'none',
+    'max_breadcrumbs' => 0,
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#profiles_sample_rate
-    'profiles_sample_rate' => env('SENTRY_PROFILES_SAMPLE_RATE') === null ? null : (float) env('SENTRY_PROFILES_SAMPLE_RATE'),
+    'profiles_sample_rate' => null,
 
     // Only continue incoming traces when the organization IDs are compatible with this SDK instance.
     'strict_trace_continuation' => env('SENTRY_STRICT_TRACE_CONTINUATION', false),
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#enable_logs
-    'enable_logs' => env('SENTRY_ENABLE_LOGS', true),
+    'enable_logs' => false,
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#enable_metrics
-    'enable_metrics' => env('SENTRY_ENABLE_METRICS', true),
+    'enable_metrics' => false,
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#log_flush_threshold
     'log_flush_threshold' => env('SENTRY_LOG_FLUSH_THRESHOLD') === null ? null : (int) env('SENTRY_LOG_FLUSH_THRESHOLD'),
@@ -49,7 +52,7 @@ return [
     'logs_channel_level' => env('SENTRY_LOG_LEVEL', env('SENTRY_LOGS_LEVEL', 'warning')),
 
     // Keep PII off by default to protect student reflections, credentials, and 2FA data
-    'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
+    'send_default_pii' => false,
 
     // Configures which data is collected automatically, `null` keeps collecting data based on `send_default_pii`
     'data_collection' => null,

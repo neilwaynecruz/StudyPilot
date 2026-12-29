@@ -3,6 +3,15 @@
 .gitignore
 .env
 .env.*
+bootstrap/cache/*.php
+auth.json
+.sentryclirc
+.npmrc
+*.key
+*.sql
+*.sql.gz
+storage/app/public/*
+public/storage
 !.env.example
 .agents
 .ai

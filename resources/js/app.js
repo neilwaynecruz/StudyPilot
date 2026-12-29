@@ -1,11 +1,6 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
-import {
-    browserTracingIntegration,
-    consoleLoggingIntegration,
-    init as initSentry,
-    replayIntegration,
-} from '@sentry/vue';
+import { init as initSentry } from '@sentry/vue';
 import App from './App.vue';
 import router from './router';
 import { initTheme } from './composables/useTheme';
@@ -24,7 +19,6 @@ const dataset = document.documentElement.dataset;
 const sentryDsn = dataset.sentryDsn || import.meta.env.VITE_SENTRY_DSN || '';
 const sentryEnv = dataset.sentryEnv || import.meta.env.MODE || 'production';
 const sentryRelease = dataset.sentryRelease || import.meta.env.VITE_SENTRY_RELEASE || undefined;
-const isProd = sentryEnv === 'production';
 
 if (sentryDsn) {
     initSentry({
@@ -33,21 +27,23 @@ if (sentryDsn) {
         environment: sentryEnv,
         release: sentryRelease,
         sendDefaultPii: false,
-        integrations: [
-            browserTracingIntegration({ router }),
-            replayIntegration(),
-            consoleLoggingIntegration({ levels: ['warn', 'error'] }),
-        ],
-        tracesSampleRate: isProd ? 0.1 : 1.0,
-        tracePropagationTargets: [
-            'localhost',
-            '127.0.0.1',
-            /^\//,
-            /^https:\/\/studypilot-76yh\.onrender\.com\/api/,
-        ],
-        // Keep prod session replays attached to errors so free-tier quota isn't spent on idle sessions
-        replaysSessionSampleRate: isProd ? 0.0 : 0.1,
-        replaysOnErrorSampleRate: 1.0,
+        maxBreadcrumbs: 0,
+        attachProps: false,
+        // Send error locations only. Request URLs, Vue state and messages can contain private data.
+        beforeSend({ event_id, timestamp, level, platform, release, environment, exception }) {
+            if (!exception?.values?.length) return null;
+            const values = exception.values.map(({ type, stacktrace }) => ({
+                type: /^[\w.]+Error$/.test(type) ? type : 'Error',
+                value: '[redacted]',
+                stacktrace: {
+                    frames: stacktrace?.frames?.map(({ filename, lineno, colno, function: fn }) => ({
+                        filename: filename?.match(/^(?:https?:\/\/[\w.:-]+)?\/build\/assets\/[\w.-]+\.js(?=[?#]|$)/)?.[0],
+                        lineno, colno, function: fn,
+                    })),
+                },
+            }));
+            return { event_id, timestamp, level, platform, release, environment, exception: { values } };
+        },
     });
 }
 

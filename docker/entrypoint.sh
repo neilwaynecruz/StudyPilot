@@ -2,6 +2,13 @@
 set -euo pipefail
 
 PORT="${PORT:-10000}"
+export APP_ENV=production APP_DEBUG=false
+: "${APP_KEY:?Set a persistent APP_KEY in the service secrets}"
+
+# Run this entrypoint with "migrate-only" and separate DB credentials in a release job.
+if [ "${1:-}" = "migrate-only" ]; then
+    exec php artisan migrate --force --no-interaction
+fi
 
 # Bind Apache dynamically to Render's assigned $PORT
 printf 'Listen %s\n' "${PORT}" > /etc/apache2/ports.conf

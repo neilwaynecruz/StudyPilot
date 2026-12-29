@@ -191,7 +191,8 @@ class ReviewerController extends Controller
 
         return Storage::disk('local')->download(
             $reviewer->attachment_path,
-            $reviewer->attachment_name ?: 'attachment'
+            $reviewer->attachment_name ?: 'attachment',
+            ['Content-Type' => 'application/octet-stream']
         );
     }
 
@@ -226,7 +227,7 @@ class ReviewerController extends Controller
             'content' => ['nullable', 'string', 'max:20000'],
             'tags' => ['nullable'],
             'confidence_level' => ['required', Rule::in(array_keys(Reviewer::CONFIDENCE_LABELS))],
-            'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,txt,md,png,jpg,jpeg', 'max:10240'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,txt,md,png,jpg,jpeg', 'extensions:pdf,doc,docx,ppt,pptx,txt,md,png,jpg,jpeg', 'max:10240'],
             'topic_ids' => ['nullable'],
         ]);
     }

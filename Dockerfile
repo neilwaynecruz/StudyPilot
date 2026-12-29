@@ -11,9 +11,9 @@ COPY resources ./resources
 COPY public ./public
 
 # Optional Render build args for uploading hidden Vue source maps (never persisted into final image)
-ARG SENTRY_AUTH_TOKEN=""
 ARG RENDER_GIT_COMMIT=""
-RUN SENTRY_AUTH_TOKEN="${SENTRY_AUTH_TOKEN}" RENDER_GIT_COMMIT="${RENDER_GIT_COMMIT}" npm run build
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/SENTRY_AUTH_TOKEN 2>/dev/null || true)" npm run build
 
 # Stage 2: Production PHP 8.4 + Apache runtime for Render
 FROM php:8.4-apache AS production
@@ -27,8 +27,11 @@ RUN apt-get update \
         git \
         unzip \
         libzip-dev \
+        libpng-dev libjpeg62-turbo-dev libwebp-dev \
         libonig-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
+        gd \
         pdo_mysql \
         bcmath \
         zip \
@@ -67,7 +70,7 @@ COPY --from=frontend /app/public/build ./public/build
 RUN rm -f bootstrap/cache/*.php \
     && composer dump-autoload --optimize --no-dev --no-interaction \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public \
-    && php artisan storage:link --no-interaction || true \
+    && php artisan storage:link --no-interaction \
     && php artisan route:cache --no-interaction \
     && php artisan view:cache --no-interaction \
     && chown -R www-data:www-data storage bootstrap/cache \

@@ -153,6 +153,11 @@ router.beforeEach(async (to) => {
 router.onError((err, to) => {
     if (to !== pendingRoute) return;
     finishNavigation(to);
+    // Only retry app paths, even when a malformed link triggered the failed import.
+    if (!/^\/(?![\\/])/.test(to.fullPath)) {
+        navigationError.value = '/';
+        return;
+    }
     if (navigator.onLine && chunkLoadError.test(err?.message ?? '')) {
         try {
             if (!sessionStorage.getItem(chunkReloadKey)) {

@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('demo:prune')->hourly()->sentryMonitor();
+Schedule::command('sanctum:prune-expired --hours=24')->daily();

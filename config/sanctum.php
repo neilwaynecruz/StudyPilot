@@ -50,7 +50,9 @@ return [
     |
     */
 
-    'expiration' => env('SANCTUM_EXPIRATION') !== null ? (int) env('SANCTUM_EXPIRATION') : 10080,
+    'expiration' => filter_var(env('SANCTUM_EXPIRATION'), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 10080, 'default' => 10080],
+    ]),
 
     /*
     |--------------------------------------------------------------------------
