@@ -46,7 +46,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "@php artisan dev"
+            "@php artisan dev --no-restart"
         ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
